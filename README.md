@@ -81,6 +81,15 @@ pnpm format:check
 
 Gunakan `pnpm dev` untuk menjalankan task development yang tersedia. Detail setup lokal akan dilengkapi pada story E0.3-S4.
 
+### Menjalankan API
+
+```bash
+cp apps/api/.env.example apps/api/.env
+pnpm --filter @kad/api dev
+```
+
+API berjalan di `http://localhost:4000` dan menyediakan `GET /api/v1/ping` sebagai smoke check.
+
 ## CI
 
 Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push ke `main`:
