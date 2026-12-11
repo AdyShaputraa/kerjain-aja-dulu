@@ -27,10 +27,13 @@ export default function HomePage() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild>
-              <Link href="/design-system">
-                Lihat design system
+              <Link href="/dashboard">
+                Buka workspace
                 <ArrowRight aria-hidden="true" />
               </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href="/design-system">Lihat design system</Link>
             </Button>
           </div>
         </section>
