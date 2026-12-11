@@ -3,6 +3,7 @@ import express from "express";
 import { createLogger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { createRequestLogger } from "./middleware/request-logger.js";
+import { docsRouter } from "./modules/docs/docs.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 
@@ -22,6 +23,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use(createRequestLogger(logger));
   app.use(express.json({ limit: "1mb" }));
   app.use(createHealthRouter(options.readinessChecks));
+  app.use("/api/v1", docsRouter);
   app.use("/api/v1", systemRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -165,7 +165,7 @@ Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API m
 pnpm --filter @kad/api dev
 ```
 
-API berjalan di `http://localhost:4000` dan menyediakan `GET /api/v1/ping` sebagai smoke check. Endpoint health/readiness, OpenAPI, dan Scalar menyusul pada story E0.4.
+API berjalan di `http://localhost:4000` dan menyediakan `GET /api/v1/ping` sebagai smoke check. Dokumentasi interaktif tersedia di `http://localhost:4000/api/v1/docs`, dengan spesifikasi OpenAPI di `/api/v1/openapi.json`.
 
 ### Menjalankan Web
 
@@ -328,7 +328,16 @@ Pemilik repo perlu mengaktifkan aturan berikut di **Settings → Branches** untu
 
 ## OpenAPI dan Scalar
 
-OpenAPI dan Scalar direncanakan pada story E0.4-S6. Setelah aktif, dokumentasi API akan tersedia di `/api/v1/docs` dan spesifikasi di `/api/v1/openapi.json`.
+Spesifikasi OpenAPI dihasilkan dari skema Zod melalui `@asteasolutions/zod-to-openapi`, sehingga dokumen mengikuti kontrak kode, bukan salinan manual.
+
+| Endpoint               | Fungsi                                             |
+| ---------------------- | -------------------------------------------------- |
+| `/api/v1/openapi.json` | Dokumen OpenAPI 3.1 dalam format JSON.             |
+| `/api/v1/docs`         | Scalar API reference yang memuat dokumen tersebut. |
+
+Dokumen saat ini mencakup `GET /health`, `GET /ready`, dan `GET /api/v1/ping`, plus komponen `SystemStatus`, `Liveness`, `Readiness`, dan `ProblemDetails` (RFC 7807) serta skema keamanan `bearerAuth` untuk endpoint terautentikasi berikutnya.
+
+Saat menambah endpoint, daftarkan path dan skemanya di `apps/api/src/modules/docs/openapi.ts`. Test `apps/api/tests/docs.test.ts` memeriksa dokumen dan memvalidasi respons API dengan skema yang sama, sehingga perubahan kontrak yang tidak terdokumentasi akan menggagalkan test.
 
 ## Lisensi
 
