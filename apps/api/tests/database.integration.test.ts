@@ -36,4 +36,31 @@ describe.skipIf(!hasDatabase)("database integration", () => {
       await prisma.$disconnect();
     }
   });
+
+  it("ensures an organization idempotently", async () => {
+    const { prisma } = await import("../src/lib/prisma");
+    const { ensureOrganization } =
+      await import("../src/modules/organizations/organization.repository");
+    const slug = `integration-org-${Date.now()}`;
+
+    try {
+      const first = await ensureOrganization({
+        name: "Integration Org",
+        slug,
+        allowedEmailDomains: ["Example.com"],
+      });
+      const second = await ensureOrganization({
+        name: "Integration Org Updated",
+        slug,
+        allowedEmailDomains: ["example.com", "example.com"],
+      });
+
+      expect(second.id).toBe(first.id);
+      expect(second.name).toBe("Integration Org Updated");
+      expect(second.allowedEmailDomains).toEqual(["example.com"]);
+    } finally {
+      await prisma.organization.deleteMany({ where: { slug } });
+      await prisma.$disconnect();
+    }
+  });
 });
