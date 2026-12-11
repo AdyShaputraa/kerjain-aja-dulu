@@ -2,11 +2,22 @@ import { createApp } from "./app.js";
 import { env } from "./env.js";
 import { createLogger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
+import { initSentry } from "./lib/sentry.js";
 
 import type { Server } from "node:http";
 
 export function startServer(): Server {
   const logger = createLogger({ level: env.LOG_LEVEL });
+
+  initSentry(
+    {
+      dsn: env.SENTRY_DSN,
+      environment: env.NODE_ENV,
+      release: env.SENTRY_RELEASE,
+    },
+    logger,
+  );
+
   const app = createApp({ logger });
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, "API listening");

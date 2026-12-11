@@ -93,6 +93,54 @@ describe("API bootstrap", () => {
     expect(response.headers["content-type"]).toContain("application/problem+json");
     expect(response.body).toMatchObject({ title: "Invalid JSON", status: 400 });
   });
+
+  it("responds to GET /health with liveness", async () => {
+    const response = await request(createApp()).get("/health");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ status: "ok", service: "api" });
+  });
+
+  it("responds to GET /ready with dependencies when they are up", async () => {
+    const response = await request(
+      createApp({
+        readinessChecks: {
+          database: () => Promise.resolve(),
+          redis: () => Promise.resolve(),
+        },
+      }),
+    ).get("/ready");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      status: "ok",
+      dependencies: {
+        database: { status: "up" },
+        redis: { status: "up" },
+      },
+    });
+  });
+
+  it("returns 503 from GET /ready when the database is down", async () => {
+    const response = await request(
+      createApp({
+        readinessChecks: {
+          database: () => Promise.reject(new Error("postgresql://secret")),
+          redis: () => Promise.resolve(),
+        },
+      }),
+    ).get("/ready");
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({
+      status: "unavailable",
+      dependencies: {
+        database: { status: "down" },
+        redis: { status: "up" },
+      },
+    });
+    expect(JSON.stringify(response.body)).not.toContain("postgresql://");
+  });
 });
 
 describe("request IDs and logging", () => {

@@ -278,6 +278,31 @@ Contoh respons error:
 }
 ```
 
+## Health dan Sentry
+
+API menyediakan dua endpoint operasional di root (tanpa prefix `/api/v1`):
+
+| Endpoint  | Fungsi    | Respons                                                                 |
+| --------- | --------- | ----------------------------------------------------------------------- |
+| `/health` | Liveness  | `200` dengan `{ status, service, timestamp }`.                          |
+| `/ready`  | Readiness | `200` bila PostgreSQL dan Redis siap; `503` bila salah satu tidak siap. |
+
+Contoh `/ready` saat database bermasalah:
+
+```json
+{
+  "status": "unavailable",
+  "dependencies": {
+    "database": { "status": "down" },
+    "redis": { "status": "up" }
+  }
+}
+```
+
+Readiness hanya melaporkan `up`/`down`; connection string dan pesan error tidak pernah dikirim ke client. Setiap pengecekan punya timeout 2 detik.
+
+Sentry aktif bila `SENTRY_DSN` diisi. `SENTRY_RELEASE` opsional untuk metadata release. Error 5xx dikirim ke Sentry dengan tag `requestId`. Bila `SENTRY_DSN` kosong, API tetap berjalan dan mencatat warning saat startup.
+
 ## CI
 
 Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push ke `main`:
