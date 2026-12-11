@@ -42,6 +42,7 @@ export const serverEnvSchema = z.object({
   SMTP_PASSWORD: optionalString,
   SMTP_FROM: z.email().default("noreply@kerjain-aja-dulu.local"),
   SENTRY_DSN: optionalUrl,
+  SENTRY_RELEASE: optionalString,
 });
 
 export const webEnvSchema = z.object({
