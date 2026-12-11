@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+pnpm-lock.yaml
+
+docs/Master Prompt - Kerjain Aja Dulu.md
+issues-plan.md
+issues-plan.json
+issues-report.md
+.issue-map.json
