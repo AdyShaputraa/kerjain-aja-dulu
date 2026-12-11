@@ -83,3 +83,44 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  containers:
+    name: Build and smoke test containers
+    runs-on: ubuntu-latest
+    needs: quality
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -f docker/api.Dockerfile -t kerjain-api:ci .
+
+      - name: Build web image
+        run: docker build -f docker/web.Dockerfile -t kerjain-web:ci .
+
+      - name: Smoke test API image
+        run: |
+          docker run -d --name kad-api -p 4000:4000 --env-file apps/api/.env.example kerjain-api:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/api/v1/ping > /dev/null; then break; fi
+            sleep 2
+          done
+          if ! curl -fsS http://localhost:4000/api/v1/ping; then
+            docker logs kad-api
+            exit 1
+          fi
+          docker rm -f kad-api
+
+      - name: Smoke test web image
+        run: |
+          docker run -d --name kad-web -p 3000:3000 kerjain-web:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/ > /dev/null; then break; fi
+            sleep 2
+          done
+          if ! curl -fsS http://localhost:3000/ > /dev/null; then
+            docker logs kad-web
+            exit 1
+          fi
+          docker rm -f kad-web

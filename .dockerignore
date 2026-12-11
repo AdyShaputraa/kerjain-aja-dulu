@@ -1,0 +1,16 @@
+.git
+.github
+node_modules
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+docs
+issues-plan.md
+issues-plan.json
+issues-report.md
+.issue-map.json
+.env
+.env.*
+!.env.example

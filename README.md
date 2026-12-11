@@ -70,6 +70,24 @@ Reset seluruh data lokal:
 docker compose down -v
 ```
 
+## Container Images
+
+Build image dari root repo:
+
+```bash
+docker build -f docker/api.Dockerfile -t kerjain-api .
+docker build -f docker/web.Dockerfile -t kerjain-web .
+```
+
+Jalankan image:
+
+```bash
+docker run --rm -p 4000:4000 --env-file apps/api/.env.example kerjain-api
+docker run --rm -p 3000:3000 kerjain-web
+```
+
+API image memakai user non-root dan health check `GET /api/v1/ping`. Web image memakai Next.js standalone output dan health check `GET /`.
+
 ## Perintah
 
 ```bash
