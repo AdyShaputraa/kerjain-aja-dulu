@@ -1,0 +1,82 @@
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+
+import { createApp } from "../src/app";
+import {
+  livenessSchema,
+  readinessSchema,
+  systemStatusSchema,
+} from "../src/modules/docs/openapi.schemas";
+
+describe("OpenAPI documentation", () => {
+  it("serves a valid OpenAPI 3.1 document", async () => {
+    const response = await request(createApp()).get("/api/v1/openapi.json");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("application/json");
+    expect(response.body).toMatchObject({
+      openapi: "3.1.0",
+      info: { title: "Kerjain Aja Dulu API" },
+    });
+  });
+
+  it("registers the versioned and operational endpoints", async () => {
+    const response = await request(createApp()).get("/api/v1/openapi.json");
+
+    expect(Object.keys(response.body.paths)).toEqual(
+      expect.arrayContaining(["/health", "/ready", "/api/v1/ping"]),
+    );
+  });
+
+  it("exposes component schemas and the bearer auth scheme", async () => {
+    const response = await request(createApp()).get("/api/v1/openapi.json");
+    const { components } = response.body as {
+      components: {
+        schemas: Record<string, unknown>;
+        securitySchemes: Record<string, unknown>;
+      };
+    };
+
+    expect(Object.keys(components.schemas)).toEqual(
+      expect.arrayContaining(["SystemStatus", "Liveness", "Readiness", "ProblemDetails"]),
+    );
+    expect(components.securitySchemes["bearerAuth"]).toEqual({
+      type: "http",
+      scheme: "bearer",
+      bearerFormat: "JWT",
+    });
+  });
+
+  it("documents RFC 7807 problem responses", async () => {
+    const response = await request(createApp()).get("/api/v1/openapi.json");
+    const ping = response.body.paths["/api/v1/ping"].get;
+
+    expect(ping.responses["400"].content).toHaveProperty("application/problem+json");
+    expect(ping.responses["500"].content).toHaveProperty("application/problem+json");
+  });
+
+  it("keeps documented schemas in sync with the live responses", async () => {
+    const app = createApp({
+      readinessChecks: {
+        database: () => Promise.resolve(),
+        redis: () => Promise.resolve(),
+      },
+    });
+
+    const ping = await request(app).get("/api/v1/ping");
+    const health = await request(app).get("/health");
+    const ready = await request(app).get("/ready");
+
+    expect(systemStatusSchema.safeParse(ping.body).success).toBe(true);
+    expect(livenessSchema.safeParse(health.body).success).toBe(true);
+    expect(readinessSchema.safeParse(ready.body).success).toBe(true);
+  });
+
+  it("serves the Scalar API reference pointing at the OpenAPI document", async () => {
+    const response = await request(createApp()).get("/api/v1/docs");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.text).toContain("/api/v1/openapi.json");
+  });
+});
