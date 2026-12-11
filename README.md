@@ -120,6 +120,15 @@ pnpm --filter @kad/api db:studio
 
 Gunakan `db:migrate:deploy` untuk menerapkan migrasi yang sudah ada di environment non-development.
 
+### Seed Data
+
+```bash
+pnpm --filter @kad/api db:seed
+pnpm --filter @kad/api db:seed:reset
+```
+
+Seed membuat organisasi dasar dan Owner dari environment `SEED_*` di `apps/api/.env`. Seed dan reset hanya boleh dijalankan di lokal/test, bukan produksi.
+
 ## CI
 
 Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push ke `main`:
