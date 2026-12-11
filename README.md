@@ -173,7 +173,47 @@ API berjalan di `http://localhost:4000` dan menyediakan `GET /api/v1/ping` sebag
 pnpm --filter @kad/web dev
 ```
 
-Web berjalan di `http://localhost:3000`.
+Web berjalan di `http://localhost:3000`. Pratinjau design system tersedia di `http://localhost:3000/design-system`.
+
+## Design System
+
+Token desain berada di `packages/ui/src/styles/tokens.css` dan diekspor sebagai `@kad/ui/styles/tokens.css`. `apps/web/src/app/globals.css` mengimpor token tersebut setelah Tailwind, lalu memetakannya menjadi utility lewat `@theme inline`.
+
+- Warna: primary `#2563EB` (blue-600), accent sky `#0EA5E9`, skala blue/sky/slate 50–950, serta success/warning/danger. Dark mode memakai blue-500 `#3B82F6` agar kontras tetap aman.
+- Tipografi: Inter dengan fallback system UI.
+- Bentuk: radius 8–12px, shadow lembut (`shadow-soft`), dan transisi 150–200ms.
+- Light/dark memakai CSS variable yang sama; komponen tidak perlu menulis warna hardcoded.
+
+Mode gelap ditangani `next-themes` dengan `attribute="class"`, default mengikuti sistem, dan `disableTransitionOnChange`. Root layout memakai `suppressHydrationWarning` sehingga tema tidak berkedip saat halaman dimuat. Tombol tema ada di header beranda dan halaman design system.
+
+Komponen dasar ada di `apps/web/src/components/ui`:
+
+| Komponen | Fungsi                                                        |
+| -------- | ------------------------------------------------------------- |
+| Button   | Varian default, secondary, outline, ghost, destructive, link. |
+| Input    | Field dengan border, focus ring, dan state disabled.          |
+| Dialog   | Radix Dialog dengan judul, deskripsi, overlay, dan Esc.       |
+| Dropdown | Menu aksesibel dengan navigasi keyboard.                      |
+| Skeleton | Placeholder loading tanpa layout shift besar.                 |
+| Toaster  | Sonner yang mengikuti tema dan token popover.                 |
+
+`apps/web/src/components/states.tsx` menyediakan `LoadingState`, `EmptyState`, dan `ErrorState` dengan retry. Semua state bisa dicoba di `/design-system`.
+
+Menambah komponen baru:
+
+```bash
+pnpm dlx shadcn@latest add <nama-komponen>
+```
+
+`apps/web/components.json` sudah menunjuk ke `src/app/globals.css` dan alias `@/components`, jadi CLI menulis ke lokasi yang benar. Token tetap satu-satunya sumber warna; jangan menambahkan palet baru di komponen.
+
+Test web memakai Vitest, jsdom, dan Testing Library:
+
+```bash
+pnpm --filter @kad/web test
+```
+
+Test mencakup varian Button, Input, Dialog (termasuk Esc), Dropdown, ThemeToggle, dan state loading/empty/error. Kontras teks minimum 4.5:1, focus ring terlihat, dialog punya nama aksesibel, dan `prefers-reduced-motion` mematikan animasi.
 
 ## Container Images
 
