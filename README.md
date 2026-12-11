@@ -52,6 +52,19 @@ pnpm format:check
 
 Gunakan `pnpm dev` untuk menjalankan task development yang tersedia. Detail setup lokal akan dilengkapi pada story E0.3-S4.
 
+## CI
+
+Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push ke `main`:
+
+- install dependency dengan cache pnpm,
+- `pnpm format:check`,
+- `pnpm lint`,
+- `pnpm typecheck`,
+- `pnpm test`,
+- `pnpm build`.
+
+Integration test dengan PostgreSQL/Redis, coverage threshold, dan audit dependency ditambahkan pada story E0.2 berikutnya.
+
 ## Lisensi
 
 MIT
