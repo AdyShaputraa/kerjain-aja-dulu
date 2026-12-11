@@ -4,26 +4,27 @@
 
 Open-source project and task management for internal teams: Trello-like simplicity with Jira-style sprints and backlog.
 
-## Struktur Monorepo
+## Quickstart
 
-```text
-apps/
-  web/        Next.js application (placeholder sampai E0.5)
-  api/        Express API (placeholder sampai E0.4)
-packages/
-  config/     Base TypeScript configuration
-  shared/     Shared constants, types, and utilities
-  ui/         Shared UI package
-```
+Prasyarat:
 
-## Prasyarat
-
+- Git
 - Node.js 24 (lihat `.nvmrc`)
 - pnpm 10
+- Docker Desktop atau Docker Engine dengan Compose v2
 
-## Environment
+Langkah dari clone bersih:
 
-Setiap app memiliki contoh environment sendiri:
+```bash
+git clone https://github.com/AdyShaputraa/kerjain-aja-dulu.git
+cd kerjain-aja-dulu
+pnpm install
+pnpm build
+```
+
+`pnpm build` diperlukan sekali agar paket workspace `@kad/shared` dan `@kad/ui` memiliki output `dist` sebelum dev server dijalankan.
+
+Salin environment lokal:
 
 ```bash
 cp apps/api/.env.example apps/api/.env
@@ -37,18 +38,73 @@ Copy-Item apps/api/.env.example apps/api/.env
 Copy-Item apps/web/.env.example apps/web/.env
 ```
 
+Jalankan dependency lokal:
+
+```bash
+docker compose up -d --wait
+```
+
+Terapkan migrasi dan seed data dasar:
+
+```bash
+pnpm --filter @kad/api db:migrate:deploy
+pnpm --filter @kad/api db:seed
+```
+
+Jalankan API dan web di dua terminal:
+
+```bash
+pnpm --filter @kad/api dev
+pnpm --filter @kad/web dev
+```
+
+| URL                                 | Keterangan      |
+| ----------------------------------- | --------------- |
+| `http://localhost:3000`             | Web Next.js     |
+| `http://localhost:4000/api/v1/ping` | Smoke check API |
+| `http://localhost:8025`             | Mailpit UI      |
+| `http://localhost:9001`             | MinIO console   |
+
+Verifikasi cepat:
+
+```bash
+curl http://localhost:4000/api/v1/ping
+```
+
+## Struktur Monorepo
+
+```text
+apps/
+  web/        Next.js App Router, React, Tailwind CSS
+  api/        Express API, Prisma, PostgreSQL, Redis
+packages/
+  config/     Base TypeScript, ESLint, dan Prettier
+  shared/     Skema env, tipe, konstanta, dan util bersama
+  ui/         Komponen UI bersama dan design tokens
+docker/
+  api.Dockerfile
+  web.Dockerfile
+```
+
+## Environment
+
+Setiap app memiliki contoh environment sendiri:
+
+| File                    | Kegunaan                                         |
+| ----------------------- | ------------------------------------------------ |
+| `apps/api/.env.example` | Database, Redis, JWT, S3, SMTP, Sentry, dan seed |
+| `apps/web/.env.example` | URL API dan Sentry web                           |
+
+Catatan:
+
 - Jangan commit file `.env`.
 - API memvalidasi environment saat startup dan gagal cepat dengan daftar variabel yang bermasalah.
 - Ganti nilai placeholder, terutama `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, serta kredensial S3 dan SMTP.
+- Seed membaca `SEED_*` dari `apps/api/.env`; nilai default hanya untuk lokal.
 
 ## Local Infrastructure
 
-Jalankan dependency lokal dengan Docker Compose:
-
-```bash
-docker compose up -d
-docker compose ps
-```
+`docker-compose.yml` menyediakan:
 
 | Service      | Port   | Keterangan                                                                 |
 | ------------ | ------ | -------------------------------------------------------------------------- |
@@ -68,7 +124,56 @@ Reset seluruh data lokal:
 
 ```bash
 docker compose down -v
+docker compose up -d --wait
 ```
+
+## Database dan Seed
+
+```bash
+pnpm --filter @kad/api db:migrate
+pnpm --filter @kad/api db:generate
+pnpm --filter @kad/api db:studio
+```
+
+Gunakan `db:migrate:deploy` untuk menerapkan migrasi yang sudah ada di environment non-development.
+
+Seed data dasar:
+
+```bash
+pnpm --filter @kad/api db:seed
+pnpm --filter @kad/api db:seed:reset
+```
+
+Seed membuat organisasi dasar, Owner, dan membership Owner. Jalankan `db:seed` dua kali untuk memastikan data tidak duplikat. Seed dan reset menolak berjalan saat `NODE_ENV=production`.
+
+## Perintah
+
+```bash
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm format:check
+```
+
+Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API membutuhkan `apps/api/.env`; web membutuhkan `apps/web/.env`.
+
+### Menjalankan API
+
+```bash
+pnpm --filter @kad/api dev
+```
+
+API berjalan di `http://localhost:4000` dan menyediakan `GET /api/v1/ping` sebagai smoke check. Endpoint health/readiness, OpenAPI, dan Scalar menyusul pada story E0.4.
+
+### Menjalankan Web
+
+```bash
+pnpm --filter @kad/web dev
+```
+
+Web berjalan di `http://localhost:3000`.
 
 ## Container Images
 
@@ -88,46 +193,47 @@ docker run --rm -p 3000:3000 kerjain-web
 
 API image memakai user non-root dan health check `GET /api/v1/ping`. Web image memakai Next.js standalone output dan health check `GET /`.
 
-## Perintah
+## Troubleshooting
+
+**Port sudah dipakai**
+
+Hentikan service lokal yang memakai port tersebut, atau ubah mapping port host di `docker-compose.yml` (misalnya `5433:5432`). Jika port diubah, sesuaikan `DATABASE_URL`, `REDIS_URL`, atau `S3_ENDPOINT` di `apps/api/.env`.
+
+**MinIO bucket tidak terbentuk**
+
+Periksa log inisialisasi:
 
 ```bash
-pnpm install
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm format:check
+docker compose logs minio-init
 ```
 
-Gunakan `pnpm dev` untuk menjalankan task development yang tersedia. Detail setup lokal akan dilengkapi pada story E0.3-S4.
-
-### Menjalankan API
+Jika perlu reset volume:
 
 ```bash
-cp apps/api/.env.example apps/api/.env
-pnpm --filter @kad/api dev
+docker compose down -v
+docker compose up -d --wait
 ```
 
-API berjalan di `http://localhost:4000` dan menyediakan `GET /api/v1/ping` sebagai smoke check.
+**API gagal start karena environment**
 
-### Database
+Pastikan `apps/api/.env` ada dan diisi dari `.env.example`. Pesan error menyebutkan variabel yang bermasalah tanpa menampilkan nilainya.
+
+**API gagal menemukan `@kad/shared/dist`**
+
+Jalankan `pnpm build` sekali dari root repo. Dev server individual tidak membangun paket workspace secara otomatis.
+
+**Migrasi database gagal**
+
+Pastikan container PostgreSQL sehat:
 
 ```bash
-pnpm --filter @kad/api db:migrate
-pnpm --filter @kad/api db:generate
-pnpm --filter @kad/api db:studio
+docker compose ps
+pnpm --filter @kad/api db:migrate:deploy
 ```
 
-Gunakan `db:migrate:deploy` untuk menerapkan migrasi yang sudah ada di environment non-development.
+**Next.js typecheck gagal setelah clone bersih**
 
-### Seed Data
-
-```bash
-pnpm --filter @kad/api db:seed
-pnpm --filter @kad/api db:seed:reset
-```
-
-Seed membuat organisasi dasar dan Owner dari environment `SEED_*` di `apps/api/.env`. Seed dan reset hanya boleh dijalankan di lokal/test, bukan produksi.
+Jalankan `pnpm --filter @kad/web typegen` atau langsung `pnpm typecheck`; script typecheck menjalankan typegen terlebih dahulu.
 
 ## CI
 
@@ -141,7 +247,7 @@ Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push k
 - `pnpm test` dengan coverage service layer minimal 80%,
 - `pnpm build`.
 
-CI juga menyalakan service container PostgreSQL 16 dan Redis 7, menerapkan migrasi Prisma, lalu menjalankan integration test database dan Redis.
+CI juga menyalakan service container PostgreSQL 16 dan Redis 7, menerapkan migrasi Prisma, menjalankan integration test database/Redis/seed, lalu membangun dan smoke test image API dan web.
 
 ### Branch protection (manual)
 
@@ -151,6 +257,10 @@ Pemilik repo perlu mengaktifkan aturan berikut di **Settings → Branches** untu
 - Require branch up to date sebelum merge.
 - Disallow force pushes.
 - Disallow direct pushes bila tim sudah lebih dari satu orang.
+
+## OpenAPI dan Scalar
+
+OpenAPI dan Scalar direncanakan pada story E0.4-S6. Setelah aktif, dokumentasi API akan tersedia di `/api/v1/docs` dan spesifikasi di `/api/v1/openapi.json`.
 
 ## Lisensi
 
