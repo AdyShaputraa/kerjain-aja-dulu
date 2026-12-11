@@ -111,7 +111,7 @@ Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push k
 - `pnpm test`,
 - `pnpm build`.
 
-Integration test dengan PostgreSQL/Redis, coverage threshold, dan audit dependency ditambahkan pada story E0.2 berikutnya.
+CI juga menyalakan service container PostgreSQL 16 dan Redis 7, menerapkan migrasi Prisma, lalu menjalankan integration test database dan Redis.
 
 ## Lisensi
 

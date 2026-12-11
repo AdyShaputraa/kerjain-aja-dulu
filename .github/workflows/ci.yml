@@ -20,6 +20,31 @@ jobs:
     timeout-minutes: 15
     env:
       HUSKY: "0"
+      DATABASE_URL: postgresql://kerjain:kerjain@localhost:5432/kerjain_aja_dulu
+      REDIS_URL: redis://localhost:6379
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kerjain
+          POSTGRES_PASSWORD: kerjain
+          POSTGRES_DB: kerjain_aja_dulu
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kerjain -d kerjain_aja_dulu"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,6 +62,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Apply database migrations
+        run: pnpm --filter @kad/api db:migrate:deploy
 
       - name: Check formatting
         run: pnpm format:check
