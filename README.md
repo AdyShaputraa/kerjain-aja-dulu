@@ -90,6 +90,16 @@ pnpm --filter @kad/api dev
 
 API berjalan di `http://localhost:4000` dan menyediakan `GET /api/v1/ping` sebagai smoke check.
 
+### Database
+
+```bash
+pnpm --filter @kad/api db:migrate
+pnpm --filter @kad/api db:generate
+pnpm --filter @kad/api db:studio
+```
+
+Gunakan `db:migrate:deploy` untuk menerapkan migrasi yang sudah ada di environment non-development.
+
 ## CI
 
 Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push ke `main`:
