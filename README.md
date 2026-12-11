@@ -39,6 +39,35 @@ Copy-Item apps/web/.env.example apps/web/.env
 - API memvalidasi environment saat startup dan gagal cepat dengan daftar variabel yang bermasalah.
 - Ganti nilai placeholder, terutama `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, serta kredensial S3 dan SMTP.
 
+## Local Infrastructure
+
+Jalankan dependency lokal dengan Docker Compose:
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+| Service      | Port   | Keterangan                                                                 |
+| ------------ | ------ | -------------------------------------------------------------------------- |
+| PostgreSQL   | `5432` | User/password/database: `kerjain` / `kerjain` / `kerjain_aja_dulu`         |
+| Redis        | `6379` | Append-only mode aktif                                                     |
+| MinIO S3     | `9000` | Console di `http://localhost:9001`, kredensial `minioadmin` / `minioadmin` |
+| MinIO bucket | —      | Bucket `kerjain-aja-dulu` dibuat otomatis oleh `minio-init`                |
+| Mailpit SMTP | `1025` | UI di `http://localhost:8025`                                              |
+
+Hentikan service tanpa menghapus data:
+
+```bash
+docker compose down
+```
+
+Reset seluruh data lokal:
+
+```bash
+docker compose down -v
+```
+
 ## Perintah
 
 ```bash
