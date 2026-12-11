@@ -29,7 +29,10 @@
     "@prisma/client": "^6.19.3",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
-    "ioredis": "^6.1.1"
+    "ioredis": "^6.1.1",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

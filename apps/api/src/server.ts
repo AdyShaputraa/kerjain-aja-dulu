@@ -1,21 +1,23 @@
 import { createApp } from "./app.js";
 import { env } from "./env.js";
+import { createLogger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
 
 import type { Server } from "node:http";
 
 export function startServer(): Server {
-  const app = createApp();
+  const logger = createLogger({ level: env.LOG_LEVEL });
+  const app = createApp({ logger });
   const server = app.listen(env.PORT, () => {
-    console.log(`API listening on http://localhost:${env.PORT}`);
+    logger.info({ port: env.PORT }, "API listening");
   });
 
   const shutdown = (signal: NodeJS.Signals): void => {
-    console.log(`${signal} received, shutting down API`);
+    logger.info({ signal }, "Shutting down API");
 
     server.close(async (error) => {
       if (error) {
-        console.error("Failed to close HTTP server", error);
+        logger.error({ err: error }, "Failed to close HTTP server");
         process.exit(1);
       }
 
@@ -23,7 +25,7 @@ export function startServer(): Server {
         await prisma.$disconnect();
         process.exit(0);
       } catch (disconnectError) {
-        console.error("Failed to disconnect Prisma", disconnectError);
+        logger.error({ err: disconnectError }, "Failed to disconnect Prisma");
         process.exit(1);
       }
     });

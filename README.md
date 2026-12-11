@@ -235,6 +235,29 @@ pnpm --filter @kad/api db:migrate:deploy
 
 Jalankan `pnpm --filter @kad/web typegen` atau langsung `pnpm typecheck`; script typecheck menjalankan typegen terlebih dahulu.
 
+## Observability
+
+API mencatat setiap request sebagai JSON terstruktur dan mengembalikan error dengan format RFC 7807 (`application/problem+json`).
+
+- Header `X-Request-Id` diteruskan bila dikirim client, atau dibuat otomatis (`crypto.randomUUID()`). Nilai yang sama muncul di response header, body error, dan log request.
+- `LOG_LEVEL` mengatur level log (`fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`). Default `info`; saat `NODE_ENV=test` log otomatis `silent`.
+- Field sensitif seperti `authorization`, `cookie`, `password`, `token`, dan `secret` di-redact sebelum ditulis ke log.
+- Error 4xx dicatat sebagai `warn`, error 5xx sebagai `error`. Detail internal tidak dikirim ke client.
+
+Contoh respons error:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Validation Error",
+  "status": 400,
+  "detail": "Request validation failed.",
+  "instance": "/api/v1/example",
+  "requestId": "0f0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e",
+  "errors": [{ "path": "email", "message": "Invalid email address" }]
+}
+```
+
 ## CI
 
 Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push ke `main`:
