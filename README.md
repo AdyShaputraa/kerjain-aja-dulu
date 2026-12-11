@@ -215,6 +215,25 @@ pnpm --filter @kad/web test
 
 Test mencakup varian Button, Input, Dialog (termasuk Esc), Dropdown, ThemeToggle, dan state loading/empty/error. Kontras teks minimum 4.5:1, focus ring terlihat, dialog punya nama aksesibel, dan `prefers-reduced-motion` mematikan animasi.
 
+## App Shell
+
+Halaman produk memakai route group `apps/web/src/app/(workspace)` dengan `AppShell` yang terdiri dari sidebar, topbar, dan navigasi mobile.
+
+- Sidebar desktop dapat diciutkan lewat tombol di topbar. Pilihan disimpan di `localStorage` (`sidebar-collapsed`) sehingga tetap sama setelah reload.
+- Di bawah breakpoint `lg`, sidebar diganti tombol menu yang membuka sheet dari kiri. Fokus masuk ke sheet, Esc menutupnya, dan memilih tautan menutup sheet otomatis.
+- Tautan "Lewati ke konten" muncul saat fokus keyboard dan melompat ke `<main id="main-content">`.
+- Rute aktif ditandai `aria-current="page"`. Menu yang belum tersedia dirender sebagai entri `aria-disabled`, bukan tautan mati.
+- Topbar berisi label ruang kerja, pengalih tema, dan menu pengguna dengan item Profil, Pengaturan, dan Keluar.
+- `loading.tsx` memakai skeleton dengan tinggi yang mendekati konten akhir, dan `error.tsx` memakai `ErrorState` dengan tombol retry yang memanggil `reset`.
+
+Halaman `/dashboard` adalah contoh isi: ringkasan statistik, empty state proyek, dan tombol aksi. Data masih placeholder sampai modul proyek tersedia.
+
+```bash
+pnpm --filter @kad/web test
+```
+
+Test app shell mencakup skip link, rute aktif, entri disabled, collapse yang tersimpan, sheet mobile dengan Esc, dan menu pengguna.
+
 ## Container Images
 
 Build image dari root repo:
