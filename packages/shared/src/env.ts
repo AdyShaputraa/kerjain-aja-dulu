@@ -24,6 +24,7 @@ const corsOrigin = z
 export const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: port.default(4000),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   APP_URL: z.url(),
   CORS_ORIGIN: corsOrigin,
   DATABASE_URL: z.url(),

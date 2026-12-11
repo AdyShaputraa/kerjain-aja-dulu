@@ -23,9 +23,16 @@ describe("serverEnvSchema", () => {
     const env = parseEnv(serverEnvSchema, validServerEnv);
 
     expect(env.PORT).toBe(4100);
+    expect(env.LOG_LEVEL).toBe("info");
     expect(env.SMTP_PORT).toBe(1025);
     expect(env.S3_REGION).toBe("us-east-1");
     expect(env.SMTP_FROM).toBe("noreply@kerjain-aja-dulu.local");
+  });
+
+  it("rejects an unknown log level", () => {
+    expect(() => parseEnv(serverEnvSchema, { ...validServerEnv, LOG_LEVEL: "verbose" })).toThrow(
+      /LOG_LEVEL/,
+    );
   });
 
   it("reports missing required variables by name", () => {
