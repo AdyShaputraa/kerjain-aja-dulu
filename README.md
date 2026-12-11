@@ -255,6 +255,29 @@ Aturan konvensi:
 
 Contoh penerapan ada di `apps/api/src/modules/memberships/membership.repository.ts`. Unit test ada di `apps/api/tests/tenancy.test.ts`, dan integration test lintas tenant berjalan saat `DATABASE_URL` tersedia.
 
+## Batas Modul Backend
+
+Layer dan batas modul ditegakkan otomatis oleh `eslint-plugin-boundaries`, sehingga pelanggaran arsitektur gagal di `pnpm lint` dan CI.
+
+Aturan yang berlaku untuk `apps/api/src`:
+
+- File di `src/modules/<modul>` hanya boleh mengimpor file dari modul yang sama, `src/lib`, dan `src/middleware`. Modul `tenancy` adalah shared kernel yang boleh diimpor semua modul.
+- Route, controller, service, dan file pendukung modul tidak boleh mengimpor Prisma (`src/lib/prisma`). Hanya `*.repository.ts` yang boleh.
+- Service hanya boleh mengimpor repository dari modulnya sendiri. Untuk modul lain, gunakan service atau API publiknya.
+- `src/lib` hanya boleh bergantung pada `src/lib`, dan `src/middleware` hanya boleh bergantung pada `src/lib`.
+- Impor dari package eksternal dan `@kad/*` tidak dibatasi; aturan hanya menilai dependency antar-file di API.
+
+Konfigurasi ada di `packages/config/eslint.boundaries.mjs` dan dipakai oleh `packages/config/eslint.base.mjs`. Verifikasi:
+
+```bash
+pnpm lint
+pnpm --filter @kad/api exec vitest run tests/boundaries.test.js
+```
+
+Test tersebut menjalankan ESLint pada contoh kode yang melanggar dan memastikan pelanggaran terdeteksi, sekaligus memastikan repository boleh mengimpor Prisma dan service boleh mengimpor repository modulnya sendiri.
+
+`pnpm lint` hanya membaca file dan tidak menulis apa pun, jadi aman dijalankan berulang. Jika `eslint-plugin-boundaries` atau `eslint-import-resolver-typescript` belum terpasang, ESLint berhenti dengan pesan modul tidak ditemukan; jalankan `pnpm install` yang idempoten lalu ulangi lint.
+
 ## Observability
 
 API mencatat setiap request sebagai JSON terstruktur dan mengembalikan error dengan format RFC 7807 (`application/problem+json`).
