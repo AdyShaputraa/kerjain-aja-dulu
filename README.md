@@ -1,5 +1,7 @@
 # Kerjain Aja Dulu
 
+[![CI](https://github.com/AdyShaputraa/kerjain-aja-dulu/actions/workflows/ci.yml/badge.svg)](https://github.com/AdyShaputraa/kerjain-aja-dulu/actions/workflows/ci.yml)
+
 Open-source project and task management for internal teams: Trello-like simplicity with Jira-style sprints and backlog.
 
 ## Struktur Monorepo
@@ -105,13 +107,23 @@ Gunakan `db:migrate:deploy` untuk menerapkan migrasi yang sudah ada di environme
 Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push ke `main`:
 
 - install dependency dengan cache pnpm,
+- `pnpm audit --audit-level high`,
 - `pnpm format:check`,
 - `pnpm lint`,
 - `pnpm typecheck`,
-- `pnpm test`,
+- `pnpm test` dengan coverage service layer minimal 80%,
 - `pnpm build`.
 
 CI juga menyalakan service container PostgreSQL 16 dan Redis 7, menerapkan migrasi Prisma, lalu menjalankan integration test database dan Redis.
+
+### Branch protection (manual)
+
+Pemilik repo perlu mengaktifkan aturan berikut di **Settings → Branches** untuk `main`:
+
+- Require status check **Lint, typecheck, test, and build** sebelum merge.
+- Require branch up to date sebelum merge.
+- Disallow force pushes.
+- Disallow direct pushes bila tim sudah lebih dari satu orang.
 
 ## Lisensi
 
