@@ -1,9 +1,4 @@
 @import "tailwindcss";
+@import "@kad/ui/styles/tokens.css";
 
-:root {
-  color-scheme: dark;
-}
-
-body {
-  margin: 0;
-}
+@source "../../../../packages/ui/src";
