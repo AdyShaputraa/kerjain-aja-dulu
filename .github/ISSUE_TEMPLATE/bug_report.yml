@@ -1,0 +1,59 @@
+name: Bug Report
+description: Laporkan perilaku yang tidak sesuai harapan.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih sudah melaporkan bug. Isi detail berikut agar masalah dapat direproduksi.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Ringkasan
+      description: Apa yang terjadi dan apa yang seharusnya terjadi?
+      placeholder: Jelaskan bug secara singkat.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah reproduksi
+      description: Langkah-langkah untuk mereproduksi bug.
+      placeholder: |
+        1. Buka ...
+        2. Klik ...
+        3. Lihat error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Perilaku yang diharapkan
+      placeholder: Jelaskan hasil yang seharusnya.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, OS, dan versi aplikasi bila relevan.
+      placeholder: "Chrome 140, Windows 11, main@abc1234"
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log atau screenshot
+      description: Tempel log, error, atau screenshot. Jangan sertakan secret atau data pribadi.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Konfirmasi
+      options:
+        - label: Saya sudah mencari issue serupa sebelum membuat issue ini.
+          required: true
+        - label: Saya tidak menyertakan secret atau data sensitif.
+          required: true

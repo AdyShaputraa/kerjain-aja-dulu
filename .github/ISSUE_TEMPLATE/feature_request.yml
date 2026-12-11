@@ -1,0 +1,52 @@
+name: Feature Request
+description: Usulkan fitur atau peningkatan.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Jelaskan masalah yang ingin diselesaikan, bukan hanya solusi yang diusulkan.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah
+      description: Masalah atau kebutuhan apa yang mendorong usulan ini?
+      placeholder: Saat ini saya tidak bisa ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solusi yang diusulkan
+      description: Bagaimana fitur ini seharusnya bekerja?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatif yang dipertimbangkan
+      description: Pendekatan lain yang sudah dipikirkan.
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Web
+        - API
+        - Database
+        - Infrastruktur
+        - Design system
+        - Dokumentasi
+        - Lainnya
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Konfirmasi
+      options:
+        - label: Saya sudah mencari issue serupa sebelum membuat issue ini.
+          required: true
