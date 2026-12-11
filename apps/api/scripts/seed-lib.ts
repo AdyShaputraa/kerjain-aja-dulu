@@ -6,6 +6,7 @@ import {
   ensureOrganization,
   findOrganizationBySlug,
 } from "../src/modules/organizations/organization.repository.js";
+import { createTenantContext } from "../src/modules/tenancy/tenant-context.js";
 
 export interface SeedBaseOrganizationInput {
   organizationName: string;
@@ -44,8 +45,7 @@ export async function seedBaseOrganization(
     });
   }
 
-  await ensureMembership({
-    organizationId: organization.id,
+  await ensureMembership(createTenantContext({ organizationId: organization.id }), {
     userId: owner.id,
     role: "owner",
     status: "active",

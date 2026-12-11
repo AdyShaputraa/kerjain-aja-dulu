@@ -1,21 +1,22 @@
 import { prisma } from "../../lib/prisma.js";
+import { tenantWhere } from "../tenancy/tenant-context.js";
 
+import type { TenantContext } from "../tenancy/tenant-context.js";
 import type { MembershipRole } from "./membership.service.js";
 
 export type MembershipStatus = "active" | "invited" | "suspended";
 
 export interface EnsureMembershipInput {
-  organizationId: string;
   userId: string;
   role: MembershipRole;
   status?: MembershipStatus;
 }
 
-export async function ensureMembership(input: EnsureMembershipInput) {
+export async function ensureMembership(tenant: TenantContext, input: EnsureMembershipInput) {
   return prisma.membership.upsert({
     where: {
       organizationId_userId: {
-        organizationId: input.organizationId,
+        ...tenantWhere(tenant),
         userId: input.userId,
       },
     },
@@ -24,7 +25,7 @@ export async function ensureMembership(input: EnsureMembershipInput) {
       status: input.status ?? "active",
     },
     create: {
-      organizationId: input.organizationId,
+      ...tenantWhere(tenant),
       userId: input.userId,
       role: input.role,
       status: input.status ?? "active",
@@ -32,42 +33,52 @@ export async function ensureMembership(input: EnsureMembershipInput) {
   });
 }
 
-export async function findMembership(organizationId: string, userId: string) {
+export async function findMembership(tenant: TenantContext, userId: string) {
   return prisma.membership.findUnique({
     where: {
       organizationId_userId: {
-        organizationId,
+        ...tenantWhere(tenant),
         userId,
       },
     },
   });
 }
 
-export async function countActiveOwners(organizationId: string): Promise<number> {
+export async function countActiveOwners(tenant: TenantContext): Promise<number> {
   return prisma.membership.count({
     where: {
-      organizationId,
+      ...tenantWhere(tenant),
       role: "owner",
       status: "active",
     },
   });
 }
 
-export async function updateMembershipRole(id: string, role: MembershipRole) {
-  return prisma.membership.update({
+export async function updateMembershipRole(
+  tenant: TenantContext,
+  id: string,
+  role: MembershipRole,
+): Promise<number> {
+  const result = await prisma.membership.updateMany({
     where: {
       id,
+      ...tenantWhere(tenant),
     },
     data: {
       role,
     },
   });
+
+  return result.count;
 }
 
-export async function deleteMembership(id: string) {
-  return prisma.membership.delete({
+export async function deleteMembership(tenant: TenantContext, id: string): Promise<number> {
+  const result = await prisma.membership.deleteMany({
     where: {
       id,
+      ...tenantWhere(tenant),
     },
   });
+
+  return result.count;
 }
