@@ -63,4 +63,43 @@ describe.skipIf(!hasDatabase)("database integration", () => {
       await prisma.$disconnect();
     }
   });
+
+  it("ensures a membership idempotently", async () => {
+    const { prisma } = await import("../src/lib/prisma");
+    const { createUser } = await import("../src/modules/auth/auth.repository");
+    const { ensureOrganization } =
+      await import("../src/modules/organizations/organization.repository");
+    const { countActiveOwners, ensureMembership } =
+      await import("../src/modules/memberships/membership.repository");
+    const suffix = Date.now();
+    const organization = await ensureOrganization({
+      name: "Membership Org",
+      slug: `membership-org-${suffix}`,
+    });
+    const user = await createUser({
+      email: `membership-${suffix}@example.com`,
+      name: "Membership Owner",
+    });
+
+    try {
+      const first = await ensureMembership({
+        organizationId: organization.id,
+        userId: user.id,
+        role: "owner",
+      });
+      const second = await ensureMembership({
+        organizationId: organization.id,
+        userId: user.id,
+        role: "owner",
+      });
+
+      expect(second.id).toBe(first.id);
+      await expect(countActiveOwners(organization.id)).resolves.toBe(1);
+    } finally {
+      await prisma.membership.deleteMany({ where: { organizationId: organization.id } });
+      await prisma.user.deleteMany({ where: { id: user.id } });
+      await prisma.organization.deleteMany({ where: { id: organization.id } });
+      await prisma.$disconnect();
+    }
+  });
 });

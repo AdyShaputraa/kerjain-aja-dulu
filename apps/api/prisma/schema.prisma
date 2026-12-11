@@ -12,14 +12,30 @@ enum OAuthProvider {
   github
 }
 
+enum MembershipRole {
+  owner
+  admin
+  member
+  viewer
+}
+
+enum MembershipStatus {
+  active
+  invited
+  suspended
+}
+
 model Organization {
-  id                  String    @id @default(uuid()) @db.Uuid
+  id                  String           @id @default(uuid()) @db.Uuid
   name                String
-  slug                String    @unique
-  allowedEmailDomains String[]  @default([]) @map("allowed_email_domains")
-  createdAt           DateTime  @default(now()) @map("created_at")
-  updatedAt           DateTime  @updatedAt @map("updated_at")
-  deletedAt           DateTime? @map("deleted_at")
+  slug                String           @unique
+  allowedEmailDomains String[]         @default([]) @map("allowed_email_domains")
+  defaultRole         MembershipRole   @default(member) @map("default_role")
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+  deletedAt           DateTime?        @map("deleted_at")
+
+  memberships Membership[]
 
   @@map("organizations")
 }
@@ -50,8 +66,27 @@ model User {
   refreshTokens           RefreshToken[]
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
+  memberships             Membership[]
 
   @@map("users")
+}
+
+model Membership {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  role           MembershipRole   @default(member)
+  status         MembershipStatus @default(active)
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+  @@map("memberships")
 }
 
 model Account {
