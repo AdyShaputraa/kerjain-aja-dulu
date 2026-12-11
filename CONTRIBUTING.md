@@ -83,18 +83,18 @@ Closes #<nomor-issue>
 
 Tipe yang dipakai:
 
-| Type | Kapan dipakai |
-|---|---|
-| `feat` | Fitur baru |
-| `fix` | Perbaikan bug |
-| `docs` | Dokumentasi |
-| `refactor` | Perubahan struktur tanpa perubahan perilaku |
-| `test` | Penambahan atau perbaikan test |
-| `chore` | Tooling, dependency, atau task runner |
-| `ci` | Workflow CI |
-| `build` | Build system dan Dockerfile |
-| `perf` | Perbaikan performa |
-| `style` | Format atau whitespace tanpa perubahan logika |
+| Type       | Kapan dipakai                                 |
+| ---------- | --------------------------------------------- |
+| `feat`     | Fitur baru                                    |
+| `fix`      | Perbaikan bug                                 |
+| `docs`     | Dokumentasi                                   |
+| `refactor` | Perubahan struktur tanpa perubahan perilaku   |
+| `test`     | Penambahan atau perbaikan test                |
+| `chore`    | Tooling, dependency, atau task runner         |
+| `ci`       | Workflow CI                                   |
+| `build`    | Build system dan Dockerfile                   |
+| `perf`     | Perbaikan performa                            |
+| `style`    | Format atau whitespace tanpa perubahan logika |
 
 Aturan penulisan:
 
