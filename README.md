@@ -235,6 +235,26 @@ pnpm --filter @kad/api db:migrate:deploy
 
 Jalankan `pnpm --filter @kad/web typegen` atau langsung `pnpm typecheck`; script typecheck menjalankan typegen terlebih dahulu.
 
+## Tenant Scoping
+
+Semua data domain terikat ke organisasi. Repository tidak menerima `organizationId` mentah; mereka menerima `TenantContext` yang sudah divalidasi:
+
+```ts
+import { createTenantContext } from "./modules/tenancy/tenant-context.js";
+
+const tenant = createTenantContext({ organizationId: request.params.organizationId });
+const membership = await findMembership(tenant, userId);
+```
+
+Aturan konvensi:
+
+- `createTenantContext` memvalidasi `organizationId` sebagai UUID dan mengembalikan context yang immutable. Input tidak valid menjadi 400 problem+json dengan detail field `organizationId`.
+- Setiap query tenant-scoped menyebarkan `tenantWhere(tenant)` ke klausa `where`, termasuk operasi baca dan tulis (`findMany`, `updateMany`, `deleteMany`).
+- `requireTenantResource` mengubah hasil kosong menjadi 404 problem+json sehingga resource milik organisasi lain tidak bisa dibedakan dari resource yang tidak ada.
+- Jangan memakai `update`/`delete` berbasis `id` saja untuk model tenant-scoped; selalu sertakan filter organisasi.
+
+Contoh penerapan ada di `apps/api/src/modules/memberships/membership.repository.ts`. Unit test ada di `apps/api/tests/tenancy.test.ts`, dan integration test lintas tenant berjalan saat `DATABASE_URL` tersedia.
+
 ## Observability
 
 API mencatat setiap request sebagai JSON terstruktur dan mengembalikan error dengan format RFC 7807 (`application/problem+json`).
