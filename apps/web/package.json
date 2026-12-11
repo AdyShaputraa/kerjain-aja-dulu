@@ -3,22 +3,30 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "main": "./dist/index.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
-    "start": "node dist/index.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "next build && node scripts/copy-standalone-assets.mjs",
+    "dev": "next dev --port 3000",
+    "start": "node .next/standalone/apps/web/server.js",
+    "typegen": "next typegen",
+    "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "node -e \"console.log('test placeholder: no tests yet')\"",
-    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+    "clean": "node -e \"require('node:fs').rmSync('.next',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@kad/shared": "workspace:*",
-    "@kad/ui": "workspace:*"
+    "@kad/ui": "workspace:*",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "catalog:",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5",
     "typescript": "catalog:"
   }
 }
