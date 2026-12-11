@@ -4,6 +4,8 @@ import importX from "eslint-plugin-import-x";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+import { boundariesConfig } from "./eslint.boundaries.mjs";
+
 export default tseslint.config(
   {
     ignores: ["**/dist/**", "**/.next/**", "**/.turbo/**", "**/coverage/**", "**/node_modules/**"],
@@ -60,5 +62,6 @@ export default tseslint.config(
       },
     },
   },
+  boundariesConfig,
   prettier,
 );
