@@ -1,5 +1,7 @@
 import { APP_NAME, workspaceLabel } from "@kad/shared";
 
+import "./env.js";
+
 export const apiName = workspaceLabel("api");
 
 export function main(): void {

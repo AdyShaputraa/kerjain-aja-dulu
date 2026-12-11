@@ -19,13 +19,35 @@ packages/
 - Node.js 24 (lihat `.nvmrc`)
 - pnpm 10
 
+## Environment
+
+Setiap app memiliki contoh environment sendiri:
+
+```bash
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
+```
+
+Di PowerShell:
+
+```powershell
+Copy-Item apps/api/.env.example apps/api/.env
+Copy-Item apps/web/.env.example apps/web/.env
+```
+
+- Jangan commit file `.env`.
+- API memvalidasi environment saat startup dan gagal cepat dengan daftar variabel yang bermasalah.
+- Ganti nilai placeholder, terutama `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, serta kredensial S3 dan SMTP.
+
 ## Perintah
 
 ```bash
 pnpm install
-pnpm build
+pnpm lint
 pnpm typecheck
 pnpm test
+pnpm build
+pnpm format:check
 ```
 
 Gunakan `pnpm dev` untuk menjalankan task development yang tersedia. Detail setup lokal akan dilengkapi pada story E0.3-S4.

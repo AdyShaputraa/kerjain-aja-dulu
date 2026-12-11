@@ -1,0 +1,75 @@
+import { z } from "zod";
+
+const optionalUrl = z.preprocess((value) => (value === "" ? undefined : value), z.url().optional());
+
+const optionalString = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.string().min(1).optional(),
+);
+
+const port = z.coerce.number().int().min(1).max(65535);
+
+const corsOrigin = z
+  .string()
+  .min(1)
+  .refine(
+    (value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim())
+        .every((origin) => z.url().safeParse(origin).success),
+    "CORS_ORIGIN must be a comma-separated list of valid URLs",
+  );
+
+export const serverEnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: port.default(4000),
+  APP_URL: z.url(),
+  CORS_ORIGIN: corsOrigin,
+  DATABASE_URL: z.url(),
+  REDIS_URL: z.url(),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  JWT_REFRESH_SECRET: z.string().min(32),
+  S3_ENDPOINT: z.url(),
+  S3_REGION: z.string().min(1).default("us-east-1"),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: port.default(1025),
+  SMTP_USER: optionalString,
+  SMTP_PASSWORD: optionalString,
+  SMTP_FROM: z.email().default("noreply@kerjain-aja-dulu.local"),
+  SENTRY_DSN: optionalUrl,
+});
+
+export const webEnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NEXT_PUBLIC_API_URL: z.url(),
+  NEXT_PUBLIC_SENTRY_DSN: optionalUrl,
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+export type WebEnv = z.infer<typeof webEnvSchema>;
+
+export function formatEnvIssues(error: z.ZodError): string {
+  return error.issues
+    .map((issue) => {
+      const key = issue.path.length > 0 ? issue.path.join(".") : "(root)";
+      return `- ${key}: ${issue.message}`;
+    })
+    .join("\n");
+}
+
+export function parseEnv<TSchema extends z.ZodType>(
+  schema: TSchema,
+  source: Record<string, string | undefined>,
+): z.infer<TSchema> {
+  const result = schema.safeParse(source);
+
+  if (!result.success) {
+    throw new Error(`Invalid environment variables:\n${formatEnvIssues(result.error)}`);
+  }
+
+  return result.data;
+}
