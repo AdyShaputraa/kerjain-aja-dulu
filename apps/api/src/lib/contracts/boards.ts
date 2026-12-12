@@ -83,6 +83,37 @@ export const listBoardsQuerySchema = z.object({
   favorite: z.enum(["true", "false"]).optional(),
 });
 
+export const snapshotListSchema = z.object({
+  id: z.uuid(),
+  boardId: z.uuid(),
+  name: z.string(),
+  position: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const snapshotCardSchema = z.object({
+  id: z.uuid(),
+  boardId: z.uuid(),
+  listId: z.uuid(),
+  title: z.string(),
+  position: z.string(),
+  dueDate: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const boardSnapshotSchema = z.object({
+  board: boardSchema,
+  lists: z.array(snapshotListSchema),
+  cards: z.array(snapshotCardSchema),
+  version: z.string(),
+});
+
+export const boardSnapshotResponseSchema = z.object({
+  snapshot: boardSnapshotSchema,
+});
+
 export type BoardBackgroundPreset = (typeof BOARD_BACKGROUND_PRESETS)[number];
 export type CreateBoardRequest = z.infer<typeof createBoardRequestSchema>;
 export type UpdateBoardRequest = z.infer<typeof updateBoardRequestSchema>;

@@ -23,11 +23,28 @@ import {
   boardListResponseSchema,
   boardResponseSchema,
   boardSchema,
+  boardSnapshotResponseSchema,
   createBoardRequestSchema,
   favoriteBoardRequestSchema,
   listBoardsQuerySchema,
   updateBoardRequestSchema,
 } from "../../lib/contracts/boards.js";
+import {
+  cardCollectionResponseSchema,
+  cardResponseSchema,
+  cardSchema,
+  createCardRequestSchema,
+  moveCardRequestSchema,
+  updateCardRequestSchema,
+} from "../../lib/contracts/cards.js";
+import {
+  createListRequestSchema,
+  listCollectionResponseSchema,
+  listResponseSchema,
+  listSchema,
+  moveListRequestSchema,
+  updateListRequestSchema,
+} from "../../lib/contracts/lists.js";
 import {
   acceptInvitationRequestSchema,
   acceptInvitationResponseSchema,
@@ -185,6 +202,28 @@ const updateBoardRequest = registry.register("UpdateBoardRequest", updateBoardRe
 const archiveBoardRequest = registry.register("ArchiveBoardRequest", archiveBoardRequestSchema);
 const favoriteBoardRequest = registry.register("FavoriteBoardRequest", favoriteBoardRequestSchema);
 const listBoardsQuery = registry.register("ListBoardsQuery", listBoardsQuerySchema);
+const boardSnapshotResponse = registry.register(
+  "BoardSnapshotResponse",
+  boardSnapshotResponseSchema,
+);
+registry.register("List", listSchema);
+const listResponse = registry.register("ListResponse", listResponseSchema);
+const listCollectionResponse = registry.register(
+  "ListCollectionResponse",
+  listCollectionResponseSchema,
+);
+const createListRequest = registry.register("CreateListRequest", createListRequestSchema);
+const updateListRequest = registry.register("UpdateListRequest", updateListRequestSchema);
+const moveListRequest = registry.register("MoveListRequest", moveListRequestSchema);
+registry.register("Card", cardSchema);
+const cardResponse = registry.register("CardResponse", cardResponseSchema);
+const cardCollectionResponse = registry.register(
+  "CardCollectionResponse",
+  cardCollectionResponseSchema,
+);
+const createCardRequest = registry.register("CreateCardRequest", createCardRequestSchema);
+const updateCardRequest = registry.register("UpdateCardRequest", updateCardRequestSchema);
+const moveCardRequest = registry.register("MoveCardRequest", moveCardRequestSchema);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -1796,6 +1835,482 @@ registry.registerPath({
     },
     404: {
       description: "The project or target user was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/boards/{boardId}/snapshot",
+  tags: ["Boards"],
+  summary: "Read a minimal board snapshot",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Returns the board, its active lists, and its active cards ordered by fractional position in two batched queries. Designed for boards with up to 500 cards.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The board snapshot.",
+      headers: {
+        ETag: {
+          description: "Version tag derived from the newest list, card, or board update.",
+          schema: { type: "string" },
+        },
+        "Cache-Control": {
+          description: "Private revalidation policy.",
+          schema: { type: "string" },
+        },
+      },
+      content: {
+        "application/json": { schema: boardSnapshotResponse },
+      },
+    },
+    304: {
+      description: "The snapshot has not changed for the supplied If-None-Match tag.",
+    },
+    400: {
+      description: "The board id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/boards/{boardId}/lists",
+  tags: ["Lists"],
+  summary: "List active lists on a board",
+  security: [{ bearerAuth: [] }],
+  description: "Lists active lists ordered by fractional position.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Lists ordered by position.",
+      content: {
+        "application/json": { schema: listCollectionResponse },
+      },
+    },
+    400: {
+      description: "The board id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/boards/{boardId}/lists",
+  tags: ["Lists"],
+  summary: "Create a list",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above can create a list. The server assigns a fractional position at the end of the board.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: createListRequest },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The list was created.",
+      content: {
+        "application/json": { schema: listResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot create content on this board.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/lists/{listId}",
+  tags: ["Lists"],
+  summary: "Rename a list",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ listId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: updateListRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The list was updated.",
+      content: {
+        "application/json": { schema: listResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this list.",
+      content: problemContent,
+    },
+    404: {
+      description: "The list was not found or is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/lists/{listId}/move",
+  tags: ["Lists"],
+  summary: "Move a list",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Computes a new fractional position on the server from beforeId and/or afterId. Omit both bounds to append the list to the board.",
+  request: {
+    params: z.object({ listId: z.uuid() }),
+    body: {
+      required: false,
+      content: {
+        "application/json": { schema: moveListRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The list was moved.",
+      content: {
+        "application/json": { schema: listResponse },
+      },
+    },
+    400: {
+      description: "The move bounds are invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot move this list.",
+      content: problemContent,
+    },
+    404: {
+      description: "The list was not found or is archived.",
+      content: problemContent,
+    },
+    409: {
+      description: "No fractional position is available.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/lists/{listId}",
+  tags: ["Lists"],
+  summary: "Archive a list",
+  security: [{ bearerAuth: [] }],
+  description: "Archives the list without deleting its cards. Already archived lists are a no-op.",
+  request: {
+    params: z.object({ listId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The list was archived.",
+    },
+    400: {
+      description: "The list id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot archive this list.",
+      content: problemContent,
+    },
+    404: {
+      description: "The list was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/lists/{listId}/cards",
+  tags: ["Cards"],
+  summary: "List cards in a list",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ listId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Active cards ordered by fractional position.",
+      content: {
+        "application/json": { schema: cardCollectionResponse },
+      },
+    },
+    400: {
+      description: "The list id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The list was not found, is archived, or belongs to another organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/lists/{listId}/cards",
+  tags: ["Cards"],
+  summary: "Create a card",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above can create a card. The server assigns a fractional position at the end of the list.",
+  request: {
+    params: z.object({ listId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: createCardRequest },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The card was created.",
+      content: {
+        "application/json": { schema: cardResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot create content on this board.",
+      content: problemContent,
+    },
+    404: {
+      description: "The list was not found or is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/cards/{cardId}",
+  tags: ["Cards"],
+  summary: "Update a card",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: updateCardRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The card was updated.",
+      content: {
+        "application/json": { schema: cardResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found or is deleted.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/move",
+  tags: ["Cards"],
+  summary: "Move a card within or across lists",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Moves a card to another list on the same board and computes its fractional position from beforeId and/or afterId. Omit both bounds to append the card to the target list.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: moveCardRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The card was moved.",
+      content: {
+        "application/json": { schema: cardResponse },
+      },
+    },
+    400: {
+      description: "The target list or move bounds are invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot move this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card or target list was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "No fractional position is available.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/cards/{cardId}",
+  tags: ["Cards"],
+  summary: "Delete a card",
+  security: [{ bearerAuth: [] }],
+  description: "Soft-deletes the card. The change is recorded in the card.deleted event.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The card was deleted.",
+    },
+    400: {
+      description: "The card id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot delete this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found or is already deleted.",
       content: problemContent,
     },
     500: {

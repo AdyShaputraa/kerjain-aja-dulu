@@ -70,6 +70,13 @@ export function createBoardRouter(): ExpressRouter {
     await controller.get(context, request, response);
   });
 
+  router.get("/boards/:boardId/snapshot", async (request, response) => {
+    const { controller } = await getServices();
+    const context = await contextFor(request);
+
+    await controller.snapshot(context, request, response);
+  });
+
   router.patch("/boards/:boardId", async (request, response) => {
     const { controller } = await getServices();
     const context = await contextFor(request);

@@ -9,13 +9,18 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/client";
+import { useBoardMutations, useBoardSnapshot } from "@/lib/board/use-board";
 import {
   BOARD_BACKGROUND_CLASSES,
   useBoard,
   useProject,
+  useProjectAccess,
   useWorkspaceMutations,
 } from "@/lib/workspace/use-workspace";
 
+import { AddListForm } from "./board/add-list-form";
+import { BoardCanvas } from "./board/board-canvas";
+import { BoardSkeleton } from "./board/board-skeleton";
 import { Breadcrumbs } from "./breadcrumbs";
 import { FavoriteToggle } from "./favorite-toggle";
 import { workspaceErrorMessage } from "./workspace-errors";
@@ -24,7 +29,10 @@ function BoardView({ boardId }: { boardId: string }) {
   const t = useTranslations("BoardPage");
   const { membership, board, isLoading, isError, error, refetch } = useBoard(boardId);
   const projectQuery = useProject(board?.projectId ?? "");
+  const accessQuery = useProjectAccess(board?.projectId ?? "");
+  const snapshotQuery = useBoardSnapshot(boardId);
   const mutations = useWorkspaceMutations(membership?.organizationId);
+  const boardMutations = useBoardMutations(membership?.organizationId, boardId);
   const [announcement, setAnnouncement] = useState("");
 
   if (isLoading) {
@@ -91,6 +99,9 @@ function BoardView({ boardId }: { boardId: string }) {
 
   const currentBoard = board;
   const project = projectQuery.project;
+  const self = accessQuery.members.find((member) => member.userId === accessQuery.session?.user.id);
+  const canEdit = (self?.effectiveRole ?? accessQuery.membership?.role ?? "viewer") !== "viewer";
+  const snapshot = snapshotQuery.snapshot;
 
   async function handleFavorite(): Promise<void> {
     try {
@@ -164,11 +175,34 @@ function BoardView({ boardId }: { boardId: string }) {
         </div>
       </header>
 
-      <EmptyState
-        icon={LayoutDashboard}
-        title={t("emptyTitle")}
-        description={t("emptyDescription")}
-      />
+      {snapshotQuery.isLoading ? (
+        <BoardSkeleton label={t("canvasLoading")} />
+      ) : snapshotQuery.isError ? (
+        <ErrorState
+          title={t("canvasErrorTitle")}
+          description={t("canvasErrorDescription")}
+          retryLabel={t("retry")}
+          onRetry={() => void snapshotQuery.refetch()}
+        />
+      ) : snapshot && snapshot.lists.length > 0 ? (
+        <BoardCanvas snapshot={snapshot} canEdit={canEdit} mutations={boardMutations} />
+      ) : (
+        <EmptyState
+          icon={LayoutDashboard}
+          title={t("emptyTitle")}
+          description={t("emptyDescription")}
+          action={
+            canEdit ? (
+              <AddListForm
+                onCreate={async (name) => {
+                  await boardMutations.createList.mutateAsync({ name });
+                  toast.success(t("listCreated", { name }));
+                }}
+              />
+            ) : undefined
+          }
+        />
+      )}
     </div>
   );
 }
