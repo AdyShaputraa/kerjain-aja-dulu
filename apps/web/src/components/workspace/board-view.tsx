@@ -1,0 +1,163 @@
+"use client";
+
+import { LayoutDashboard, LogIn } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { EmptyState, ErrorState, LoadingState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
+import { ApiError } from "@/lib/api/client";
+import {
+  BOARD_BACKGROUND_CLASSES,
+  useBoard,
+  useProject,
+  useWorkspaceMutations,
+} from "@/lib/workspace/use-workspace";
+
+import { Breadcrumbs } from "./breadcrumbs";
+import { FavoriteToggle } from "./favorite-toggle";
+import { workspaceErrorMessage } from "./workspace-errors";
+
+function BoardView({ boardId }: { boardId: string }) {
+  const t = useTranslations("BoardPage");
+  const { membership, board, isLoading, isError, error, refetch } = useBoard(boardId);
+  const projectQuery = useProject(board?.projectId ?? "");
+  const mutations = useWorkspaceMutations(membership?.organizationId);
+  const [announcement, setAnnouncement] = useState("");
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto w-full max-w-6xl">
+        <LoadingState label={t("loading")} rows={4} />
+      </div>
+    );
+  }
+
+  if (isError) {
+    const authProblem =
+      error instanceof ApiError &&
+      (error.status === 401 || error.problem.code === "NO_ACTIVE_MEMBERSHIP");
+
+    if (authProblem) {
+      return (
+        <div className="mx-auto w-full max-w-3xl">
+          <EmptyState
+            icon={LogIn}
+            title={t("unauthenticatedTitle")}
+            description={t("unauthenticatedDescription")}
+            action={
+              <Button asChild>
+                <Link href="/login">{t("signIn")}</Link>
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+
+    if (error instanceof ApiError && error.status === 404) {
+      return (
+        <div className="mx-auto w-full max-w-3xl">
+          <EmptyState
+            title={t("notFoundTitle")}
+            description={t("notFoundDescription")}
+            action={
+              <Button asChild variant="outline">
+                <Link href="/projects">{t("backToProjects")}</Link>
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className="mx-auto w-full max-w-3xl">
+        <ErrorState
+          title={t("errorTitle")}
+          description={t("errorDescription")}
+          retryLabel={t("retry")}
+          onRetry={() => void refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (!board) {
+    return null;
+  }
+
+  const currentBoard = board;
+  const project = projectQuery.project;
+
+  async function handleFavorite(): Promise<void> {
+    try {
+      await mutations.favoriteBoard.mutateAsync({
+        boardId: currentBoard.id,
+        favorite: !currentBoard.isFavorite,
+      });
+      const message = t(currentBoard.isFavorite ? "unfavoritedMessage" : "favoritedMessage");
+
+      setAnnouncement(message);
+      toast.success(message);
+    } catch (cause) {
+      toast.error(workspaceErrorMessage(cause, t));
+    }
+  }
+
+  const favoriteLabel = board.isFavorite
+    ? t("unfavorite", { name: board.name })
+    : t("favorite", { name: board.name });
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-6">
+      <Breadcrumbs
+        label={t("breadcrumbsLabel")}
+        items={[
+          { label: t("dashboard"), href: "/dashboard" },
+          { label: t("projects"), href: "/projects" },
+          ...(project ? [{ label: project.name, href: `/projects/${project.id}` }] : []),
+          { label: board.name },
+        ]}
+      />
+
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+
+      <header
+        className={`rounded-xl px-6 py-8 text-white shadow-soft ${BOARD_BACKGROUND_CLASSES[board.backgroundPreset]}`}
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-white/15 px-2 py-1 text-xs font-semibold tracking-wide">
+              <LayoutDashboard className="size-3.5" aria-hidden="true" />
+              {t("boardLabel")}
+            </span>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{board.name}</h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-white/80">
+              {board.description ?? t("noDescription")}
+            </p>
+          </div>
+          <FavoriteToggle
+            favorite={board.isFavorite}
+            label={favoriteLabel}
+            pending={mutations.favoriteBoard.isPending}
+            onToggle={() => void handleFavorite()}
+            className="text-white hover:bg-white/15 hover:text-white"
+          />
+        </div>
+      </header>
+
+      <EmptyState
+        icon={LayoutDashboard}
+        title={t("emptyTitle")}
+        description={t("emptyDescription")}
+      />
+    </div>
+  );
+}
+
+export { BoardView };

@@ -276,16 +276,19 @@ Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan 
 
 Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN:
 
-| Route                           | Isi                                                         |
-| ------------------------------- | ----------------------------------------------------------- |
-| `/login`                        | Login email/password, tombol Google/GitHub, link reset.     |
-| `/register`                     | Registrasi, indikator kekuatan password, notice verifikasi. |
-| `/forgot-password`              | Permintaan tautan reset dengan respons generik.             |
-| `/reset-password?token=...`     | Password baru dan konfirmasi.                               |
-| `/verify-email?token=...`       | Verifikasi otomatis, state sukses/gagal, kirim ulang.       |
-| `/auth/callback`                | Menyelesaikan sesi OAuth lalu redirect ke dashboard.        |
-| `/invitations/accept?token=...` | Detail undangan dan penerimaan untuk akun baru/lama.        |
-| `/team`                         | Manajemen anggota dan undangan (owner/admin).               |
+| Route                           | Isi                                                           |
+| ------------------------------- | ------------------------------------------------------------- |
+| `/login`                        | Login email/password, tombol Google/GitHub, link reset.       |
+| `/register`                     | Registrasi, indikator kekuatan password, notice verifikasi.   |
+| `/forgot-password`              | Permintaan tautan reset dengan respons generik.               |
+| `/reset-password?token=...`     | Password baru dan konfirmasi.                                 |
+| `/verify-email?token=...`       | Verifikasi otomatis, state sukses/gagal, kirim ulang.         |
+| `/auth/callback`                | Menyelesaikan sesi OAuth lalu redirect ke dashboard.          |
+| `/invitations/accept?token=...` | Detail undangan dan penerimaan untuk akun baru/lama.          |
+| `/team`                         | Manajemen anggota dan undangan (owner/admin).                 |
+| `/projects`                     | Daftar proyek aktif/arsip, favorit, dan pembuatan proyek.     |
+| `/projects/:projectId`          | Board dalam proyek, breadcrumb, favorit, dan pembuatan board. |
+| `/boards/:boardId`              | Header board, breadcrumb, favorit, dan kanvas kosong.         |
 
 - Access token disimpan di memori (bukan localStorage); refresh memakai cookie httpOnly dan otomatis dicoba saat halaman auth dibuka.
 - `kad_csrf` dibaca dari cookie atau dari respons login/refresh lalu dikirim sebagai `X-CSRF-Token`.
@@ -294,6 +297,9 @@ Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN
 - Password dapat ditampilkan/disembunyikan; registrasi menampilkan indikator kekuatan password.
 - Jika web dan API berada di subdomain berbeda, set `COOKIE_DOMAIN` (misalnya `.example.com`) agar cookie `kad_csrf` dapat dibaca web.
 - Tombol keluar di menu pengguna memanggil `/logout` lalu kembali ke halaman login.
+- Navigasi `Proyek` menampilkan daftar proyek dari API dengan filter Aktif/Arsip, toggle favorit, skeleton loading, empty state dengan CTA, dan error state dengan retry.
+- Halaman project menampilkan breadcrumb, daftar board dengan filter arsip, toggle favorit proyek/board, serta dialog pembuatan board dan pemilihan background preset.
+- Halaman board menampilkan header berwarna preset, breadcrumb ke project, toggle favorit, dan kanvas kosong; list/card menyusul di epic E1.4.
 
 Test web mencakup login, validasi dan submit ganda, kekuatan password, registrasi + resend, verifikasi, reset tanpa token, dan callback OAuth:
 

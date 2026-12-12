@@ -78,7 +78,7 @@ describe("AppShell", () => {
     renderShell();
 
     const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
-    const soonItem = within(sidebar).getByTitle("Proyek segera hadir");
+    const soonItem = within(sidebar).getByTitle("Pengaturan segera hadir");
 
     expect(soonItem).toHaveAttribute("aria-disabled", "true");
     expect(within(soonItem).queryByRole("link")).not.toBeInTheDocument();
@@ -94,7 +94,7 @@ describe("AppShell", () => {
       "href",
       "/dashboard",
     );
-    expect(within(sidebar).getByTitle("Projects coming soon")).toHaveAttribute(
+    expect(within(sidebar).getByTitle("Settings coming soon")).toHaveAttribute(
       "aria-disabled",
       "true",
     );
