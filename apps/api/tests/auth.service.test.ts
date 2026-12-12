@@ -1,15 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { AppError } from "../src/lib/app-error";
-import { EMAIL_VERIFICATION_TTL_MS } from "../src/lib/contracts/auth";
+import { EMAIL_VERIFICATION_TTL_MS, REFRESH_TOKEN_TTL_MS } from "../src/lib/contracts/auth";
 import { createAuthService } from "../src/modules/auth/auth.service";
 import { hashToken } from "../src/modules/auth/auth.tokens";
+import { DUMMY_PASSWORD_HASH } from "../src/modules/auth/password.service";
 
 import type { MailMessage, Mailer } from "../src/lib/mailer";
+import type { AccessTokenService } from "../src/modules/auth/auth.jwt";
 import type {
   AuthRepository,
   AuthUserRecord,
   CreatePendingRegistrationInput,
+  MeRecord,
+  UserCredentialsRecord,
   VerificationTokenRecord,
 } from "../src/modules/auth/auth.repository";
 import type { Logger } from "pino";
@@ -29,12 +33,17 @@ function createRepository(overrides: Partial<AuthRepository> = {}): AuthReposito
   return {
     findOrganizationByEmailDomain: async () => null,
     findAuthUserByEmail: async () => null,
+    findUserCredentialsByEmail: async () => null,
     createPendingRegistration: async () => user,
     deleteUserById: async () => undefined,
     createVerificationToken: async () => undefined,
     invalidateVerificationTokens: async () => undefined,
     findVerificationToken: async () => null,
     consumeVerificationToken: async () => true,
+    createRefreshToken: async () => undefined,
+    findRefreshToken: async () => null,
+    revokeRefreshTokenFamily: async () => undefined,
+    findMe: async () => null,
     ...overrides,
   };
 }
@@ -59,15 +68,26 @@ function createLogger() {
   } satisfies Pick<Logger, "info" | "warn">;
 }
 
+function createAccessTokens(overrides: Partial<AccessTokenService> = {}): AccessTokenService {
+  return {
+    ttlSeconds: 900,
+    sign: async (userId: string) => `access-${userId}`,
+    verify: async (value: string) => (value === "valid-access-token" ? user.id : null),
+    ...overrides,
+  };
+}
+
 function createService(
   repository: AuthRepository,
   mailer: Mailer,
   logger: Pick<Logger, "info" | "warn">,
+  accessTokens: AccessTokenService = createAccessTokens(),
 ) {
   return createAuthService({
     repository,
     mailer,
     logger,
+    accessTokens,
     appUrl: "http://localhost:3000",
     now: () => now,
     generateToken: () => token,
@@ -362,5 +382,211 @@ describe("AuthService resend verification", () => {
       }),
       "Verification email could not be sent",
     );
+  });
+});
+
+const loginPassword = "kerjain-timing-dummy-password";
+
+const verifiedCredentials: UserCredentialsRecord = {
+  ...user,
+  emailVerifiedAt: now,
+  locale: "id",
+  timezone: "Asia/Jakarta",
+  passwordHash: DUMMY_PASSWORD_HASH,
+};
+
+const meRecord: MeRecord = {
+  user: {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    locale: "id",
+    timezone: "Asia/Jakarta",
+    emailVerifiedAt: now,
+    deletedAt: null,
+  },
+  memberships: [
+    {
+      id: "membership-1",
+      organizationId: "org-1",
+      organizationName: "Kerjain Aja Dulu",
+      organizationSlug: "kerjain-aja-dulu",
+      role: "member",
+      status: "active",
+    },
+  ],
+};
+
+describe("AuthService login", () => {
+  it("issues an access token and a hashed refresh token for valid credentials", async () => {
+    const createRefreshToken = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findUserCredentialsByEmail: async () => verifiedCredentials,
+      createRefreshToken,
+    });
+    const logger = createLogger();
+    const accessTokens = createAccessTokens({
+      sign: async () => "signed-access-token",
+    });
+    const service = createService(repository, createMailer().mailer, logger, accessTokens);
+
+    const result = await service.login({
+      email: "Member@Example.com",
+      password: loginPassword,
+    });
+
+    expect(result).toEqual({
+      accessToken: "signed-access-token",
+      refreshToken: token,
+      expiresIn: 900,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        locale: "id",
+        timezone: "Asia/Jakarta",
+      },
+    });
+    expect(createRefreshToken).toHaveBeenCalledWith({
+      userId: user.id,
+      familyId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      tokenHash: hashToken(token),
+      expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+    });
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.login.succeeded", userId: user.id }),
+      "Auth event",
+    );
+  });
+
+  it("rejects an invalid password with a generic 401", async () => {
+    const createRefreshToken = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findUserCredentialsByEmail: async () => verifiedCredentials,
+      createRefreshToken,
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    const error = await service
+      .login({ email: user.email, password: "wrong password" })
+      .catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" });
+    expect(createRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown email with the same generic 401", async () => {
+    const repository = createRepository();
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(
+      service.login({ email: "ghost@example.com", password: loginPassword }),
+    ).rejects.toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" });
+  });
+
+  it("rejects an unverified account with EMAIL_NOT_VERIFIED", async () => {
+    const repository = createRepository({
+      findUserCredentialsByEmail: async () => ({ ...verifiedCredentials, emailVerifiedAt: null }),
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(
+      service.login({ email: user.email, password: loginPassword }),
+    ).rejects.toMatchObject({ status: 403, code: "EMAIL_NOT_VERIFIED" });
+  });
+
+  it("rejects a deleted account as invalid credentials", async () => {
+    const repository = createRepository({
+      findUserCredentialsByEmail: async () => ({ ...verifiedCredentials, deletedAt: now }),
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(
+      service.login({ email: user.email, password: loginPassword }),
+    ).rejects.toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" });
+  });
+});
+
+describe("AuthService me", () => {
+  it("returns the profile and active memberships for a valid access token", async () => {
+    const repository = createRepository({
+      findMe: async () => meRecord,
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(service.me("valid-access-token")).resolves.toEqual({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        locale: "id",
+        timezone: "Asia/Jakarta",
+        emailVerifiedAt: now,
+      },
+      memberships: meRecord.memberships,
+    });
+  });
+
+  it("rejects an invalid access token", async () => {
+    const service = createService(createRepository(), createMailer().mailer, createLogger());
+
+    await expect(service.me("invalid-access-token")).rejects.toMatchObject({
+      status: 401,
+      code: "UNAUTHENTICATED",
+    });
+  });
+
+  it("rejects a deleted or unverified user", async () => {
+    const repository = createRepository({
+      findMe: async () => ({
+        ...meRecord,
+        user: { ...meRecord.user, deletedAt: now },
+      }),
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(service.me("valid-access-token")).rejects.toMatchObject({
+      status: 401,
+      code: "UNAUTHENTICATED",
+    });
+  });
+});
+
+describe("AuthService logout", () => {
+  it("revokes the refresh token family", async () => {
+    const revokeRefreshTokenFamily = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findRefreshToken: async () => ({
+        id: "refresh-1",
+        userId: user.id,
+        familyId: "11111111-1111-4111-8111-111111111111",
+        expiresAt: new Date(now.getTime() + 1000),
+        revokedAt: null,
+      }),
+      revokeRefreshTokenFamily,
+    });
+    const logger = createLogger();
+    const service = createService(repository, createMailer().mailer, logger);
+
+    await service.logout(token);
+
+    expect(revokeRefreshTokenFamily).toHaveBeenCalledWith(
+      "11111111-1111-4111-8111-111111111111",
+      now,
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.logout", userId: user.id }),
+      "Auth event",
+    );
+  });
+
+  it("does nothing without a refresh token", async () => {
+    const findRefreshToken = vi.fn();
+    const repository = createRepository({ findRefreshToken });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(service.logout(undefined)).resolves.toBeUndefined();
+    expect(findRefreshToken).not.toHaveBeenCalled();
   });
 });

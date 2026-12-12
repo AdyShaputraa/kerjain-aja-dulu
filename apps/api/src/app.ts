@@ -1,3 +1,4 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 
@@ -26,6 +27,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
 
   app.disable("x-powered-by");
   app.use(createRequestLogger(logger));
+  app.use(cookieParser());
 
   if (options.corsOrigins && options.corsOrigins.length > 0) {
     app.use(

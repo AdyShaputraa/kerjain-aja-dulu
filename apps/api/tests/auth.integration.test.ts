@@ -218,4 +218,117 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     expect(response.status).toBe(202);
     expect(response.body).toEqual({ status: "sent" });
   });
+
+  async function registerAndVerify(email: string): Promise<void> {
+    await request(app).post("/api/v1/auth/register").send({ email, password, name: "Login User" });
+
+    const latest = mailer.messages.filter((candidate) => candidate.to === email).at(-1);
+    const token = extractToken(latest);
+
+    await request(app).post("/api/v1/auth/verify-email").send({ token });
+  }
+
+  it("logs in, returns an access token, and reads the profile", async () => {
+    const email = nextEmail();
+
+    await registerAndVerify(email);
+
+    const login = await request(app).post("/api/v1/auth/login").send({ email, password });
+
+    expect(login.status).toBe(200);
+    expect(login.body).toMatchObject({
+      tokenType: "Bearer",
+      expiresIn: 900,
+      user: { email, name: "Login User" },
+    });
+    expect(typeof login.body.accessToken).toBe("string");
+
+    const cookies = login.headers["set-cookie"] as unknown as string[];
+
+    expect(cookies[0]).toContain("kad_refresh=");
+    expect(cookies[0]).toContain("HttpOnly");
+    expect(cookies[0]).toContain("SameSite=Lax");
+    expect(cookies[0]).toContain("Path=/");
+
+    const me = await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${login.body.accessToken}`);
+
+    expect(me.status).toBe(200);
+    expect(me.body.user).toMatchObject({ email, name: "Login User" });
+    expect(me.body.user.emailVerifiedAt).not.toBeNull();
+    expect(me.body.memberships).toEqual([
+      expect.objectContaining({
+        organizationId,
+        organizationSlug: `auth-integration-${suffix}`,
+        role: "member",
+        status: "active",
+      }),
+    ]);
+  });
+
+  it("returns a generic 401 for invalid credentials", async () => {
+    const email = nextEmail();
+
+    await registerAndVerify(email);
+
+    const response = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password: "wrong password" });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({
+      code: "INVALID_CREDENTIALS",
+      detail: "Invalid email or password.",
+    });
+  });
+
+  it("rejects login for an unverified account", async () => {
+    const email = nextEmail();
+
+    await request(app).post("/api/v1/auth/register").send({ email, password });
+
+    const response = await request(app).post("/api/v1/auth/login").send({ email, password });
+
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe("EMAIL_NOT_VERIFIED");
+  });
+
+  it("rejects /me without a valid access token", async () => {
+    const missing = await request(app).get("/api/v1/auth/me");
+    const invalid = await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", "Bearer not-a-jwt");
+
+    expect(missing.status).toBe(401);
+    expect(missing.body.code).toBe("UNAUTHENTICATED");
+    expect(invalid.status).toBe(401);
+  });
+
+  it("logs out, clears the cookie, and revokes the refresh family", async () => {
+    const email = nextEmail();
+
+    await registerAndVerify(email);
+
+    const login = await request(app).post("/api/v1/auth/login").send({ email, password });
+    const cookie = (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+
+    expect(cookie).toContain("kad_refresh=");
+
+    const logout = await request(app).post("/api/v1/auth/logout").set("Cookie", cookie);
+
+    expect(logout.status).toBe(204);
+    expect((logout.headers["set-cookie"] as unknown as string[])[0]).toContain("kad_refresh=;");
+
+    const tokens = await prisma.refreshToken.findMany({
+      where: { user: { email } },
+    });
+
+    expect(tokens.length).toBeGreaterThan(0);
+    expect(tokens.every((token) => token.revokedAt !== null)).toBe(true);
+
+    const withoutCookie = await request(app).post("/api/v1/auth/logout");
+
+    expect(withoutCookie.status).toBe(204);
+  });
 });

@@ -1,18 +1,22 @@
+import { randomUUID } from "node:crypto";
+
 import { AppError } from "../../lib/app-error.js";
-import { EMAIL_VERIFICATION_TTL_MS } from "../../lib/contracts/auth.js";
+import { EMAIL_VERIFICATION_TTL_MS, REFRESH_TOKEN_TTL_MS } from "../../lib/contracts/auth.js";
 
 import { buildVerificationEmail } from "./auth.emails.js";
 import { normalizeEmail } from "./auth.repository.js";
 import { hashToken, createOpaqueToken } from "./auth.tokens.js";
-import { hashPassword } from "./password.service.js";
+import { hashPassword, verifyPassword, DUMMY_PASSWORD_HASH } from "./password.service.js";
 
 import type {
+  LoginRequest,
   RegisterRequest,
   ResendVerificationRequest,
   VerifyEmailRequest,
 } from "../../lib/contracts/auth.js";
 import type { Mailer } from "../../lib/mailer.js";
-import type { AuthRepository } from "./auth.repository.js";
+import type { AccessTokenService } from "./auth.jwt.js";
+import type { AuthRepository, MembershipSummaryRecord } from "./auth.repository.js";
 import type { Logger } from "pino";
 
 export interface AuthServiceDeps {
@@ -20,6 +24,8 @@ export interface AuthServiceDeps {
   mailer: Mailer;
   logger: Pick<Logger, "info" | "warn">;
   appUrl: string;
+  accessTokens: AccessTokenService;
+  refreshTokenTtlMs?: number;
   now?: () => Date;
   generateToken?: () => string;
 }
@@ -36,10 +42,37 @@ export interface ResendVerificationResult {
   status: "sent";
 }
 
+export interface LoginUser {
+  id: string;
+  email: string;
+  name: string | null;
+  locale: string;
+  timezone: string;
+}
+
+export interface LoginResult {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  user: LoginUser;
+}
+
+export interface MeUser extends LoginUser {
+  emailVerifiedAt: Date | null;
+}
+
+export interface MeResult {
+  user: MeUser;
+  memberships: MembershipSummaryRecord[];
+}
+
 export interface AuthService {
   register(input: RegisterRequest): Promise<RegisterResult>;
   verifyEmail(input: VerifyEmailRequest): Promise<VerifyEmailResult>;
   resendVerification(input: ResendVerificationRequest): Promise<ResendVerificationResult>;
+  login(input: LoginRequest): Promise<LoginResult>;
+  me(accessToken: string): Promise<MeResult>;
+  logout(refreshToken: string | undefined): Promise<void>;
 }
 
 function emailDomain(email: string): string {
@@ -57,10 +90,16 @@ const invalidTokenError = () =>
     code: "INVALID_VERIFICATION_TOKEN",
   });
 
+const unauthenticatedError = () =>
+  new AppError(401, "Unauthorized", "Authentication is required.", {
+    code: "UNAUTHENTICATED",
+  });
+
 export function createAuthService(deps: AuthServiceDeps): AuthService {
-  const { repository, mailer, logger, appUrl } = deps;
+  const { repository, mailer, logger, appUrl, accessTokens } = deps;
   const now = deps.now ?? (() => new Date());
   const generateToken = deps.generateToken ?? createOpaqueToken;
+  const refreshTokenTtlMs = deps.refreshTokenTtlMs ?? REFRESH_TOKEN_TTL_MS;
   const baseUrl = appUrl.replace(/\/+$/, "");
 
   async function sendVerificationEmail(input: {
@@ -225,6 +264,100 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       logger.info({ event: "auth.verification.resent", userId: user.id }, "Auth event");
 
       return { status: "sent" };
+    },
+
+    async login(input: LoginRequest): Promise<LoginResult> {
+      const email = normalizeEmail(input.email);
+      const user = await repository.findUserCredentialsByEmail(email);
+      const passwordHash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
+      const passwordMatches = await verifyPassword(passwordHash, input.password);
+
+      if (!user || user.passwordHash === null || user.deletedAt !== null || !passwordMatches) {
+        logger.info({ event: "auth.login.failed", reason: "invalid_credentials" }, "Auth event");
+
+        throw new AppError(401, "Unauthorized", "Invalid email or password.", {
+          code: "INVALID_CREDENTIALS",
+        });
+      }
+
+      if (user.emailVerifiedAt === null) {
+        logger.info(
+          { event: "auth.login.failed", reason: "email_unverified", userId: user.id },
+          "Auth event",
+        );
+
+        throw new AppError(403, "Forbidden", "Verify your email before signing in.", {
+          code: "EMAIL_NOT_VERIFIED",
+        });
+      }
+
+      const issuedAt = now();
+      const refreshToken = generateToken();
+      const accessToken = await accessTokens.sign(user.id);
+
+      await repository.createRefreshToken({
+        userId: user.id,
+        familyId: randomUUID(),
+        tokenHash: hashToken(refreshToken),
+        expiresAt: new Date(issuedAt.getTime() + refreshTokenTtlMs),
+      });
+
+      logger.info({ event: "auth.login.succeeded", userId: user.id }, "Auth event");
+
+      return {
+        accessToken,
+        refreshToken,
+        expiresIn: accessTokens.ttlSeconds,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          locale: user.locale,
+          timezone: user.timezone,
+        },
+      };
+    },
+
+    async me(accessToken: string): Promise<MeResult> {
+      const userId = await accessTokens.verify(accessToken);
+
+      if (!userId) {
+        throw unauthenticatedError();
+      }
+
+      const record = await repository.findMe(userId);
+
+      if (!record || record.user.deletedAt !== null || record.user.emailVerifiedAt === null) {
+        throw unauthenticatedError();
+      }
+
+      return {
+        user: {
+          id: record.user.id,
+          email: record.user.email,
+          name: record.user.name,
+          locale: record.user.locale,
+          timezone: record.user.timezone,
+          emailVerifiedAt: record.user.emailVerifiedAt,
+        },
+        memberships: record.memberships,
+      };
+    },
+
+    async logout(refreshToken: string | undefined): Promise<void> {
+      if (!refreshToken) {
+        return;
+      }
+
+      const record = await repository.findRefreshToken(hashToken(refreshToken));
+
+      if (!record) {
+        return;
+      }
+
+      await repository.revokeRefreshTokenFamily(record.familyId, now());
+
+      logger.info({ event: "auth.logout", userId: record.userId }, "Auth event");
     },
   };
 }

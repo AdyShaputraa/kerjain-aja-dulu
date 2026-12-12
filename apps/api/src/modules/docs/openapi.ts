@@ -1,6 +1,9 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 
 import {
+  loginRequestSchema,
+  loginResponseSchema,
+  meResponseSchema,
   registerRequestSchema,
   registerResponseSchema,
   resendVerificationRequestSchema,
@@ -36,6 +39,9 @@ const resendVerificationResponse = registry.register(
   "ResendVerificationResponse",
   resendVerificationResponseSchema,
 );
+const loginRequest = registry.register("LoginRequest", loginRequestSchema);
+const loginResponse = registry.register("LoginResponse", loginResponseSchema);
+const meResponse = registry.register("MeResponse", meResponseSchema);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -217,6 +223,96 @@ registry.registerPath({
     },
     400: {
       description: "The request failed validation.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/login",
+  tags: ["Auth"],
+  summary: "Log in with email and password",
+  description:
+    "Returns a 15 minute access token and sets a 30 day httpOnly refresh cookie. Failed logins use a generic 401 to avoid account enumeration.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: loginRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The credentials are valid.",
+      headers: {
+        "Set-Cookie": {
+          description: "Refresh token cookie (httpOnly, SameSite=Lax).",
+          schema: { type: "string" },
+        },
+      },
+      content: {
+        "application/json": { schema: loginResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The email or password is invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The email address has not been verified.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/logout",
+  tags: ["Auth"],
+  summary: "Log out the current session",
+  description:
+    "Revokes the refresh token family from the cookie and always responds with 204, even without a valid cookie.",
+  responses: {
+    204: {
+      description: "The session was cleared.",
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/me",
+  tags: ["Auth"],
+  summary: "Read the current user",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "The authenticated user and active memberships.",
+      content: {
+        "application/json": { schema: meResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
       content: problemContent,
     },
     500: {
