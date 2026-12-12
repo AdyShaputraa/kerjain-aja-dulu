@@ -20,6 +20,7 @@ export interface SearchRow {
 
 export interface SearchCursor {
   rank: number;
+  updatedAt: Date;
   id: string;
 }
 
@@ -118,7 +119,11 @@ export const searchRepository: SearchRepository = {
             : [cardSource(query, tenant.organizationId)];
     const union = Prisma.join(sources, " UNION ALL ");
     const cursorClause = options.cursor
-      ? Prisma.sql`WHERE (rank < ${options.cursor.rank} OR (rank = ${options.cursor.rank} AND id < ${options.cursor.id}::uuid))`
+      ? Prisma.sql`WHERE (
+          rank < ${options.cursor.rank}
+          OR (rank = ${options.cursor.rank} AND "updatedAt" < ${options.cursor.updatedAt})
+          OR (rank = ${options.cursor.rank} AND "updatedAt" = ${options.cursor.updatedAt} AND id < ${options.cursor.id}::uuid)
+        )`
       : Prisma.empty;
 
     return prisma.$queryRaw<SearchRow[]>(Prisma.sql`

@@ -128,7 +128,7 @@ function ListColumn({
           {canEdit ? (
             <button
               type="button"
-              className="cursor-grab rounded-sm p-1 text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+              className="min-h-11 min-w-11 cursor-grab rounded-sm p-2.5 text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing sm:min-h-0 sm:min-w-0 sm:p-1"
               {...sortable.attributes}
               {...sortable.listeners}
               aria-label={t("dragList", { name: list.name })}
@@ -155,7 +155,7 @@ function ListColumn({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-7 text-muted-foreground"
+                  className="size-11 text-muted-foreground sm:size-7"
                   aria-label={t("listActions", { name: list.name })}
                 >
                   <MoreHorizontal aria-hidden="true" />

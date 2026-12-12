@@ -13,5 +13,5 @@ export const primaryNav: NavItem[] = [
   { key: "dashboard", href: "/dashboard", icon: LayoutDashboard },
   { key: "projects", href: "/projects", icon: FolderKanban },
   { key: "team", href: "/team", icon: Users },
-  { key: "settings", href: "/settings", icon: Settings, soon: true },
+  { key: "settings", href: "/settings/profile", icon: Settings },
 ];

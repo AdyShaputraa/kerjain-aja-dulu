@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,13 +63,17 @@ function UserMenu() {
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuLabel>{t("accountLabel")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem>
-          <UserRound aria-hidden="true" />
-          {t("profile")}
+        <DropdownMenuItem asChild>
+          <Link href="/settings/profile">
+            <UserRound aria-hidden="true" />
+            {t("profile")}
+          </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem>
-          <Settings aria-hidden="true" />
-          {t("settings")}
+        <DropdownMenuItem asChild>
+          <Link href="/settings/preferences">
+            <Settings aria-hidden="true" />
+            {t("settings")}
+          </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" disabled={signingOut} onSelect={handleLogout}>

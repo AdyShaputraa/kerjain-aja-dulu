@@ -141,7 +141,7 @@ function CommandPalette() {
       <Button
         variant="ghost"
         size="icon"
-        className="relative"
+        className="relative size-11 sm:size-10"
         aria-label={t("open")}
         aria-haspopup="dialog"
         aria-expanded={open}
