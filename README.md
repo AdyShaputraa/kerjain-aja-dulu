@@ -310,7 +310,7 @@ pnpm build
 pnpm format:check
 ```
 
-Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API membutuhkan `apps/api/.env`; web membutuhkan `apps/web/.env`. `test:integration` membutuhkan `DATABASE_URL` yang bisa dijangkau; tanpa itu suite integration otomatis di-skip.
+Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API membutuhkan `apps/api/.env`; web membutuhkan `apps/web/.env`. `test:integration` membutuhkan `DATABASE_URL` yang bisa dijangkau; tanpa itu suite integration otomatis di-skip. Matriks otorisasi dan isolasi lintas tenant ada di `apps/api/tests/cross-tenant.integration.test.ts`.
 
 ### Menjalankan API
 
