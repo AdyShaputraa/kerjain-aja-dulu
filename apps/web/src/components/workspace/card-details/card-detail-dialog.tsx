@@ -23,7 +23,10 @@ import { cn } from "@/lib/utils";
 import { useWorkspaceSession } from "@/lib/workspace/use-workspace";
 
 import { AssigneePicker } from "./assignee-picker";
+import { ActivityTimeline } from "./activity-timeline";
+import { AttachmentSection } from "./attachment-section";
 import { ChecklistSection } from "./checklist-section";
+import { CommentThread } from "./comment-thread";
 import { DueDatePicker } from "./due-date-picker";
 import { LabelPicker } from "./label-picker";
 import { MarkdownEditor } from "./markdown-editor";
@@ -70,6 +73,10 @@ export function CardDetailDialog({
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const card = detail.card;
+  const currentUser = sessionQuery.data?.session.user;
+  const selfMember = members.find((member) => member.userId === currentUser?.id);
+  const role = selfMember?.effectiveRole ?? sessionQuery.data?.membership.role;
+  const canModerate = role === "owner" || role === "admin";
 
   useEffect(() => {
     if (!open || !card) {
@@ -208,6 +215,22 @@ export function CardDetailDialog({
                       />
                     </div>
 
+                    <Section title={t("commentsHeading")}>
+                      {currentUser ? (
+                        <CommentThread
+                          cardId={card.id}
+                          currentUser={{
+                            id: currentUser.id,
+                            name: currentUser.name,
+                            email: currentUser.email,
+                          }}
+                          canComment={canEdit}
+                          canModerate={canModerate}
+                          members={members}
+                        />
+                      ) : null}
+                    </Section>
+
                     <Section title={t("checklistHeading")}>
                       <ChecklistSection
                         items={card.checklistItems}
@@ -257,6 +280,21 @@ export function CardDetailDialog({
                         pending={mutations.updateCard.isPending}
                         onChange={(dueDate) => void handleDueDate(dueDate)}
                       />
+                    </Section>
+
+                    <Section title={t("attachmentsHeading")}>
+                      {currentUser ? (
+                        <AttachmentSection
+                          cardId={card.id}
+                          canEdit={canEdit}
+                          canModerate={canModerate}
+                          currentUserId={currentUser.id}
+                        />
+                      ) : null}
+                    </Section>
+
+                    <Section title={t("activityHeading")}>
+                      <ActivityTimeline cardId={card.id} />
                     </Section>
 
                     <p className="text-xs text-muted-foreground">

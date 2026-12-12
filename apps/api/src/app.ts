@@ -6,10 +6,14 @@ import helmet from "helmet";
 import { createLogger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { createRequestLogger } from "./middleware/request-logger.js";
+import { startActivityConsumer } from "./modules/activities/activity.consumer.js";
+import { createActivityRouter } from "./modules/activities/activity.routes.js";
+import { createAttachmentRouter } from "./modules/attachments/attachment.routes.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createBoardRouter } from "./modules/boards/board.routes.js";
 import { createCardRouter } from "./modules/cards/card.routes.js";
 import { createChecklistRouter } from "./modules/checklists/checklist.routes.js";
+import { createCommentRouter } from "./modules/comments/comment.routes.js";
 import { docsRouter } from "./modules/docs/docs.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import { createInvitationRouter } from "./modules/invitations/invitation.routes.js";
@@ -43,6 +47,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   const logger = options.logger ?? createLogger();
 
   app.disable("x-powered-by");
+  startActivityConsumer();
 
   if (options.trustProxyHops && options.trustProxyHops > 0) {
     app.set("trust proxy", options.trustProxyHops);
@@ -97,6 +102,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1", createLabelRouter());
   app.use("/api/v1", createChecklistRouter());
   app.use("/api/v1", createSubtaskRouter());
+  app.use("/api/v1", createCommentRouter());
+  app.use("/api/v1", createAttachmentRouter());
+  app.use("/api/v1", createActivityRouter());
   app.use("/api/v1/projects", createProjectAccessRouter());
   app.use("/api/v1/projects", createProjectRouter());
   app.use(notFoundHandler);

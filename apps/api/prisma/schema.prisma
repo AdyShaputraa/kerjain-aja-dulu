@@ -54,6 +54,9 @@ model Organization {
   cardAssignees  CardAssignee[]
   cardLabels     CardLabel[]
   checklistItems ChecklistItem[]
+  comments       Comment[]
+  attachments    Attachment[]
+  activities     Activity[]
 
   @@map("organizations")
 }
@@ -93,6 +96,9 @@ model User {
   boardFavorites          BoardFavorite[]
   cardsCreated            Card[]                   @relation("CardCreator")
   cardAssignments         CardAssignee[]
+  comments                Comment[]                @relation("CommentAuthor")
+  attachments             Attachment[]             @relation("AttachmentUploader")
+  activities              Activity[]               @relation("ActivityActor")
 
   @@map("users")
 }
@@ -237,6 +243,7 @@ model Board {
   lists        List[]
   cards        Card[]
   labels       Label[]
+  activities   Activity[]
 
   @@index([organizationId])
   @@index([projectId])
@@ -290,6 +297,9 @@ model Card {
   assignees      CardAssignee[]
   labels         CardLabel[]
   checklistItems ChecklistItem[]
+  comments       Comment[]
+  attachments    Attachment[]
+  activities     Activity[]
 
   @@unique([listId, position])
   @@index([organizationId])
@@ -411,4 +421,77 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+enum AttachmentStatus {
+  pending
+  ready
+}
+
+model Comment {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  cardId         String    @map("card_id") @db.Uuid
+  authorId       String    @map("author_id") @db.Uuid
+  body           String
+  mentions       String[]  @default([])
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  card         Card         @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  author       User         @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([cardId, deletedAt, createdAt])
+  @@index([authorId])
+  @@map("comments")
+}
+
+model Attachment {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  cardId         String           @map("card_id") @db.Uuid
+  uploaderId     String           @map("uploader_id") @db.Uuid
+  fileName       String           @map("file_name")
+  mimeType       String           @map("mime_type")
+  sizeBytes      Int              @map("size_bytes")
+  storageKey     String           @unique @map("storage_key")
+  status         AttachmentStatus @default(pending)
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  card         Card         @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  uploader     User         @relation("AttachmentUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([cardId, status, createdAt])
+  @@index([uploaderId])
+  @@map("attachments")
+}
+
+model Activity {
+  id             String   @id @default(uuid()) @db.Uuid
+  eventId        String   @unique @map("event_id")
+  organizationId String   @map("organization_id") @db.Uuid
+  boardId        String   @map("board_id") @db.Uuid
+  cardId         String?  @map("card_id") @db.Uuid
+  actorId        String   @map("actor_id") @db.Uuid
+  verb           String
+  entityType     String   @map("entity_type")
+  entityId       String   @map("entity_id") @db.Uuid
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  board        Board        @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  card         Card?        @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  actor        User         @relation("ActivityActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([boardId, createdAt, id])
+  @@index([cardId, createdAt, id])
+  @@index([actorId])
+  @@map("activities")
 }
