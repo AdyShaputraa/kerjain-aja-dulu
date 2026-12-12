@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 const defaults: Record<string, string> = {
   NODE_ENV: "test",
   APP_URL: "http://localhost:3000",
