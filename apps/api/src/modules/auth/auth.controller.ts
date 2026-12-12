@@ -1,9 +1,12 @@
 import {
   REFRESH_COOKIE_NAME,
   REFRESH_TOKEN_TTL_MS,
+  changePasswordRequestSchema,
+  forgotPasswordRequestSchema,
   loginRequestSchema,
   registerRequestSchema,
   resendVerificationRequestSchema,
+  resetPasswordRequestSchema,
   verifyEmailRequestSchema,
 } from "../../lib/contracts/auth.js";
 
@@ -18,10 +21,19 @@ export interface AuthController {
   logout(request: Request, response: Response): Promise<void>;
   me(request: Request, response: Response): Promise<void>;
   refresh(request: Request, response: Response): Promise<void>;
+  forgotPassword(request: Request, response: Response): Promise<void>;
+  resetPassword(request: Request, response: Response): Promise<void>;
+  changePassword(request: Request, response: Response): Promise<void>;
 }
 
 export interface AuthControllerOptions {
   secureCookies?: boolean;
+}
+
+function readAccessToken(request: Request): string {
+  const header = request.headers.authorization;
+
+  return header?.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
 }
 
 export function createAuthController(
@@ -88,11 +100,7 @@ export function createAuthController(
     },
 
     async me(request: Request, response: Response): Promise<void> {
-      const header = request.headers.authorization;
-      const accessToken = header?.startsWith("Bearer ")
-        ? header.slice("Bearer ".length).trim()
-        : "";
-      const result = await service.me(accessToken);
+      const result = await service.me(readAccessToken(request));
 
       response.status(200).json(result);
     },
@@ -117,6 +125,27 @@ export function createAuthController(
 
         throw error;
       }
+    },
+
+    async forgotPassword(request: Request, response: Response): Promise<void> {
+      const input = forgotPasswordRequestSchema.parse(request.body);
+      const result = await service.forgotPassword(input);
+
+      response.status(202).json(result);
+    },
+
+    async resetPassword(request: Request, response: Response): Promise<void> {
+      const input = resetPasswordRequestSchema.parse(request.body);
+      const result = await service.resetPassword(input);
+
+      response.status(200).json(result);
+    },
+
+    async changePassword(request: Request, response: Response): Promise<void> {
+      const input = changePasswordRequestSchema.parse(request.body);
+      const result = await service.changePassword(readAccessToken(request), input);
+
+      response.status(200).json(result);
     },
   };
 }

@@ -1,17 +1,24 @@
 import { randomUUID } from "node:crypto";
 
 import { AppError } from "../../lib/app-error.js";
-import { EMAIL_VERIFICATION_TTL_MS, REFRESH_TOKEN_TTL_MS } from "../../lib/contracts/auth.js";
+import {
+  EMAIL_VERIFICATION_TTL_MS,
+  PASSWORD_RESET_TTL_MS,
+  REFRESH_TOKEN_TTL_MS,
+} from "../../lib/contracts/auth.js";
 
-import { buildVerificationEmail } from "./auth.emails.js";
+import { buildPasswordResetEmail, buildVerificationEmail } from "./auth.emails.js";
 import { normalizeEmail } from "./auth.repository.js";
 import { hashToken, createOpaqueToken } from "./auth.tokens.js";
 import { hashPassword, verifyPassword, DUMMY_PASSWORD_HASH } from "./password.service.js";
 
 import type {
+  ChangePasswordRequest,
+  ForgotPasswordRequest,
   LoginRequest,
   RegisterRequest,
   ResendVerificationRequest,
+  ResetPasswordRequest,
   VerifyEmailRequest,
 } from "../../lib/contracts/auth.js";
 import type { Mailer } from "../../lib/mailer.js";
@@ -72,6 +79,18 @@ export interface RefreshResult {
   expiresIn: number;
 }
 
+export interface ForgotPasswordResult {
+  status: "accepted";
+}
+
+export interface ResetPasswordResult {
+  status: "password_reset";
+}
+
+export interface ChangePasswordResult {
+  status: "password_changed";
+}
+
 export interface AuthService {
   register(input: RegisterRequest): Promise<RegisterResult>;
   verifyEmail(input: VerifyEmailRequest): Promise<VerifyEmailResult>;
@@ -80,6 +99,9 @@ export interface AuthService {
   me(accessToken: string): Promise<MeResult>;
   refresh(refreshToken: string | undefined): Promise<RefreshResult>;
   logout(refreshToken: string | undefined): Promise<void>;
+  forgotPassword(input: ForgotPasswordRequest): Promise<ForgotPasswordResult>;
+  resetPassword(input: ResetPasswordRequest): Promise<ResetPasswordResult>;
+  changePassword(accessToken: string, input: ChangePasswordRequest): Promise<ChangePasswordResult>;
 }
 
 function emailDomain(email: string): string {
@@ -105,6 +127,11 @@ const unauthenticatedError = () =>
 const invalidRefreshTokenError = () =>
   new AppError(401, "Unauthorized", "The refresh token is invalid or expired.", {
     code: "INVALID_REFRESH_TOKEN",
+  });
+
+const invalidResetTokenError = () =>
+  new AppError(400, "Bad Request", "The password reset link is invalid or has expired.", {
+    code: "INVALID_RESET_TOKEN",
   });
 
 export function createAuthService(deps: AuthServiceDeps): AuthService {
@@ -410,6 +437,118 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       await repository.revokeRefreshTokenFamily(record.familyId, now());
 
       logger.info({ event: "auth.logout", userId: record.userId }, "Auth event");
+    },
+
+    async forgotPassword(input: ForgotPasswordRequest): Promise<ForgotPasswordResult> {
+      const email = normalizeEmail(input.email);
+      const user = await repository.findAuthUserByEmail(email);
+
+      if (!user || user.deletedAt !== null) {
+        return { status: "accepted" };
+      }
+
+      const requestedAt = now();
+      const token = generateToken();
+
+      await repository.invalidatePasswordResetTokens(user.id, requestedAt);
+      await repository.createPasswordResetToken({
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(requestedAt.getTime() + PASSWORD_RESET_TTL_MS),
+      });
+
+      try {
+        await mailer.send(
+          buildPasswordResetEmail({
+            to: user.email,
+            name: user.name ?? undefined,
+            url: `${baseUrl}/reset-password?token=${encodeURIComponent(token)}`,
+          }),
+        );
+      } catch (error) {
+        logger.warn(
+          {
+            event: "auth.password.reset_email_failed",
+            userId: user.id,
+            errorName: error instanceof Error ? error.name : "UnknownError",
+          },
+          "Password reset email could not be sent",
+        );
+      }
+
+      logger.info({ event: "auth.password.reset_requested", userId: user.id }, "Auth event");
+
+      return { status: "accepted" };
+    },
+
+    async resetPassword(input: ResetPasswordRequest): Promise<ResetPasswordResult> {
+      const record = await repository.findPasswordResetToken(hashToken(input.token));
+      const resetAt = now();
+
+      if (
+        !record ||
+        record.usedAt !== null ||
+        record.expiresAt.getTime() <= resetAt.getTime() ||
+        record.user.deletedAt !== null
+      ) {
+        throw invalidResetTokenError();
+      }
+
+      const passwordHash = await hashPassword(input.password);
+      const consumed = await repository.consumePasswordResetToken(
+        record.id,
+        record.userId,
+        passwordHash,
+        resetAt,
+      );
+
+      if (!consumed) {
+        throw invalidResetTokenError();
+      }
+
+      logger.info({ event: "auth.password.reset", userId: record.userId }, "Auth event");
+
+      return { status: "password_reset" };
+    },
+
+    async changePassword(
+      accessToken: string,
+      input: ChangePasswordRequest,
+    ): Promise<ChangePasswordResult> {
+      const userId = await accessTokens.verify(accessToken);
+
+      if (!userId) {
+        throw unauthenticatedError();
+      }
+
+      const user = await repository.findUserPasswordById(userId);
+
+      if (!user || user.deletedAt !== null || user.emailVerifiedAt === null) {
+        throw unauthenticatedError();
+      }
+
+      if (user.passwordHash === null) {
+        throw new AppError(
+          400,
+          "Bad Request",
+          "This account does not use a password. Use the password reset flow to set one.",
+          { code: "PASSWORD_NOT_SET" },
+        );
+      }
+
+      if (!(await verifyPassword(user.passwordHash, input.currentPassword))) {
+        throw new AppError(400, "Bad Request", "The current password is incorrect.", {
+          code: "INVALID_CURRENT_PASSWORD",
+        });
+      }
+
+      const passwordHash = await hashPassword(input.newPassword);
+
+      await repository.updatePasswordAndRevokeSessions(user.id, passwordHash, now());
+
+      logger.info({ event: "auth.password.changed", userId: user.id }, "Auth event");
+
+      return { status: "password_changed" };
     },
   };
 }

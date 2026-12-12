@@ -54,6 +54,23 @@ export interface RefreshTokenRecord {
   revokedAt: Date | null;
 }
 
+export interface PasswordResetTokenRecord {
+  id: string;
+  userId: string;
+  expiresAt: Date;
+  usedAt: Date | null;
+  user: {
+    deletedAt: Date | null;
+  };
+}
+
+export interface UserPasswordRecord {
+  id: string;
+  passwordHash: string | null;
+  deletedAt: Date | null;
+  emailVerifiedAt: Date | null;
+}
+
 export interface AllowedOrganizationRecord {
   id: string;
   defaultRole: MembershipRole;
@@ -86,6 +103,12 @@ export interface CreateVerificationTokenInput {
 export interface CreateRefreshTokenInput {
   userId: string;
   familyId: string;
+  tokenHash: string;
+  expiresAt: Date;
+}
+
+export interface CreatePasswordResetTokenInput {
+  userId: string;
   tokenHash: string;
   expiresAt: Date;
 }
@@ -130,6 +153,17 @@ export interface AuthRepository {
   findRefreshToken(tokenHash: string): Promise<RefreshTokenRecord | null>;
   revokeRefreshTokenFamily(familyId: string, now: Date): Promise<void>;
   rotateRefreshToken(input: RotateRefreshTokenInput): Promise<RotateRefreshTokenResult>;
+  createPasswordResetToken(input: CreatePasswordResetTokenInput): Promise<void>;
+  invalidatePasswordResetTokens(userId: string, now: Date): Promise<void>;
+  findPasswordResetToken(tokenHash: string): Promise<PasswordResetTokenRecord | null>;
+  consumePasswordResetToken(
+    id: string,
+    userId: string,
+    passwordHash: string,
+    now: Date,
+  ): Promise<boolean>;
+  findUserPasswordById(userId: string): Promise<UserPasswordRecord | null>;
+  updatePasswordAndRevokeSessions(userId: string, passwordHash: string, now: Date): Promise<void>;
   findMe(userId: string): Promise<MeRecord | null>;
 }
 
@@ -465,6 +499,136 @@ export const authRepository: AuthRepository = {
       });
 
       return { status: "rotated", userId: current.userId, familyId: current.familyId };
+    });
+  },
+
+  async createPasswordResetToken(input: CreatePasswordResetTokenInput): Promise<void> {
+    await prisma.passwordResetToken.create({
+      data: {
+        userId: input.userId,
+        tokenHash: input.tokenHash,
+        expiresAt: input.expiresAt,
+      },
+    });
+  },
+
+  async invalidatePasswordResetTokens(userId: string, now: Date): Promise<void> {
+    await prisma.passwordResetToken.updateMany({
+      where: {
+        userId,
+        usedAt: null,
+      },
+      data: {
+        usedAt: now,
+      },
+    });
+  },
+
+  async findPasswordResetToken(tokenHash: string): Promise<PasswordResetTokenRecord | null> {
+    return prisma.passwordResetToken.findUnique({
+      where: {
+        tokenHash,
+      },
+      select: {
+        id: true,
+        userId: true,
+        expiresAt: true,
+        usedAt: true,
+        user: {
+          select: {
+            deletedAt: true,
+          },
+        },
+      },
+    });
+  },
+
+  async consumePasswordResetToken(
+    id: string,
+    userId: string,
+    passwordHash: string,
+    now: Date,
+  ): Promise<boolean> {
+    return prisma.$transaction(async (transaction) => {
+      const consumed = await transaction.passwordResetToken.updateMany({
+        where: {
+          id,
+          userId,
+          usedAt: null,
+          expiresAt: {
+            gt: now,
+          },
+        },
+        data: {
+          usedAt: now,
+        },
+      });
+
+      if (consumed.count === 0) {
+        return false;
+      }
+
+      await transaction.user.update({
+        where: {
+          id: userId,
+        },
+        data: {
+          passwordHash,
+        },
+      });
+
+      await transaction.refreshToken.updateMany({
+        where: {
+          userId,
+          revokedAt: null,
+        },
+        data: {
+          revokedAt: now,
+        },
+      });
+
+      return true;
+    });
+  },
+
+  async findUserPasswordById(userId: string): Promise<UserPasswordRecord | null> {
+    return prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        id: true,
+        passwordHash: true,
+        deletedAt: true,
+        emailVerifiedAt: true,
+      },
+    });
+  },
+
+  async updatePasswordAndRevokeSessions(
+    userId: string,
+    passwordHash: string,
+    now: Date,
+  ): Promise<void> {
+    await prisma.$transaction(async (transaction) => {
+      await transaction.user.update({
+        where: {
+          id: userId,
+        },
+        data: {
+          passwordHash,
+        },
+      });
+
+      await transaction.refreshToken.updateMany({
+        where: {
+          userId,
+          revokedAt: null,
+        },
+        data: {
+          revokedAt: now,
+        },
+      });
     });
   },
 

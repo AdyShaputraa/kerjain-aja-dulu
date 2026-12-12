@@ -429,4 +429,137 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
 
     expect(active).toHaveLength(0);
   });
+
+  it("resets the password, revokes sessions, and blocks token reuse", async () => {
+    const email = nextEmail();
+    const newPassword = "a new correct horse battery staple";
+
+    await registerAndVerify(email);
+
+    const login = await request(app).post("/api/v1/auth/login").send({ email, password });
+
+    expect(login.status).toBe(200);
+
+    const forgot = await request(app).post("/api/v1/auth/forgot-password").send({ email });
+
+    expect(forgot.status).toBe(202);
+    expect(forgot.body).toEqual({ status: "accepted" });
+
+    const resetToken = extractToken(
+      mailer.messages.filter((candidate) => candidate.to === email).at(-1),
+    );
+    const reset = await request(app)
+      .post("/api/v1/auth/reset-password")
+      .send({ token: resetToken, password: newPassword });
+
+    expect(reset.status).toBe(200);
+    expect(reset.body).toEqual({ status: "password_reset" });
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const tokens = await prisma.refreshToken.findMany({ where: { userId: user.id } });
+
+    expect(tokens.length).toBeGreaterThan(0);
+    expect(tokens.every((token) => token.revokedAt !== null)).toBe(true);
+
+    const oldPassword = await request(app).post("/api/v1/auth/login").send({ email, password });
+
+    expect(oldPassword.status).toBe(401);
+
+    const newPasswordLogin = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password: newPassword });
+
+    expect(newPasswordLogin.status).toBe(200);
+
+    const reuse = await request(app)
+      .post("/api/v1/auth/reset-password")
+      .send({ token: resetToken, password: "another correct horse battery" });
+
+    expect(reuse.status).toBe(400);
+    expect(reuse.body.code).toBe("INVALID_RESET_TOKEN");
+  });
+
+  it("rejects an expired password reset token", async () => {
+    const email = nextEmail();
+
+    await registerAndVerify(email);
+    await request(app).post("/api/v1/auth/forgot-password").send({ email });
+
+    const resetToken = extractToken(
+      mailer.messages.filter((candidate) => candidate.to === email).at(-1),
+    );
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+
+    await prisma.passwordResetToken.updateMany({
+      where: { userId: user.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+
+    const response = await request(app)
+      .post("/api/v1/auth/reset-password")
+      .send({ token: resetToken, password: "another correct horse battery" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("INVALID_RESET_TOKEN");
+  });
+
+  it("responds generically to forgot-password for unknown emails", async () => {
+    const before = mailer.messages.length;
+    const response = await request(app)
+      .post("/api/v1/auth/forgot-password")
+      .send({ email: `ghost-${suffix}@${domain}` });
+
+    expect(response.status).toBe(202);
+    expect(mailer.messages.length).toBe(before);
+  });
+
+  it("changes the password with the current password and revokes sessions", async () => {
+    const email = nextEmail();
+    const newPassword = "a changed correct horse battery";
+
+    await registerAndVerify(email);
+
+    const login = await request(app).post("/api/v1/auth/login").send({ email, password });
+    const accessToken = login.body.accessToken as string;
+    const cookie = (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+
+    const wrongCurrent = await request(app)
+      .post("/api/v1/auth/change-password")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ currentPassword: "wrong password", newPassword });
+
+    expect(wrongCurrent.status).toBe(400);
+    expect(wrongCurrent.body.code).toBe("INVALID_CURRENT_PASSWORD");
+
+    const changed = await request(app)
+      .post("/api/v1/auth/change-password")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ currentPassword: password, newPassword });
+
+    expect(changed.status).toBe(200);
+    expect(changed.body).toEqual({ status: "password_changed" });
+
+    const oldPassword = await request(app).post("/api/v1/auth/login").send({ email, password });
+
+    expect(oldPassword.status).toBe(401);
+
+    const newPasswordLogin = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password: newPassword });
+
+    expect(newPasswordLogin.status).toBe(200);
+
+    const refresh = await request(app).post("/api/v1/auth/refresh").set("Cookie", cookie);
+
+    expect(refresh.status).toBe(401);
+  });
+
+  it("rejects change-password without an access token", async () => {
+    const response = await request(app)
+      .post("/api/v1/auth/change-password")
+      .send({ currentPassword: password, newPassword: "another correct horse battery" });
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("UNAUTHENTICATED");
+  });
 });

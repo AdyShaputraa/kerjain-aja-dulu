@@ -159,6 +159,9 @@ Endpoint yang tersedia:
 | POST   | `/api/v1/auth/resend-verification` | Kirim ulang email verifikasi; respons selalu 202.      |
 | POST   | `/api/v1/auth/login`               | Login email/password, terbitkan access token + cookie. |
 | POST   | `/api/v1/auth/refresh`             | Rotasi refresh cookie dan terbitkan access token baru. |
+| POST   | `/api/v1/auth/forgot-password`     | Kirim tautan reset password (selalu 202).              |
+| POST   | `/api/v1/auth/reset-password`      | Reset password dengan token sekali pakai.              |
+| POST   | `/api/v1/auth/change-password`     | Ganti password dengan password lama yang valid.        |
 | POST   | `/api/v1/auth/logout`              | Cabut refresh token family dan bersihkan cookie.       |
 | GET    | `/api/v1/auth/me`                  | Profil user dan membership aktif dari access token.    |
 
@@ -173,6 +176,9 @@ Catatan keamanan:
 - Login untuk akun belum terverifikasi mengembalikan 403 `EMAIL_NOT_VERIFIED`; kredensial salah selalu 401 generik.
 - `POST /refresh` merotasi refresh token: token lama dicabut, token baru diterbitkan dalam family yang sama, dan cookie diperbarui. Token lama yang dipakai lagi dianggap reuse dan seluruh family dicabut.
 - Rotasi memakai row lock PostgreSQL agar dua refresh bersamaan tidak menghasilkan dua token aktif.
+- Forgot password selalu 202, menyimpan hash token reset 30 menit, dan hanya mengirim email untuk akun yang ada.
+- Reset password memakai token sekali pakai, mengganti hash password, dan mencabut seluruh refresh token user.
+- Change password membutuhkan access token dan password lama yang valid, lalu mencabut seluruh refresh token user.
 - Logout dan refresh yang gagal selalu membersihkan cookie. `GET /me` membutuhkan header `Authorization: Bearer <accessToken>`.
 
 Agar registrasi lokal bisa dipakai, isi domain pada organisasi melalui seed:
