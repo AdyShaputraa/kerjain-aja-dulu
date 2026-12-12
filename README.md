@@ -176,6 +176,13 @@ Endpoint yang tersedia:
 | DELETE | `/api/v1/organizations/current/invitations/:id` | Cabut undangan.                                        |
 | GET    | `/api/v1/invitations/:token`                    | Detail undangan publik untuk halaman acceptance.       |
 | POST   | `/api/v1/invitations/:token/accept`             | Terima undangan sekali pakai.                          |
+| GET    | `/api/v1/projects`                              | Daftar project aktif; filter arsip dan favorit.        |
+| POST   | `/api/v1/projects`                              | Buat project (Member ke atas).                         |
+| GET    | `/api/v1/projects/:id`                          | Detail project dan status favorit pemanggil.           |
+| PATCH  | `/api/v1/projects/:id`                          | Ubah nama, key, atau deskripsi project.                |
+| DELETE | `/api/v1/projects/:id`                          | Soft delete project (Owner/Admin).                     |
+| POST   | `/api/v1/projects/:id/archive`                  | Arsipkan atau pulihkan project.                        |
+| POST   | `/api/v1/projects/:id/favorite`                 | Simpan atau hapus favorit per pengguna.                |
 
 Catatan keamanan:
 
@@ -219,6 +226,20 @@ Endpoint tenant-scoped memakai `Authorization: Bearer <accessToken>`. Organisasi
 ![Dialog undangan anggota](docs/screenshots/team-invite-dialog.png)
 
 ![Halaman penerimaan undangan](docs/screenshots/invitation-accept.png)
+
+### Project
+
+Project adalah wadah tenant-scoped untuk board dan pengaturan kerja. Semua endpoint project memakai `Authorization: Bearer <accessToken>` dan organisasi aktif dari `X-Organization-Id`.
+
+- `GET /api/v1/projects` mengembalikan project terbaru beserta `isFavorite` milik pemanggil. Default hanya project aktif; gunakan `?archived=true` untuk arsip saja atau `?archived=all` untuk keduanya. Filter `?favorite=true|false` mempersempit berdasarkan favorit.
+- `POST /api/v1/projects` membutuhkan role Member atau lebih tinggi. `name` 1-100 karakter, `key` 2-10 huruf/angka dan dinormalisasi menjadi uppercase, `description` opsional maksimal 1000 karakter.
+- Key unik per organisasi; duplikasi mengembalikan 409 `PROJECT_KEY_TAKEN` dengan detail field `key`.
+- `PATCH` mengizinkan perubahan sebagian (`name`, `key`, `description`); `description: ""` menghapus deskripsi. Viewer mendapat 403.
+- `POST /:id/archive` menyetel `archived_at` sehingga project hilang dari daftar utama tanpa menghapus data. Kirim `{ "archived": false }` untuk memulihkan. Aksi ini idempoten.
+- `POST /:id/favorite` menyimpan status favorit per pengguna (semua role, termasuk Viewer). Kirim `{ "favorite": true|false }`; status yang sama tidak menulis ulang data.
+- `DELETE /:id` melakukan soft delete dan hanya tersedia untuk Owner/Admin. Hard delete hanya lewat proses privasi.
+- Project milik organisasi lain selalu menghasilkan 404 agar keberadaan tenant lain tidak bocor.
+- Setiap perubahan penting mencatat event `project.created`, `project.updated`, `project.archived`, `project.favorited`, atau `project.deleted` tanpa PII.
 
 ### OAuth
 
