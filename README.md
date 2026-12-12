@@ -183,6 +183,13 @@ Endpoint yang tersedia:
 | DELETE | `/api/v1/projects/:id`                          | Soft delete project (Owner/Admin).                     |
 | POST   | `/api/v1/projects/:id/archive`                  | Arsipkan atau pulihkan project.                        |
 | POST   | `/api/v1/projects/:id/favorite`                 | Simpan atau hapus favorit per pengguna.                |
+| GET    | `/api/v1/projects/:id/boards`                   | Daftar board dalam project; filter arsip/favorit.      |
+| POST   | `/api/v1/projects/:id/boards`                   | Buat board dengan background preset.                   |
+| GET    | `/api/v1/boards/:id`                            | Detail board dan status favorit pemanggil.             |
+| PATCH  | `/api/v1/boards/:id`                            | Ubah nama, deskripsi, atau background board.           |
+| DELETE | `/api/v1/boards/:id`                            | Soft delete board (Member ke atas).                    |
+| POST   | `/api/v1/boards/:id/archive`                    | Arsipkan atau pulihkan board.                          |
+| POST   | `/api/v1/boards/:id/favorite`                   | Simpan atau hapus favorit board per pengguna.          |
 
 Catatan keamanan:
 
@@ -240,6 +247,19 @@ Project adalah wadah tenant-scoped untuk board dan pengaturan kerja. Semua endpo
 - `DELETE /:id` melakukan soft delete dan hanya tersedia untuk Owner/Admin. Hard delete hanya lewat proses privasi.
 - Project milik organisasi lain selalu menghasilkan 404 agar keberadaan tenant lain tidak bocor.
 - Setiap perubahan penting mencatat event `project.created`, `project.updated`, `project.archived`, `project.favorited`, atau `project.deleted` tanpa PII.
+
+### Board
+
+Board adalah kanvas visual di dalam project. Board selalu mewarisi organisasi dari project sehingga akses lintas tenant tetap 404.
+
+- `GET /api/v1/projects/:projectId/boards` mendukung filter `archived=false|true|all` dan `favorite=true|false`, serta mengembalikan `isFavorite` milik pemanggil.
+- `POST` membutuhkan role Member atau lebih tinggi. `name` 1-100 karakter, `description` opsional maksimal 1000 karakter.
+- `backgroundPreset` harus salah satu token `ocean`, `sunset`, `forest`, `plum`, `slate`, atau `sand` (default `ocean`). Semua preset memakai latar gelap sehingga teks putih memenuhi kontras WCAG AA.
+- `PATCH` mengizinkan perubahan sebagian nama, deskripsi, dan background. Viewer mendapat 403.
+- `POST /:id/archive` bersifat idempoten dan mendukung `{ "archived": false }` untuk memulihkan board.
+- `POST /:id/favorite` menyimpan favorit per pengguna; semua role, termasuk Viewer, boleh memfavoritkan board.
+- `DELETE /:id` melakukan soft delete untuk Member ke atas.
+- Event yang dicatat: `board.created`, `board.updated`, `board.archived`, `board.favorited`, dan `board.deleted`, tanpa PII.
 
 ### OAuth
 

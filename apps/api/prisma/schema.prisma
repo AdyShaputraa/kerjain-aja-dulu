@@ -25,6 +25,15 @@ enum MembershipStatus {
   suspended
 }
 
+enum BoardBackgroundPreset {
+  ocean
+  sunset
+  forest
+  plum
+  slate
+  sand
+}
+
 model Organization {
   id                  String         @id @default(uuid()) @db.Uuid
   name                String
@@ -38,6 +47,7 @@ model Organization {
   memberships Membership[]
   invitations Invitation[]
   projects    Project[]
+  boards      Board[]
 
   @@map("organizations")
 }
@@ -73,6 +83,8 @@ model User {
   projectMemberships      ProjectMembership[]
   projectsCreated         Project[]                @relation("ProjectCreator")
   projectFavorites        ProjectFavorite[]
+  boardsCreated           Board[]                  @relation("BoardCreator")
+  boardFavorites          BoardFavorite[]
 
   @@map("users")
 }
@@ -176,6 +188,7 @@ model Project {
   createdBy    User?               @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: SetNull)
   memberships  ProjectMembership[]
   favorites    ProjectFavorite[]
+  boards       Board[]
 
   @@unique([organizationId, key])
   @@index([organizationId])
@@ -194,6 +207,43 @@ model ProjectFavorite {
   @@id([projectId, userId])
   @@index([userId])
   @@map("project_favorites")
+}
+
+model Board {
+  id               String                @id @default(uuid()) @db.Uuid
+  organizationId   String                @map("organization_id") @db.Uuid
+  projectId        String                @map("project_id") @db.Uuid
+  name             String
+  description      String?
+  backgroundPreset BoardBackgroundPreset @default(ocean) @map("background_preset")
+  archivedAt       DateTime?             @map("archived_at")
+  createdById      String?               @map("created_by") @db.Uuid
+  createdAt        DateTime              @default(now()) @map("created_at")
+  updatedAt        DateTime              @updatedAt @map("updated_at")
+  deletedAt        DateTime?             @map("deleted_at")
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy    User?           @relation("BoardCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  favorites    BoardFavorite[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([createdById])
+  @@map("boards")
+}
+
+model BoardFavorite {
+  boardId   String   @map("board_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  board Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([boardId, userId])
+  @@index([userId])
+  @@map("board_favorites")
 }
 
 model ProjectMembership {
