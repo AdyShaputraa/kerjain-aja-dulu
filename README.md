@@ -211,6 +211,7 @@ Endpoint tenant-scoped memakai `Authorization: Bearer <accessToken>`. Organisasi
 - Undangan memakai token acak 32 byte, database hanya menyimpan hash SHA-256, berlaku 7 hari, dan sekali pakai. Email sudah menjadi anggota atau masih punya undangan aktif menghasilkan 409.
 - Admin hanya bisa mengundang Member/Viewer; Owner bisa mengundang semua peran. Penerimaan undangan untuk akun baru membuat user terverifikasi dan membership aktif dalam satu transaksi.
 - Halaman `/invitations/accept?token=...` menangani penerimaan untuk akun baru maupun yang sudah ada.
+- Override peran project disimpan di `project_memberships` lewat service `rbac`. Override hanya bisa menurunkan Member/Viewer, tidak pernah menaikkan di atas peran organisasi; Owner/Admin selalu bypass. Project selalu di-scope ke `organization_id` pemiliknya.
 
 ![Halaman penerimaan undangan](docs/screenshots/invitation-accept.png)
 
