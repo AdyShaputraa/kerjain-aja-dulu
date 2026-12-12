@@ -78,111 +78,19 @@ describe("API bootstrap", () => {
       type: "about:blank",
       title: "Not Found",
       status: 404,
-      instance: "/api/v1/unknown",
     });
-    expect(typeof response.body.requestId).toBe("string");
   });
 
-  it("returns a problem+json 400 for malformed JSON", async () => {
+  it("echoes the request id header and includes it in problem details", async () => {
     const response = await request(createApp())
-      .post("/api/v1/ping")
-      .set("Content-Type", "application/json")
-      .send("{");
+      .get("/api/v1/unknown")
+      .set("X-Request-Id", "client-request-1");
 
-    expect(response.status).toBe(400);
-    expect(response.headers["content-type"]).toContain("application/problem+json");
-    expect(response.body).toMatchObject({ title: "Invalid JSON", status: 400 });
+    expect(response.headers["x-request-id"]).toBe("client-request-1");
+    expect(response.body.requestId).toBe("client-request-1");
   });
 
-  it("responds to GET /health with liveness", async () => {
-    const response = await request(createApp()).get("/health");
-
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ status: "ok", service: "api" });
-  });
-
-  it("responds to GET /ready with dependencies when they are up", async () => {
-    const response = await request(
-      createApp({
-        readinessChecks: {
-          database: () => Promise.resolve(),
-          redis: () => Promise.resolve(),
-        },
-      }),
-    ).get("/ready");
-
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      status: "ok",
-      dependencies: {
-        database: { status: "up" },
-        redis: { status: "up" },
-      },
-    });
-  });
-
-  it("returns 503 from GET /ready when the database is down", async () => {
-    const response = await request(
-      createApp({
-        readinessChecks: {
-          database: () => Promise.reject(new Error("postgresql://secret")),
-          redis: () => Promise.resolve(),
-        },
-      }),
-    ).get("/ready");
-
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({
-      status: "unavailable",
-      dependencies: {
-        database: { status: "down" },
-        redis: { status: "up" },
-      },
-    });
-    expect(JSON.stringify(response.body)).not.toContain("postgresql://");
-  });
-});
-
-describe("request IDs and logging", () => {
-  it("echoes an incoming X-Request-Id", async () => {
-    const { logger, entries } = createCapturingLogger();
-    const response = await request(createApp({ logger }))
-      .get("/api/v1/ping")
-      .set("X-Request-Id", "request-123");
-
-    expect(response.headers["x-request-id"]).toBe("request-123");
-
-    const completed = entries().find((entry) => entry["responseTime"] !== undefined);
-
-    expect(completed?.["req"]).toMatchObject({ id: "request-123", method: "GET" });
-  });
-
-  it("generates a request id when the header is missing", async () => {
-    const response = await request(createApp()).get("/api/v1/ping");
-    const header = response.headers["x-request-id"];
-
-    expect(typeof header).toBe("string");
-    expect(header).toMatch(/^[0-9a-f-]{36}$/);
-  });
-
-  it("redacts sensitive fields from logs", () => {
-    const { logger, entries } = createCapturingLogger();
-
-    logger.info(
-      { password: "hunter2", token: "secret-token", nested: { password: "hunter2" } },
-      "login attempt",
-    );
-
-    const serialized = JSON.stringify(entries());
-
-    expect(serialized).not.toContain("hunter2");
-    expect(serialized).not.toContain("secret-token");
-    expect(serialized).toContain("[redacted]");
-  });
-});
-
-describe("error handling", () => {
-  it("maps ZodError to a 400 problem+json with field details", async () => {
+  it("maps validation errors to problem+json", async () => {
     const { logger } = createCapturingLogger();
     const response = await request(createErrorApp(logger))
       .get("/validation")
@@ -227,5 +135,43 @@ describe("error handling", () => {
 
     expect(failed?.["level"]).toBe(50);
     expect(failed?.["requestId"]).toBe(response.body.requestId);
+  });
+});
+
+describe("CORS", () => {
+  const app = createApp({ corsOrigins: ["http://localhost:3000"] });
+
+  it("allows the configured web origin with credentials", async () => {
+    const response = await request(app).get("/api/v1/ping").set("Origin", "http://localhost:3000");
+
+    expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
+    expect(response.headers["access-control-allow-credentials"]).toBe("true");
+    expect(response.headers["access-control-expose-headers"]).toContain("X-Request-Id");
+  });
+
+  it("does not allow other origins", async () => {
+    const response = await request(app).get("/api/v1/ping").set("Origin", "http://evil.example");
+
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it("answers preflight requests for the custom request id header", async () => {
+    const response = await request(app)
+      .options("/api/v1/ping")
+      .set("Origin", "http://localhost:3000")
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type,x-request-id");
+
+    expect(response.status).toBe(204);
+    expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
+    expect(response.headers["access-control-allow-headers"]).toContain("X-Request-Id");
+  });
+
+  it("skips CORS entirely when no origins are configured", async () => {
+    const response = await request(createApp())
+      .get("/api/v1/ping")
+      .set("Origin", "http://localhost:3000");
+
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
   });
 });

@@ -1,6 +1,7 @@
 import { FolderKanban, ListTodo, Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
+import { ApiStatus } from "@/components/api-status";
 import { EmptyState } from "@/components/states";
 
 import { NewProjectButton } from "./new-project-button";
@@ -33,6 +34,8 @@ export default async function DashboardPage() {
           {t("description")}
         </p>
       </header>
+
+      <ApiStatus />
 
       <section aria-label={t("eyebrow")} className="grid gap-4 sm:grid-cols-3">
         {stats.map((stat) => {

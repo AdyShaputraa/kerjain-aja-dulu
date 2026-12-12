@@ -1,3 +1,4 @@
+import cors from "cors";
 import express from "express";
 
 import { createLogger } from "./lib/logger.js";
@@ -13,6 +14,7 @@ import type { Logger } from "pino";
 export interface CreateAppOptions {
   logger?: Logger;
   readinessChecks?: ReadinessChecks;
+  corsOrigins?: string[];
 }
 
 export function createApp(options: CreateAppOptions = {}): express.Express {
@@ -21,6 +23,18 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
 
   app.disable("x-powered-by");
   app.use(createRequestLogger(logger));
+
+  if (options.corsOrigins && options.corsOrigins.length > 0) {
+    app.use(
+      cors({
+        origin: options.corsOrigins,
+        credentials: true,
+        allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+        exposedHeaders: ["X-Request-Id"],
+      }),
+    );
+  }
+
   app.use(express.json({ limit: "1mb" }));
   app.use(createHealthRouter(options.readinessChecks));
   app.use("/api/v1", docsRouter);

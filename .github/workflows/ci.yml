@@ -22,6 +22,7 @@ jobs:
       HUSKY: "0"
       DATABASE_URL: postgresql://kerjain:kerjain@localhost:5432/kerjain_aja_dulu
       REDIS_URL: redis://localhost:6379
+      NEXT_PUBLIC_API_URL: http://localhost:4000
     services:
       postgres:
         image: postgres:16-alpine
@@ -120,6 +121,10 @@ jobs:
             sleep 2
           done
           if ! curl -fsS http://localhost:3000/ > /dev/null; then
+            docker logs kad-web
+            exit 1
+          fi
+          if ! curl -fsS http://localhost:3000/dashboard > /dev/null; then
             docker logs kad-web
             exit 1
           fi

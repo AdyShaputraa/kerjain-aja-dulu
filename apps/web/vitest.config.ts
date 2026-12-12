@@ -14,5 +14,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
+    env: {
+      NEXT_PUBLIC_API_URL: "http://localhost:4000",
+    },
   },
 });

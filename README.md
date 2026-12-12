@@ -264,6 +264,49 @@ Test web mencakup terjemahan app shell pada locale `id` dan `en`, menu bahasa, s
 pnpm --filter @kad/web test
 ```
 
+## API Client dan Data Fetching
+
+Web memanggil API lewat `apps/web/src/lib/api/client.ts`.
+
+- Base URL berasal dari `NEXT_PUBLIC_API_URL` dan divalidasi bersama environment web lainnya di `src/env.ts`.
+- Setiap request mengirim `X-Request-Id` (UUID), memakai `credentials: "include"`, dan menerima `application/json` serta `application/problem+json`.
+- Respons error dipetakan menjadi `ApiError` dengan `status`, `title`, `detail`, `requestId`, dan `errors` dari problem details. Error jaringan dibungkus dengan `status: 0` sehingga UI tetap bisa menampilkan retry.
+- `apps/web/src/lib/api/ping.ts` menjadi contoh endpoint bertipe untuk `GET /api/v1/ping`.
+
+`QueryProvider` di `src/components/query-provider.tsx` memasang `QueryClientProvider` untuk seluruh app:
+
+- `staleTime` 30 detik, retry maksimal 2 kali dengan exponential backoff (1s, 2s, 4s, maksimal 10s).
+- Error 4xx tidak di-retry; error 5xx, jaringan, dan error tak dikenal dilaporkan ke Sentry.
+- React Query Devtools hanya dimuat saat `NODE_ENV=development` dan tidak masuk bundle produksi.
+
+Dashboard menampilkan kartu status API yang memakai query tersebut: skeleton saat memuat, status terhubung beserta waktu pengecekan, dan state error dengan request id serta tombol retry.
+
+API mengizinkan origin web lewat `CORS_ORIGIN` (dipisah koma) dan mengirim `Access-Control-Allow-Credentials` serta `X-Request-Id` di exposed headers. Untuk lokal, `apps/api/.env` memakai `CORS_ORIGIN=http://localhost:3000`.
+
+`NEXT_PUBLIC_API_URL` dibaca saat build. CI mengisinya lewat environment job, dan `docker/web.Dockerfile` menerimanya sebagai build arg dengan default `http://localhost:4000`:
+
+```bash
+docker build -f docker/web.Dockerfile --build-arg NEXT_PUBLIC_API_URL=https://api.example.com -t kerjain-web .
+```
+
+## Error Tracking
+
+Sentry web diinisialisasi lewat `src/instrumentation-client.ts` (browser) dan `src/instrumentation.ts` (server dan edge). Keduanya memakai `initWebSentry()` di `src/lib/sentry/init.ts`.
+
+- DSN dibaca dari `NEXT_PUBLIC_SENTRY_DSN`. Bila kosong, Sentry tidak diinisialisasi sehingga development dan CI tidak mengirim event.
+- `dataCollection` mematikan user info, cookie, HTTP header, body, dan query parameter.
+- `beforeSend` melakukan sanitasi tambahan: menghapus data user, cookie, header, body, query string, dan query/hash pada URL request serta breadcrumb.
+- `tracesSampleRate: 0`; tracing belum diaktifkan.
+- Error boundary workspace dan `app/global-error.tsx` memanggil `Sentry.captureException`. Query error yang layak dilaporkan juga dikirim ke Sentry.
+
+Test yang relevan:
+
+```bash
+pnpm --filter @kad/web test
+```
+
+Mencakup parsing problem+json, request id, network error, retry/backoff configuration, sanitasi Sentry, inisialisasi Sentry, status API, dan error boundary.
+
 ## Container Images
 
 Build image dari root repo:

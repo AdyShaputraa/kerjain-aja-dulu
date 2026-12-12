@@ -71,6 +71,19 @@
     "newProjectSoon": "Form proyek menyusul di epic berikutnya",
     "loading": "Memuat dashboard"
   },
+  "ApiStatus": {
+    "label": "Status API",
+    "loading": "Memeriksa koneksi API",
+    "connected": "API terhubung",
+    "checkedAt": "Diperiksa pukul {time}",
+    "errorTitle": "API tidak dapat dihubungi",
+    "errorDescription": "Permintaan gagal. Periksa koneksi lalu coba lagi.",
+    "errorStatus": "Permintaan gagal dengan status {status}.",
+    "requestId": "ID permintaan: {requestId}",
+    "retry": "Coba lagi",
+    "retrying": "Mencoba lagi…",
+    "refresh": "Periksa ulang"
+  },
   "ErrorPage": {
     "title": "Gagal memuat halaman",
     "description": "Terjadi kesalahan saat mengambil data. Coba lagi tanpa meninggalkan halaman ini.",
