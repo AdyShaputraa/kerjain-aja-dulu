@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { getSession } from "@/lib/auth/session";
 
-export function useRedirectIfAuthenticated(): void {
+export function useRedirectIfAuthenticated(redirectTo = "/dashboard"): void {
   const router = useRouter();
 
   useEffect(() => {
@@ -14,7 +14,7 @@ export function useRedirectIfAuthenticated(): void {
     getSession()
       .then((session) => {
         if (active && session) {
-          router.replace("/dashboard");
+          router.replace(redirectTo);
         }
       })
       .catch(() => {
@@ -24,5 +24,5 @@ export function useRedirectIfAuthenticated(): void {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [redirectTo, router]);
 }

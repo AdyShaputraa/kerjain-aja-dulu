@@ -206,5 +206,50 @@
       "verify": "Verify email",
       "callback": "Completing sign in"
     }
+  },
+  "Invitation": {
+    "title": "Accept invitation",
+    "loading": "Loading invitation",
+    "subtitle": "You are invited to join {organization} as {role}.",
+    "emailLabel": "Invited email",
+    "expires": "Expires",
+    "accept": "Accept invitation",
+    "accepting": "Accepting…",
+    "signInDescription": "Sign in with {email} to accept this invitation.",
+    "signIn": "Sign in",
+    "name": "Name",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "createAccept": "Create account and accept",
+    "creating": "Creating account…",
+    "successTitle": "Invitation accepted",
+    "successDescription": "You have joined {organization}. Open the team page to see your new workspace.",
+    "newAccountSuccess": "Your account is ready for {organization}. Sign in to continue.",
+    "openTeam": "Open team",
+    "goToLogin": "Go to sign in",
+    "mismatchTitle": "Wrong account",
+    "mismatchDescription": "This invitation is for {email}. Sign in with that email to accept it.",
+    "mismatch": "The passwords do not match.",
+    "missingToken": "This invitation link is missing its token.",
+    "errorTitle": "Invitation could not be loaded",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member",
+      "viewer": "Viewer"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "network": "The server is unreachable. Check your connection and try again.",
+      "INVITATION_NOT_FOUND": "This invitation link is invalid.",
+      "INVITATION_EXPIRED": "This invitation has expired. Ask an admin for a new one.",
+      "INVITATION_REVOKED": "This invitation was revoked by an admin.",
+      "INVITATION_ALREADY_ACCEPTED": "This invitation was already accepted. Sign in instead.",
+      "INVITATION_EMAIL_MISMATCH": "This invitation belongs to a different email.",
+      "SIGN_IN_REQUIRED": "Sign in with the invited email to accept this invitation.",
+      "ACCOUNT_SETUP_REQUIRED": "Set a password to create your account.",
+      "ACCOUNT_DISABLED": "This account is disabled.",
+      "VALIDATION_ERROR": "Check the name and use a password with at least 12 characters."
+    }
   }
 }
