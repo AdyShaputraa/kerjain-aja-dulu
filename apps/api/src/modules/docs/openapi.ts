@@ -49,9 +49,13 @@ import {
   createProjectRequestSchema,
   favoriteProjectRequestSchema,
   listProjectsQuerySchema,
+  projectAccessListResponseSchema,
+  projectAccessMemberSchema,
+  projectAccessResponseSchema,
   projectListResponseSchema,
   projectResponseSchema,
   projectSchema,
+  setProjectAccessRequestSchema,
   updateProjectRequestSchema,
 } from "../../lib/contracts/projects.js";
 import { z } from "../../lib/zod.js";
@@ -160,6 +164,19 @@ const favoriteProjectRequest = registry.register(
   favoriteProjectRequestSchema,
 );
 const listProjectsQuery = registry.register("ListProjectsQuery", listProjectsQuerySchema);
+registry.register("ProjectAccessMember", projectAccessMemberSchema);
+const projectAccessListResponse = registry.register(
+  "ProjectAccessListResponse",
+  projectAccessListResponseSchema,
+);
+const projectAccessResponse = registry.register(
+  "ProjectAccessResponse",
+  projectAccessResponseSchema,
+);
+const setProjectAccessRequest = registry.register(
+  "SetProjectAccessRequest",
+  setProjectAccessRequestSchema,
+);
 registry.register("Board", boardSchema);
 const boardResponse = registry.register("BoardResponse", boardResponseSchema);
 const boardListResponse = registry.register("BoardListResponse", boardListResponseSchema);
@@ -1656,6 +1673,129 @@ registry.registerPath({
     },
     404: {
       description: "The board was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/access",
+  tags: ["Project access"],
+  summary: "List effective project roles",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Lists active organization members with their organization role, project override, effective role, and role source. Owners and admins always bypass overrides.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Members with effective project access.",
+      content: {
+        "application/json": { schema: projectAccessListResponse },
+      },
+    },
+    400: {
+      description: "The project id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/v1/projects/{projectId}/access/{userId}",
+  tags: ["Project access"],
+  summary: "Set a project role override",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Owners and admins can demote a member or viewer for one project. Overrides cannot exceed the member's organization role and do not apply to owners or admins.",
+  request: {
+    params: z.object({ projectId: z.uuid(), userId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: setProjectAccessRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The override was saved.",
+      content: {
+        "application/json": {
+          schema: projectAccessResponse,
+        },
+      },
+    },
+    400: {
+      description: "The request failed validation or the override is not applicable.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot manage access or the role would escalate.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project or target user was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/projects/{projectId}/access/{userId}",
+  tags: ["Project access"],
+  summary: "Remove a project role override",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ projectId: z.uuid(), userId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The override was removed.",
+    },
+    400: {
+      description: "The project or user id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot manage project access.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project or target user was not found in the active organization.",
       content: problemContent,
     },
     500: {

@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { AppError } from "../src/lib/app-error";
 import { createBoardService } from "../src/modules/boards/board.service";
+import { can, type RbacAction } from "../src/modules/rbac/rbac.policy";
 
+import type { DomainEventPublisher } from "../src/lib/domain-events";
 import type {
   BoardRecord,
   BoardServiceRepository,
   BoardWithFavoriteRecord,
 } from "../src/modules/boards/board.repository";
+import type { ProjectAuthorizer } from "../src/modules/rbac/project-authorization";
 import type { AuthContext } from "../src/modules/tenancy/tenant.service";
 
 const tenant = { organizationId: "5f0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e" };
@@ -42,7 +46,6 @@ function board(overrides: Partial<BoardWithFavoriteRecord> = {}): BoardWithFavor
 
 function createRepository(overrides: Partial<BoardServiceRepository> = {}): BoardServiceRepository {
   return {
-    findProject: vi.fn(async () => ({ id: projectId })),
     list: vi.fn(async () => [board()]),
     findById: vi.fn(async () => board()),
     create: vi.fn(
@@ -63,23 +66,67 @@ function createRepository(overrides: Partial<BoardServiceRepository> = {}): Boar
   };
 }
 
+function createAuthorizer(): ProjectAuthorizer {
+  return {
+    resolve: vi.fn(async (actor, id) => ({
+      projectId: id,
+      effective: { role: actor.role, source: "organization" as const },
+    })),
+    authorize: vi.fn(async (actor, id, action: RbacAction) => {
+      if (!can(actor.role, action)) {
+        throw new AppError(403, "Forbidden", "No permission.", { code: "FORBIDDEN" });
+      }
+
+      return { projectId: id, effective: { role: actor.role, source: "organization" as const } };
+    }),
+  };
+}
+
+function createEvents(): DomainEventPublisher {
+  return { publish: vi.fn() };
+}
+
+function setup(
+  repository: BoardServiceRepository,
+  overrides: {
+    authorizer?: ProjectAuthorizer;
+    events?: DomainEventPublisher;
+    now?: () => Date;
+  } = {},
+) {
+  const authorizer = overrides.authorizer ?? createAuthorizer();
+  const events = overrides.events ?? createEvents();
+  const service = createBoardService({
+    repository,
+    authorizer,
+    events,
+    ...(overrides.now ? { now: overrides.now } : {}),
+  });
+
+  return { service, authorizer, events };
+}
+
 describe("board service", () => {
-  it("lists boards for viewers after checking the project", async () => {
+  it("lists boards for viewers after authorizing the project", async () => {
     const repository = createRepository();
-    const service = createBoardService({ repository });
+    const { service, authorizer } = setup(repository);
 
     const result = await service.list(context("viewer"), projectId, { archived: false });
 
     expect(result).toHaveLength(1);
-    expect(repository.findProject).toHaveBeenCalledWith(tenant, projectId);
+    expect(authorizer.authorize).toHaveBeenCalledWith(context("viewer"), projectId, "content:read");
     expect(repository.list).toHaveBeenCalledWith(tenant, projectId, context().userId, {
       archived: false,
     });
   });
 
   it("returns 404 for a project outside the tenant", async () => {
-    const repository = createRepository({ findProject: vi.fn(async () => null) });
-    const service = createBoardService({ repository });
+    const repository = createRepository();
+    const authorizer = createAuthorizer();
+    vi.mocked(authorizer.authorize).mockRejectedValue(
+      new AppError(404, "Not Found", "Missing project."),
+    );
+    const { service } = setup(repository, { authorizer });
 
     await expect(service.list(context(), projectId, { archived: false })).rejects.toMatchObject({
       status: 404,
@@ -89,15 +136,15 @@ describe("board service", () => {
 
   it("returns 404 for a missing board", async () => {
     const repository = createRepository({ findById: vi.fn(async () => null) });
-    const service = createBoardService({ repository });
+    const { service } = setup(repository);
 
     await expect(service.get(context(), board().id)).rejects.toMatchObject({ status: 404 });
   });
 
-  it("creates a board with a preset and logs the event", async () => {
+  it("creates a board with a preset and publishes the event", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
-    const service = createBoardService({ repository, logger });
+    const events = createEvents();
+    const { service } = setup(repository, { events });
 
     const created = await service.create(context(), projectId, {
       name: "Roadmap",
@@ -111,20 +158,22 @@ describe("board service", () => {
       backgroundPreset: "sunset",
     });
     expect(created.isFavorite).toBe(false);
-    expect(logger.info).toHaveBeenCalledWith(
+    expect(events.publish).toHaveBeenCalledWith(
       expect.objectContaining({
-        event: "board.created",
-        projectId,
-        boardId: board().id,
-        backgroundPreset: "sunset",
+        name: "board.created",
+        organizationId: tenant.organizationId,
+        payload: expect.objectContaining({
+          projectId,
+          entityId: board().id,
+          backgroundPreset: "sunset",
+        }),
       }),
-      expect.any(String),
     );
   });
 
   it("stores an empty description as null", async () => {
     const repository = createRepository();
-    const service = createBoardService({ repository });
+    const { service } = setup(repository);
 
     await service.create(context(), projectId, {
       name: "Roadmap",
@@ -142,7 +191,7 @@ describe("board service", () => {
 
   it("denies board creation to viewers", async () => {
     const repository = createRepository();
-    const service = createBoardService({ repository });
+    const { service } = setup(repository);
 
     await expect(
       service.create(context("viewer"), projectId, {
@@ -153,10 +202,10 @@ describe("board service", () => {
     expect(repository.create).not.toHaveBeenCalled();
   });
 
-  it("updates fields and logs the event", async () => {
+  it("updates fields and publishes the event", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
-    const service = createBoardService({ repository, logger });
+    const events = createEvents();
+    const { service } = setup(repository, { events });
 
     const updated = await service.update(context(), board().id, {
       name: "Roadmap Baru",
@@ -170,18 +219,19 @@ describe("board service", () => {
       backgroundPreset: "forest",
     });
     expect(updated.name).toBe("Roadmap Baru");
-    expect(logger.info).toHaveBeenCalledWith(
+    expect(events.publish).toHaveBeenCalledWith(
       expect.objectContaining({
-        event: "board.updated",
-        fields: ["name", "description", "backgroundPreset"],
+        name: "board.updated",
+        payload: expect.objectContaining({
+          fields: ["name", "description", "backgroundPreset"],
+        }),
       }),
-      expect.any(String),
     );
   });
 
   it("denies updates to viewers and returns 404 on races", async () => {
     const repository = createRepository({ update: vi.fn(async () => null) });
-    const service = createBoardService({ repository });
+    const { service } = setup(repository);
 
     await expect(
       service.update(context("viewer"), board().id, { name: "Nope" }),
@@ -194,9 +244,9 @@ describe("board service", () => {
 
   it("archives, restores, and skips redundant archive updates", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
     const archivedAt = new Date("2026-02-01T00:00:00Z");
-    const service = createBoardService({ repository, logger, now: () => archivedAt });
+    const events = createEvents();
+    const { service } = setup(repository, { events, now: () => archivedAt });
 
     const archived = await service.archive(context(), board().id, true);
 
@@ -207,9 +257,11 @@ describe("board service", () => {
       archivedAt,
     );
     expect(archived.archivedAt).toEqual(archivedAt);
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ event: "board.archived", archived: true }),
-      expect.any(String),
+    expect(events.publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "board.archived",
+        payload: expect.objectContaining({ archived: true }),
+      }),
     );
 
     vi.mocked(repository.findById).mockResolvedValue(board({ archivedAt }));
@@ -231,7 +283,7 @@ describe("board service", () => {
 
   it("returns 404 when archiving a missing board", async () => {
     const repository = createRepository({ findById: vi.fn(async () => null) });
-    const service = createBoardService({ repository });
+    const { service } = setup(repository);
 
     await expect(service.archive(context(), board().id, true)).rejects.toMatchObject({
       status: 404,
@@ -240,16 +292,18 @@ describe("board service", () => {
 
   it("lets viewers favorite a board and skips redundant writes", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
-    const service = createBoardService({ repository, logger });
+    const events = createEvents();
+    const { service } = setup(repository, { events });
 
     const favorited = await service.favorite(context("viewer"), board().id, { favorite: true });
 
     expect(repository.setFavorite).toHaveBeenCalledWith(tenant, board().id, context().userId, true);
     expect(favorited.isFavorite).toBe(true);
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ event: "board.favorited", favorite: true }),
-      expect.any(String),
+    expect(events.publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "board.favorited",
+        payload: expect.objectContaining({ favorite: true }),
+      }),
     );
 
     const unchanged = await service.favorite(context(), board().id, { favorite: false });
@@ -260,8 +314,8 @@ describe("board service", () => {
 
   it("lets members delete a board and rejects viewers", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
-    const service = createBoardService({ repository, logger });
+    const events = createEvents();
+    const { service } = setup(repository, { events });
 
     await expect(service.remove(context("viewer"), board().id)).rejects.toMatchObject({
       status: 403,
@@ -271,15 +325,12 @@ describe("board service", () => {
     await service.remove(context(), board().id);
 
     expect(repository.softDelete).toHaveBeenCalledWith(tenant, board().id);
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ event: "board.deleted" }),
-      expect.any(String),
-    );
+    expect(events.publish).toHaveBeenCalledWith(expect.objectContaining({ name: "board.deleted" }));
   });
 
   it("returns 404 when a delete loses the tenant race", async () => {
     const repository = createRepository({ softDelete: vi.fn(async () => false) });
-    const service = createBoardService({ repository });
+    const { service } = setup(repository);
 
     await expect(service.remove(context(), board().id)).rejects.toMatchObject({ status: 404 });
   });

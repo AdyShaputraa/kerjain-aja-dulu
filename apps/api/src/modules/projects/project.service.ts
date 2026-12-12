@@ -7,6 +7,8 @@ import type {
   FavoriteProjectRequest,
   UpdateProjectRequest,
 } from "../../lib/contracts/projects.js";
+import type { DomainEventName, DomainEventPublisher } from "../../lib/domain-events.js";
+import type { ProjectAuthorizer } from "../rbac/project-authorization.js";
 import type { AuthContext } from "../tenancy/tenant.service.js";
 import type {
   CreateProjectRecordInput,
@@ -16,7 +18,6 @@ import type {
   ProjectWithFavoriteRecord,
   UpdateProjectRecordInput,
 } from "./project.repository.js";
-import type { Logger } from "pino";
 
 export function normalizeProjectKey(value: string): string {
   return value.trim().toUpperCase();
@@ -40,8 +41,9 @@ function isUniqueConstraintError(error: unknown): boolean {
 
 export interface ProjectServiceDeps {
   repository: ProjectServiceRepository;
+  authorizer: ProjectAuthorizer;
+  events?: DomainEventPublisher;
   policy?: RbacPolicy;
-  logger?: Pick<Logger, "info">;
   now?: () => Date;
 }
 
@@ -69,7 +71,7 @@ export interface ProjectService {
 
 export function createProjectService(deps: ProjectServiceDeps): ProjectService {
   const policy = deps.policy ?? createRbacPolicy();
-  const logger = deps.logger;
+  const events = deps.events;
   const now = deps.now ?? (() => new Date());
 
   async function loadProject(
@@ -81,22 +83,27 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     );
   }
 
-  function logEvent(
-    event: string,
+  function publishEvent(
+    name: DomainEventName,
     context: AuthContext,
     project: ProjectRecord,
-    extra: Record<string, unknown> = {},
+    extra: Record<string, string | number | boolean | null | string[]> = {},
+    occurredAt?: Date,
   ): void {
-    logger?.info(
-      {
-        event,
-        organizationId: context.tenant.organizationId,
-        projectId: project.id,
-        actorId: context.userId,
+    const version = occurredAt ?? project.updatedAt;
+
+    events?.publish({
+      name,
+      organizationId: context.tenant.organizationId,
+      actorId: context.userId,
+      occurredAt: version,
+      payload: {
+        entityId: project.id,
+        version: version.toISOString(),
         ...extra,
       },
-      "Project event",
-    );
+      dedupeKey: `${name}:${project.id}:${version.toISOString()}:${JSON.stringify(extra)}`,
+    });
   }
 
   return {
@@ -107,7 +114,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     },
 
     async get(context, projectId) {
-      policy.authorize(context.role, "project:read");
+      await deps.authorizer.authorize(context, projectId, "project:read");
 
       return loadProject(context, projectId);
     },
@@ -136,15 +143,13 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
         throw error;
       }
 
-      logEvent("project.created", context, project, { key: project.key });
+      publishEvent("project.created", context, project, { key: project.key }, project.createdAt);
 
       return { ...project, isFavorite: false };
     },
 
     async update(context, projectId, input) {
-      policy.authorize(context.role, "project:update");
-
-      await loadProject(context, projectId);
+      await deps.authorizer.authorize(context, projectId, "project:update");
 
       const record: UpdateProjectRecordInput = {
         ...(input.name !== undefined ? { name: input.name } : {}),
@@ -171,13 +176,13 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
 
       const updated = requireTenantResource(project);
 
-      logEvent("project.updated", context, updated, { fields: Object.keys(record) });
+      publishEvent("project.updated", context, updated, { fields: Object.keys(record) });
 
       return updated;
     },
 
     async archive(context, projectId, archived) {
-      policy.authorize(context.role, "project:update");
+      await deps.authorizer.authorize(context, projectId, "project:update");
 
       const current = await loadProject(context, projectId);
 
@@ -194,13 +199,13 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
         ),
       );
 
-      logEvent("project.archived", context, project, { archived });
+      publishEvent("project.archived", context, project, { archived });
 
       return project;
     },
 
     async favorite(context, projectId, input) {
-      policy.authorize(context.role, "project:read");
+      await deps.authorizer.authorize(context, projectId, "project:read");
 
       const current = await loadProject(context, projectId);
 
@@ -212,13 +217,13 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
 
       const project = { ...current, isFavorite: input.favorite };
 
-      logEvent("project.favorited", context, project, { favorite: input.favorite });
+      publishEvent("project.favorited", context, project, { favorite: input.favorite }, now());
 
       return project;
     },
 
     async remove(context, projectId) {
-      policy.authorize(context.role, "project:delete");
+      await deps.authorizer.authorize(context, projectId, "project:delete");
 
       const current = await loadProject(context, projectId);
       const deleted = await deps.repository.softDelete(context.tenant, projectId);
@@ -227,7 +232,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
         requireTenantResource(null);
       }
 
-      logEvent("project.deleted", context, current);
+      publishEvent("project.deleted", context, current);
     },
   };
 }

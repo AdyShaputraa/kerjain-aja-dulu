@@ -1,7 +1,11 @@
 import { Router } from "express";
 
+import { domainEvents } from "../../lib/domain-events.js";
 import { readBearerToken, readOrganizationHeader } from "../../lib/http.js";
 import { logger as defaultLogger } from "../../lib/logger.js";
+import { createProjectAuthorizer } from "../rbac/project-authorization.js";
+import { createRbacPolicy } from "../rbac/rbac.policy.js";
+import { projectRbacRepository } from "../rbac/rbac.repository.js";
 import { createDefaultTenantService } from "../tenancy/tenant.factory.js";
 
 import { createBoardController } from "./board.controller.js";
@@ -17,9 +21,14 @@ let servicesPromise: Promise<{ controller: BoardController; tenant: TenantServic
 async function getServices() {
   servicesPromise ??= (async () => {
     const tenant = await createDefaultTenantService();
+    const policy = createRbacPolicy({ logger: defaultLogger });
     const service = createBoardService({
       repository: boardServiceRepository,
-      logger: defaultLogger,
+      authorizer: createProjectAuthorizer({
+        repository: projectRbacRepository,
+        policy,
+      }),
+      events: domainEvents,
     });
 
     return {

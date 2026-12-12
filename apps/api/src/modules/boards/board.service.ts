@@ -1,4 +1,3 @@
-import { createRbacPolicy, type RbacPolicy } from "../rbac/rbac.policy.js";
 import { requireTenantResource } from "../tenancy/tenant-context.js";
 
 import type {
@@ -6,6 +5,8 @@ import type {
   FavoriteBoardRequest,
   UpdateBoardRequest,
 } from "../../lib/contracts/boards.js";
+import type { DomainEventName, DomainEventPublisher } from "../../lib/domain-events.js";
+import type { ProjectAuthorizer } from "../rbac/project-authorization.js";
 import type { AuthContext } from "../tenancy/tenant.service.js";
 import type {
   BoardListFilters,
@@ -15,7 +16,6 @@ import type {
   CreateBoardRecordInput,
   UpdateBoardRecordInput,
 } from "./board.repository.js";
-import type { Logger } from "pino";
 
 function normalizeOptionalText(value: string | null | undefined): string | null | undefined {
   if (value === undefined) {
@@ -29,8 +29,8 @@ function normalizeOptionalText(value: string | null | undefined): string | null 
 
 export interface BoardServiceDeps {
   repository: BoardServiceRepository;
-  policy?: RbacPolicy;
-  logger?: Pick<Logger, "info">;
+  authorizer: ProjectAuthorizer;
+  events?: DomainEventPublisher;
   now?: () => Date;
 }
 
@@ -65,13 +65,8 @@ export interface BoardService {
 }
 
 export function createBoardService(deps: BoardServiceDeps): BoardService {
-  const policy = deps.policy ?? createRbacPolicy();
-  const logger = deps.logger;
+  const events = deps.events;
   const now = deps.now ?? (() => new Date());
-
-  async function loadProject(context: AuthContext, projectId: string): Promise<{ id: string }> {
-    return requireTenantResource(await deps.repository.findProject(context.tenant, projectId));
-  }
 
   async function loadBoard(
     context: AuthContext,
@@ -82,44 +77,47 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
     );
   }
 
-  function logEvent(
-    event: string,
+  function publishEvent(
+    name: DomainEventName,
     context: AuthContext,
     board: BoardRecord,
-    extra: Record<string, unknown> = {},
+    extra: Record<string, string | number | boolean | null | string[]> = {},
+    occurredAt?: Date,
   ): void {
-    logger?.info(
-      {
-        event,
-        organizationId: context.tenant.organizationId,
+    const version = occurredAt ?? board.updatedAt;
+
+    events?.publish({
+      name,
+      organizationId: context.tenant.organizationId,
+      actorId: context.userId,
+      occurredAt: version,
+      payload: {
+        entityId: board.id,
+        version: version.toISOString(),
         projectId: board.projectId,
-        boardId: board.id,
-        actorId: context.userId,
         ...extra,
       },
-      "Board event",
-    );
+      dedupeKey: `${name}:${board.id}:${version.toISOString()}:${JSON.stringify(extra)}`,
+    });
   }
 
   return {
     async list(context, projectId, filters) {
-      policy.authorize(context.role, "content:read");
+      const authorization = await deps.authorizer.authorize(context, projectId, "content:read");
 
-      const project = await loadProject(context, projectId);
-
-      return deps.repository.list(context.tenant, project.id, context.userId, filters);
+      return deps.repository.list(context.tenant, authorization.projectId, context.userId, filters);
     },
 
     async get(context, boardId) {
-      policy.authorize(context.role, "content:read");
+      const board = await loadBoard(context, boardId);
 
-      return loadBoard(context, boardId);
+      await deps.authorizer.authorize(context, board.projectId, "content:read");
+
+      return board;
     },
 
     async create(context, projectId, input) {
-      policy.authorize(context.role, "content:create");
-
-      const project = await loadProject(context, projectId);
+      const authorization = await deps.authorizer.authorize(context, projectId, "content:create");
       const record: CreateBoardRecordInput = {
         name: input.name,
         description: normalizeOptionalText(input.description) ?? null,
@@ -127,20 +125,26 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
       };
       const board = await deps.repository.create(
         context.tenant,
-        project.id,
+        authorization.projectId,
         context.userId,
         record,
       );
 
-      logEvent("board.created", context, board, { backgroundPreset: board.backgroundPreset });
+      publishEvent(
+        "board.created",
+        context,
+        board,
+        { backgroundPreset: board.backgroundPreset },
+        board.createdAt,
+      );
 
       return { ...board, isFavorite: false };
     },
 
     async update(context, boardId, input) {
-      policy.authorize(context.role, "content:update");
+      const current = await loadBoard(context, boardId);
 
-      await loadBoard(context, boardId);
+      await deps.authorizer.authorize(context, current.projectId, "content:update");
 
       const record: UpdateBoardRecordInput = {
         ...(input.name !== undefined ? { name: input.name } : {}),
@@ -156,15 +160,15 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
         await deps.repository.update(context.tenant, boardId, context.userId, record),
       );
 
-      logEvent("board.updated", context, board, { fields: Object.keys(record) });
+      publishEvent("board.updated", context, board, { fields: Object.keys(record) });
 
       return board;
     },
 
     async archive(context, boardId, archived) {
-      policy.authorize(context.role, "content:update");
-
       const current = await loadBoard(context, boardId);
+
+      await deps.authorizer.authorize(context, current.projectId, "content:update");
 
       if (archived === (current.archivedAt !== null)) {
         return current;
@@ -179,15 +183,15 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
         ),
       );
 
-      logEvent("board.archived", context, board, { archived });
+      publishEvent("board.archived", context, board, { archived });
 
       return board;
     },
 
     async favorite(context, boardId, input) {
-      policy.authorize(context.role, "content:read");
-
       const current = await loadBoard(context, boardId);
+
+      await deps.authorizer.authorize(context, current.projectId, "content:read");
 
       if (current.isFavorite === input.favorite) {
         return current;
@@ -197,22 +201,23 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
 
       const board = { ...current, isFavorite: input.favorite };
 
-      logEvent("board.favorited", context, board, { favorite: input.favorite });
+      publishEvent("board.favorited", context, board, { favorite: input.favorite }, now());
 
       return board;
     },
 
     async remove(context, boardId) {
-      policy.authorize(context.role, "content:delete");
-
       const current = await loadBoard(context, boardId);
+
+      await deps.authorizer.authorize(context, current.projectId, "content:delete");
+
       const deleted = await deps.repository.softDelete(context.tenant, boardId);
 
       if (!deleted) {
         requireTenantResource(null);
       }
 
-      logEvent("board.deleted", context, current);
+      publishEvent("board.deleted", context, current);
     },
   };
 }
