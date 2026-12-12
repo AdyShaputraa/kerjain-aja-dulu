@@ -1,0 +1,230 @@
+import { AppError } from "../../lib/app-error.js";
+import { EMAIL_VERIFICATION_TTL_MS } from "../../lib/contracts/auth.js";
+
+import { buildVerificationEmail } from "./auth.emails.js";
+import { normalizeEmail } from "./auth.repository.js";
+import { hashToken, createOpaqueToken } from "./auth.tokens.js";
+import { hashPassword } from "./password.service.js";
+
+import type {
+  RegisterRequest,
+  ResendVerificationRequest,
+  VerifyEmailRequest,
+} from "../../lib/contracts/auth.js";
+import type { Mailer } from "../../lib/mailer.js";
+import type { AuthRepository } from "./auth.repository.js";
+import type { Logger } from "pino";
+
+export interface AuthServiceDeps {
+  repository: AuthRepository;
+  mailer: Mailer;
+  logger: Pick<Logger, "info" | "warn">;
+  appUrl: string;
+  now?: () => Date;
+  generateToken?: () => string;
+}
+
+export interface RegisterResult {
+  status: "pending_verification";
+}
+
+export interface VerifyEmailResult {
+  status: "verified";
+}
+
+export interface ResendVerificationResult {
+  status: "sent";
+}
+
+export interface AuthService {
+  register(input: RegisterRequest): Promise<RegisterResult>;
+  verifyEmail(input: VerifyEmailRequest): Promise<VerifyEmailResult>;
+  resendVerification(input: ResendVerificationRequest): Promise<ResendVerificationResult>;
+}
+
+function emailDomain(email: string): string {
+  return email.slice(email.lastIndexOf("@") + 1);
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002"
+  );
+}
+
+const invalidTokenError = () =>
+  new AppError(400, "Bad Request", "The verification link is invalid or has expired.", {
+    code: "INVALID_VERIFICATION_TOKEN",
+  });
+
+export function createAuthService(deps: AuthServiceDeps): AuthService {
+  const { repository, mailer, logger, appUrl } = deps;
+  const now = deps.now ?? (() => new Date());
+  const generateToken = deps.generateToken ?? createOpaqueToken;
+  const baseUrl = appUrl.replace(/\/+$/, "");
+
+  async function sendVerificationEmail(input: {
+    to: string;
+    name?: string | undefined;
+    token: string;
+  }): Promise<void> {
+    await mailer.send(
+      buildVerificationEmail({
+        to: input.to,
+        name: input.name,
+        url: `${baseUrl}/verify-email?token=${encodeURIComponent(input.token)}`,
+      }),
+    );
+  }
+
+  return {
+    async register(input: RegisterRequest): Promise<RegisterResult> {
+      const email = normalizeEmail(input.email);
+      const organization = await repository.findOrganizationByEmailDomain(emailDomain(email));
+
+      if (!organization) {
+        throw new AppError(403, "Forbidden", "This email domain is not allowed to register.", {
+          code: "EMAIL_DOMAIN_NOT_ALLOWED",
+        });
+      }
+
+      if (await repository.findAuthUserByEmail(email)) {
+        throw new AppError(409, "Conflict", "An account with this email already exists.", {
+          code: "EMAIL_ALREADY_REGISTERED",
+        });
+      }
+
+      const passwordHash = await hashPassword(input.password);
+      const token = generateToken();
+      const createdAt = now();
+
+      let user;
+
+      try {
+        user = await repository.createPendingRegistration({
+          email,
+          name: input.name,
+          passwordHash,
+          organizationId: organization.id,
+          role: organization.defaultRole,
+          tokenHash: hashToken(token),
+          tokenExpiresAt: new Date(createdAt.getTime() + EMAIL_VERIFICATION_TTL_MS),
+        });
+      } catch (error) {
+        if (isUniqueConstraintError(error)) {
+          throw new AppError(409, "Conflict", "An account with this email already exists.", {
+            code: "EMAIL_ALREADY_REGISTERED",
+          });
+        }
+
+        throw error;
+      }
+
+      try {
+        await sendVerificationEmail({ to: email, name: input.name, token });
+      } catch (error) {
+        logger.warn(
+          {
+            event: "auth.registration.email_failed",
+            userId: user.id,
+            errorName: error instanceof Error ? error.name : "UnknownError",
+          },
+          "Verification email could not be sent",
+        );
+
+        await repository.deleteUserById(user.id).catch((cleanupError: unknown) => {
+          logger.warn(
+            {
+              event: "auth.registration.rollback_failed",
+              userId: user.id,
+              errorName: cleanupError instanceof Error ? cleanupError.name : "UnknownError",
+            },
+            "Could not roll back registration",
+          );
+        });
+
+        throw new AppError(
+          502,
+          "Bad Gateway",
+          "The verification email could not be sent. Try again.",
+          { code: "EMAIL_DELIVERY_FAILED" },
+        );
+      }
+
+      logger.info(
+        {
+          event: "auth.registration.requested",
+          userId: user.id,
+          organizationId: organization.id,
+        },
+        "Auth event",
+      );
+
+      return { status: "pending_verification" };
+    },
+
+    async verifyEmail(input: VerifyEmailRequest): Promise<VerifyEmailResult> {
+      const record = await repository.findVerificationToken(hashToken(input.token));
+      const verifiedAt = now();
+
+      if (
+        !record ||
+        record.usedAt !== null ||
+        record.expiresAt.getTime() <= verifiedAt.getTime() ||
+        record.user.deletedAt !== null
+      ) {
+        throw invalidTokenError();
+      }
+
+      const consumed = await repository.consumeVerificationToken(
+        record.id,
+        record.userId,
+        verifiedAt,
+      );
+
+      if (!consumed) {
+        throw invalidTokenError();
+      }
+
+      logger.info({ event: "auth.email.verified", userId: record.userId }, "Auth event");
+
+      return { status: "verified" };
+    },
+
+    async resendVerification(input: ResendVerificationRequest): Promise<ResendVerificationResult> {
+      const email = normalizeEmail(input.email);
+      const user = await repository.findAuthUserByEmail(email);
+
+      if (!user || user.deletedAt !== null || user.emailVerifiedAt !== null) {
+        return { status: "sent" };
+      }
+
+      const sentAt = now();
+      const token = generateToken();
+
+      await repository.invalidateVerificationTokens(user.id, sentAt);
+      await repository.createVerificationToken({
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(sentAt.getTime() + EMAIL_VERIFICATION_TTL_MS),
+      });
+
+      try {
+        await sendVerificationEmail({ to: user.email, name: user.name ?? undefined, token });
+      } catch (error) {
+        logger.warn(
+          {
+            event: "auth.verification.resend_failed",
+            userId: user.id,
+            errorName: error instanceof Error ? error.name : "UnknownError",
+          },
+          "Verification email could not be sent",
+        );
+      }
+
+      logger.info({ event: "auth.verification.resent", userId: user.id }, "Auth event");
+
+      return { status: "sent" };
+    },
+  };
+}

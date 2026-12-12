@@ -1,6 +1,15 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 
 import {
+  registerRequestSchema,
+  registerResponseSchema,
+  resendVerificationRequestSchema,
+  resendVerificationResponseSchema,
+  verifyEmailRequestSchema,
+  verifyEmailResponseSchema,
+} from "../../lib/contracts/auth.js";
+
+import {
   livenessSchema,
   problemDetailsSchema,
   readinessSchema,
@@ -15,6 +24,18 @@ const systemStatus = registry.register("SystemStatus", systemStatusSchema);
 const liveness = registry.register("Liveness", livenessSchema);
 const readiness = registry.register("Readiness", readinessSchema);
 const problemDetails = registry.register("ProblemDetails", problemDetailsSchema);
+const registerRequest = registry.register("RegisterRequest", registerRequestSchema);
+const registerResponse = registry.register("RegisterResponse", registerResponseSchema);
+const verifyEmailRequest = registry.register("VerifyEmailRequest", verifyEmailRequestSchema);
+const verifyEmailResponse = registry.register("VerifyEmailResponse", verifyEmailResponseSchema);
+const resendVerificationRequest = registry.register(
+  "ResendVerificationRequest",
+  resendVerificationRequestSchema,
+);
+const resendVerificationResponse = registry.register(
+  "ResendVerificationResponse",
+  resendVerificationResponseSchema,
+);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -83,6 +104,119 @@ registry.registerPath({
     },
     401: {
       description: "Authentication is required.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/register",
+  tags: ["Auth"],
+  summary: "Register with an allowed email domain",
+  description:
+    "Creates an unverified account and sends a single-use verification email. Self-registration is limited to domains allowed by an organization.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: registerRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The account was created and a verification email was sent.",
+      content: {
+        "application/json": { schema: registerResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    403: {
+      description: "The email domain is not allowed to register.",
+      content: problemContent,
+    },
+    409: {
+      description: "An account with this email already exists.",
+      content: problemContent,
+    },
+    502: {
+      description: "The verification email could not be delivered.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/verify-email",
+  tags: ["Auth"],
+  summary: "Verify an email address",
+  description: "Consumes a single-use verification token and activates the invited membership.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: verifyEmailRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The email address is verified.",
+      content: {
+        "application/json": { schema: verifyEmailResponse },
+      },
+    },
+    400: {
+      description: "The token is invalid, expired, or already used.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/resend-verification",
+  tags: ["Auth"],
+  summary: "Resend the verification email",
+  description:
+    "Always responds with 202 to avoid exposing whether an account exists or is already verified.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: resendVerificationRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    202: {
+      description: "The request was accepted. An email is sent only for unverified accounts.",
+      content: {
+        "application/json": { schema: resendVerificationResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
       content: problemContent,
     },
     500: {

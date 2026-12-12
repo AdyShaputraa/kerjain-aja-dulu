@@ -1,0 +1,71 @@
+import { Router, type Router as ExpressRouter } from "express";
+
+import { logger as defaultLogger } from "../../lib/logger.js";
+
+import { createAuthController } from "./auth.controller.js";
+import { authRepository } from "./auth.repository.js";
+import { createAuthService } from "./auth.service.js";
+
+import type { Mailer } from "../../lib/mailer.js";
+import type { AuthController } from "./auth.controller.js";
+import type { AuthService } from "./auth.service.js";
+import type { Logger } from "pino";
+
+export interface AuthRouterOptions {
+  service?: AuthService;
+  mailer?: Mailer;
+  logger?: Logger;
+}
+
+export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter {
+  let controllerPromise: Promise<AuthController> | undefined;
+
+  async function buildController(): Promise<AuthController> {
+    if (options.service) {
+      return createAuthController(options.service);
+    }
+
+    const { env } = await import("../../env.js");
+    const mailer = options.mailer ?? (await import("../../lib/mailer.js")).mailer;
+    const service = createAuthService({
+      repository: authRepository,
+      mailer,
+      logger: options.logger ?? defaultLogger,
+      appUrl: env.APP_URL,
+    });
+
+    return createAuthController(service);
+  }
+
+  function getController(): Promise<AuthController> {
+    controllerPromise ??= buildController().catch((error: unknown) => {
+      controllerPromise = undefined;
+
+      throw error;
+    });
+
+    return controllerPromise;
+  }
+
+  const router = Router();
+
+  router.post("/register", async (request, response) => {
+    const controller = await getController();
+
+    await controller.register(request, response);
+  });
+
+  router.post("/verify-email", async (request, response) => {
+    const controller = await getController();
+
+    await controller.verifyEmail(request, response);
+  });
+
+  router.post("/resend-verification", async (request, response) => {
+    const controller = await getController();
+
+    await controller.resendVerification(request, response);
+  });
+
+  return router;
+}

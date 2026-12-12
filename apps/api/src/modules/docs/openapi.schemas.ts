@@ -36,5 +36,6 @@ export const problemDetailsSchema = z.object({
   detail: z.string(),
   instance: z.string(),
   requestId: z.string(),
+  code: z.string().optional(),
   errors: z.array(fieldErrorSchema).optional(),
 });

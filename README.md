@@ -146,6 +146,39 @@ pnpm --filter @kad/api db:seed:reset
 
 Seed membuat organisasi dasar, Owner, dan membership Owner. Jalankan `db:seed` dua kali untuk memastikan data tidak duplikat. Seed dan reset menolak berjalan saat `NODE_ENV=production`.
 
+## Authentication
+
+Registrasi email/password memakai modul `auth` dan hanya menerima domain email yang ada di `allowedEmailDomains` organisasi. Organisasi dipilih dari domain yang cocok; user baru dibuat belum terverifikasi dan mendapat membership berstatus `invited` yang aktif setelah email diverifikasi.
+
+Endpoint yang tersedia:
+
+| Method | Path                               | Keterangan                                        |
+| ------ | ---------------------------------- | ------------------------------------------------- |
+| POST   | `/api/v1/auth/register`            | Buat akun dan kirim email verifikasi.             |
+| POST   | `/api/v1/auth/verify-email`        | Verifikasi email dengan token sekali pakai.       |
+| POST   | `/api/v1/auth/resend-verification` | Kirim ulang email verifikasi; respons selalu 202. |
+
+Catatan keamanan:
+
+- Password minimal 12 dan maksimal 128 karakter, disimpan sebagai hash argon2id.
+- Token verifikasi berupa string acak 32 byte; database hanya menyimpan hash SHA-256 dan token berlaku 24 jam.
+- Respons duplikasi email memakai 409 tanpa mengungkap status verifikasi.
+- Error mengikuti RFC 7807 dan menyertakan `code` yang stabil, misalnya `EMAIL_DOMAIN_NOT_ALLOWED`.
+
+Agar registrasi lokal bisa dipakai, isi domain pada organisasi melalui seed:
+
+```bash
+SEED_ALLOWED_EMAIL_DOMAINS=example.com pnpm --filter @kad/api db:seed
+```
+
+Email dikirim lewat SMTP dari `SMTP_*` di `apps/api/.env`. Untuk lokal, Mailpit menyediakan SMTP di port `1025` dan UI di `http://localhost:8025`:
+
+```bash
+docker compose up -d mailpit
+```
+
+Email verifikasi berisi tautan `APP_URL/verify-email?token=...`; halaman web-nya dibangun pada story terpisah.
+
 ## Perintah
 
 ```bash
