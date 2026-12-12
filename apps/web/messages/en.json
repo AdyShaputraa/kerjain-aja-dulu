@@ -1,0 +1,84 @@
+{
+  "Metadata": {
+    "title": "Kerjain Aja Dulu",
+    "description": "Open-source project and task management for internal teams."
+  },
+  "AppShell": {
+    "skipToContent": "Skip to content",
+    "brand": "Kerjain Aja Dulu",
+    "nav": {
+      "dashboard": "Dashboard",
+      "projects": "Projects",
+      "team": "Team",
+      "settings": "Settings"
+    },
+    "navLabel": "Main navigation",
+    "navLabelMobile": "Main navigation mobile",
+    "sidebarLabel": "Sidebar",
+    "sidebarLabelMobile": "Mobile sidebar",
+    "organization": "Organization",
+    "organizationName": "Internal workspace",
+    "organizationInitials": "IW",
+    "soon": "Soon",
+    "soonTitle": "{label} coming soon",
+    "openNav": "Open navigation",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "workspaceLabel": "Workspace",
+    "workspaceName": "Kerjain Aja Dulu",
+    "mobileNavTitle": "Navigation",
+    "mobileNavDescription": "Main app menu for small screens.",
+    "closeNav": "Close navigation",
+    "userMenuLabel": "User menu",
+    "accountLabel": "My account",
+    "profile": "Profile",
+    "settings": "Settings",
+    "logout": "Sign out",
+    "userName": "Admin",
+    "userEmail": "admin@kerjain.local",
+    "themeLabel": "Change theme",
+    "themeTitle": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "languageLabel": "Change language",
+    "languageTitle": "Language",
+    "languageId": "Indonesian",
+    "languageEn": "English"
+  },
+  "Home": {
+    "eyebrow": "Workspace foundation",
+    "title": "Kerjain Aja Dulu",
+    "openWorkspace": "Open workspace",
+    "viewDesignSystem": "View design system",
+    "body": "Next.js App Router, Tailwind CSS, design tokens, and dark mode are ready. Boards, authentication, and product features follow in the next epics.",
+    "description": "Open-source project and task management for internal teams."
+  },
+  "Dashboard": {
+    "eyebrow": "Dashboard",
+    "title": "Work overview",
+    "description": "Track projects, tasks, and team members in one place. Data appears after the first project is created.",
+    "stats": {
+      "projects": "Active projects",
+      "tasks": "Open tasks",
+      "members": "Team members"
+    },
+    "projectsHeading": "Projects",
+    "emptyTitle": "No projects yet",
+    "emptyDescription": "Create your first project to start splitting team work.",
+    "newProject": "New project",
+    "newProjectFirst": "Create first project",
+    "newProjectSoon": "Project form arrives in a later epic",
+    "loading": "Loading dashboard"
+  },
+  "ErrorPage": {
+    "title": "Failed to load page",
+    "description": "Something went wrong while fetching data. Try again without leaving this page.",
+    "retry": "Try again"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "description": "This address is unavailable or has moved.",
+    "backHome": "Back to home"
+  }
+}

@@ -1,6 +1,10 @@
+import { getTranslations } from "next-intl/server";
+
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function WorkspaceLoading() {
+export default async function WorkspaceLoading() {
+  const t = await getTranslations("Dashboard");
+
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6" role="status" aria-busy="true">
       <div className="space-y-3">
@@ -17,7 +21,7 @@ export default function WorkspaceLoading() {
         <Skeleton className="h-6 w-24" />
         <Skeleton className="h-48 w-full" />
       </div>
-      <span className="sr-only">Memuat dashboard</span>
+      <span className="sr-only">{t("loading")}</span>
     </div>
   );
 }

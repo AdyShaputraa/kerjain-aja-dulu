@@ -46,10 +46,12 @@ function EmptyState({
 function ErrorState({
   title = "Something went wrong",
   description = "The request failed. Check your connection and try again.",
+  retryLabel = "Try again",
   onRetry,
 }: {
   title?: string;
   description?: string;
+  retryLabel?: string;
   onRetry?: () => void;
 }) {
   return (
@@ -67,7 +69,7 @@ function ErrorState({
       {onRetry ? (
         <Button variant="outline" size="sm" onClick={onRetry}>
           <RotateCcw aria-hidden="true" />
-          Try again
+          {retryLabel}
         </Button>
       ) : null}
     </div>

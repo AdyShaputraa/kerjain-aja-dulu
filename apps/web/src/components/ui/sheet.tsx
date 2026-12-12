@@ -21,8 +21,11 @@ function SheetClose(props: React.ComponentProps<typeof SheetPrimitive.Close>) {
 function SheetContent({
   className,
   children,
+  closeLabel = "Tutup",
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content>) {
+}: React.ComponentProps<typeof SheetPrimitive.Content> & {
+  closeLabel?: string;
+}) {
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
@@ -39,7 +42,7 @@ function SheetContent({
       >
         {children}
         <SheetPrimitive.Close
-          aria-label="Tutup navigasi"
+          aria-label={closeLabel}
           className="absolute top-4 right-3 rounded-md p-1 text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-4" aria-hidden="true" />

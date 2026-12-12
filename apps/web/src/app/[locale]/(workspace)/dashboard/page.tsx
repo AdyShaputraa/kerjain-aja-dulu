@@ -1,34 +1,40 @@
 import { FolderKanban, ListTodo, Users } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 
 import { EmptyState } from "@/components/states";
 
 import { NewProjectButton } from "./new-project-button";
 
-export const metadata = {
-  title: "Dashboard",
-};
+export async function generateMetadata() {
+  const t = await getTranslations("Dashboard");
 
-const stats = [
-  { label: "Proyek aktif", value: "0", icon: FolderKanban },
-  { label: "Tugas terbuka", value: "0", icon: ListTodo },
-  { label: "Anggota tim", value: "0", icon: Users },
-];
+  return {
+    title: t("eyebrow"),
+  };
+}
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const t = await getTranslations("Dashboard");
+
+  const stats = [
+    { label: t("stats.projects"), value: "0", icon: FolderKanban },
+    { label: t("stats.tasks"), value: "0", icon: ListTodo },
+    { label: t("stats.members"), value: "0", icon: Users },
+  ];
+
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="space-y-2">
         <p className="text-xs font-semibold tracking-[0.3em] text-sky-600 uppercase dark:text-sky-400">
-          Dashboard
+          {t("eyebrow")}
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Ringkasan pekerjaan</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("title")}</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Pantau proyek, tugas, dan anggota tim dari satu tempat. Data akan terisi setelah proyek
-          pertama dibuat.
+          {t("description")}
         </p>
       </header>
 
-      <section aria-label="Ringkasan" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label={t("eyebrow")} className="grid gap-4 sm:grid-cols-3">
         {stats.map((stat) => {
           const Icon = stat.icon;
 
@@ -52,14 +58,14 @@ export default function DashboardPage() {
       <section aria-labelledby="projects-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 id="projects-heading" className="text-lg font-semibold tracking-tight">
-            Proyek
+            {t("projectsHeading")}
           </h2>
           <NewProjectButton />
         </div>
         <EmptyState
-          title="Belum ada proyek"
-          description="Buat proyek pertama untuk mulai membagi pekerjaan tim."
-          action={<NewProjectButton label="Buat proyek pertama" />}
+          title={t("emptyTitle")}
+          description={t("emptyDescription")}
+          action={<NewProjectButton label={t("newProjectFirst")} />}
         />
       </section>
     </div>

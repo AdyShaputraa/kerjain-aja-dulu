@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,22 +14,24 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 function UserMenu() {
+  const t = useTranslations("AppShell");
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           className="h-10 gap-2 px-2"
-          aria-label="Menu pengguna"
+          aria-label={t("userMenuLabel")}
           aria-haspopup="menu"
         >
           <span className="grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
             AD
           </span>
           <span className="hidden text-left sm:block">
-            <span className="block text-xs font-semibold leading-tight">Admin</span>
+            <span className="block text-xs leading-tight font-semibold">{t("userName")}</span>
             <span className="block text-[11px] leading-tight text-muted-foreground">
-              admin@kerjain.local
+              {t("userEmail")}
             </span>
           </span>
           <ChevronDown
@@ -38,20 +41,20 @@ function UserMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuLabel>Akun saya</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("accountLabel")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem>
           <UserRound aria-hidden="true" />
-          Profil
+          {t("profile")}
         </DropdownMenuItem>
         <DropdownMenuItem>
           <Settings aria-hidden="true" />
-          Pengaturan
+          {t("settings")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive">
           <LogOut aria-hidden="true" />
-          Keluar
+          {t("logout")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import {
   Sheet,
   SheetContent,
@@ -16,13 +18,19 @@ interface MobileNavProps {
 }
 
 function MobileNav({ open, onOpenChange }: MobileNavProps) {
+  const t = useTranslations("AppShell");
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent id="mobile-navigation" aria-describedby="mobile-navigation-description">
+      <SheetContent
+        id="mobile-navigation"
+        aria-describedby="mobile-navigation-description"
+        closeLabel={t("closeNav")}
+      >
         <SheetHeader>
-          <SheetTitle>Navigasi</SheetTitle>
+          <SheetTitle>{t("mobileNavTitle")}</SheetTitle>
           <SheetDescription id="mobile-navigation-description">
-            Menu utama aplikasi untuk layar kecil.
+            {t("mobileNavDescription")}
           </SheetDescription>
         </SheetHeader>
         <Sidebar mobile onNavigate={() => onOpenChange(false)} />

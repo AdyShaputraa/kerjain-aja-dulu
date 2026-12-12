@@ -1,10 +1,9 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-
 import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
 
 import { ComponentPlayground } from "./component-playground";
 import { StatePlayground } from "./state-playground";
