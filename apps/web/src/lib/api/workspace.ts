@@ -162,6 +162,14 @@ export interface BoardSnapshot {
   version: string;
 }
 
+export interface PresenceUser {
+  userId: string;
+  name: string | null;
+  email: string;
+  joinedAt: string;
+  lastSeenAt: string;
+}
+
 export interface CreateListInput {
   name: string;
 }
@@ -459,6 +467,16 @@ export function fetchBoardSnapshot(
     organizationId,
     `/api/v1/boards/${boardId}/snapshot`,
   ).then((response) => response.snapshot);
+}
+
+export function fetchBoardPresence(
+  organizationId: string,
+  boardId: string,
+): Promise<PresenceUser[]> {
+  return authenticatedRequest<{ users: PresenceUser[] }>(
+    organizationId,
+    `/api/v1/boards/${boardId}/presence`,
+  ).then((response) => response.users);
 }
 
 export function createList(

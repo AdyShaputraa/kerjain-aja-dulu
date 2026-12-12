@@ -117,6 +117,7 @@ import {
   setProjectAccessRequestSchema,
   updateProjectRequestSchema,
 } from "../../lib/contracts/projects.js";
+import { presenceMemberSchema, presenceResponseSchema } from "../../lib/contracts/realtime.js";
 import {
   createSubtaskRequestSchema,
   updateSubtaskRequestSchema,
@@ -343,6 +344,8 @@ const attachmentDownloadResponse = registry.register(
 registry.register("Activity", activitySchema);
 const activityListResponse = registry.register("ActivityListResponse", activityListResponseSchema);
 const activityQuery = registry.register("ActivityQuery", activityQuerySchema);
+registry.register("PresenceMember", presenceMemberSchema);
+const presenceResponse = registry.register("PresenceResponse", presenceResponseSchema);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -3641,6 +3644,43 @@ registry.registerPath({
     },
     404: {
       description: "The board was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/boards/{boardId}/presence",
+  tags: ["Realtime"],
+  summary: "List board presence",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Returns active board viewers from the Redis presence store. Used by the client as a polling fallback when the WebSocket connection is unavailable.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Active board viewers ordered by join time.",
+      content: {
+        "application/json": { schema: presenceResponse },
+      },
+    },
+    400: {
+      description: "The board id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found in the active organization.",
       content: problemContent,
     },
     500: {

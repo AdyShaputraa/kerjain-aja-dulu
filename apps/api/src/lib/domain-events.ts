@@ -40,6 +40,7 @@ export const DOMAIN_EVENT_NAMES = [
   "comment.mentioned",
   "attachment.uploaded",
   "attachment.deleted",
+  "notification.created",
 ] as const;
 
 export type DomainEventName = (typeof DOMAIN_EVENT_NAMES)[number];

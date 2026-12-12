@@ -23,6 +23,7 @@ import { createMembershipRouter } from "./modules/memberships/membership.routes.
 import { createOrganizationRouter } from "./modules/organizations/organization.routes.js";
 import { createProjectAccessRouter } from "./modules/project-access/project-access.routes.js";
 import { createProjectRouter } from "./modules/projects/project.routes.js";
+import { createRealtimeRouter } from "./modules/realtime/realtime.routes.js";
 import { createSubtaskRouter } from "./modules/subtasks/subtask.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 
@@ -105,6 +106,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1", createCommentRouter());
   app.use("/api/v1", createAttachmentRouter());
   app.use("/api/v1", createActivityRouter());
+  app.use("/api/v1", createRealtimeRouter());
   app.use("/api/v1/projects", createProjectAccessRouter());
   app.use("/api/v1/projects", createProjectRouter());
   app.use(notFoundHandler);

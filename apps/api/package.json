@@ -19,7 +19,8 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx scripts/seed.ts",
     "db:seed:reset": "tsx scripts/seed.ts --reset",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "smoke:realtime": "tsx scripts/realtime-smoke.ts"
   },
   "prisma": {
     "seed": "tsx scripts/seed.ts"
@@ -33,6 +34,7 @@
     "@prisma/client": "^6.19.3",
     "@scalar/express-api-reference": "^0.10.48",
     "@sentry/node": "^11.27.0",
+    "@socket.io/redis-adapter": "^8.3.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -44,6 +46,7 @@
     "openapi3-ts": "^4.6.3",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -55,6 +58,7 @@
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "^5.1.2",
     "prisma": "^6.19.3",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "catalog:",
