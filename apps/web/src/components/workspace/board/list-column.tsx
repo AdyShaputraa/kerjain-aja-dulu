@@ -43,6 +43,7 @@ interface ListColumnProps {
   tabbableCardId: string | null;
   isMoveTarget: boolean;
   onFocusCard(cardId: string): void;
+  onOpenCard(cardId: string): void;
 }
 
 function ListColumn({
@@ -53,6 +54,7 @@ function ListColumn({
   tabbableCardId,
   isMoveTarget,
   onFocusCard,
+  onOpenCard,
 }: ListColumnProps) {
   const t = useTranslations("BoardCanvas");
   const [renameOpen, setRenameOpen] = useState(false);
@@ -205,6 +207,7 @@ function ListColumn({
                 tabbable={card.id === tabbableCardId}
                 mutations={mutations}
                 onFocusCard={onFocusCard}
+                onOpenCard={onOpenCard}
               />
             ))}
           </SortableContext>

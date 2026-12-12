@@ -44,12 +44,16 @@ model Organization {
   updatedAt           DateTime       @updatedAt @map("updated_at")
   deletedAt           DateTime?      @map("deleted_at")
 
-  memberships Membership[]
-  invitations Invitation[]
-  projects    Project[]
-  boards      Board[]
-  lists       List[]
-  cards       Card[]
+  memberships    Membership[]
+  invitations    Invitation[]
+  projects       Project[]
+  boards         Board[]
+  lists          List[]
+  cards          Card[]
+  labels         Label[]
+  cardAssignees  CardAssignee[]
+  cardLabels     CardLabel[]
+  checklistItems ChecklistItem[]
 
   @@map("organizations")
 }
@@ -88,6 +92,7 @@ model User {
   boardsCreated           Board[]                  @relation("BoardCreator")
   boardFavorites          BoardFavorite[]
   cardsCreated            Card[]                   @relation("CardCreator")
+  cardAssignments         CardAssignee[]
 
   @@map("users")
 }
@@ -231,6 +236,7 @@ model Board {
   favorites    BoardFavorite[]
   lists        List[]
   cards        Card[]
+  labels       Label[]
 
   @@index([organizationId])
   @@index([projectId])
@@ -263,19 +269,27 @@ model Card {
   organizationId String    @map("organization_id") @db.Uuid
   boardId        String    @map("board_id") @db.Uuid
   listId         String    @map("list_id") @db.Uuid
+  parentCardId   String?   @map("parent_card_id") @db.Uuid
+  isSubtask      Boolean   @default(false) @map("is_subtask")
   title          String
   description    String?
   position       String
   dueDate        DateTime? @map("due_date")
+  completedAt    DateTime? @map("completed_at")
   createdById    String?   @map("created_by") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  board        Board        @relation(fields: [boardId], references: [id], onDelete: Cascade)
-  list         List         @relation(fields: [listId], references: [id], onDelete: Cascade)
-  createdBy    User?        @relation("CardCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  board          Board           @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  list           List            @relation(fields: [listId], references: [id], onDelete: Cascade)
+  createdBy      User?           @relation("CardCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  parentCard     Card?           @relation("CardSubtasks", fields: [parentCardId], references: [id], onDelete: Cascade)
+  subtasks       Card[]          @relation("CardSubtasks")
+  assignees      CardAssignee[]
+  labels         CardLabel[]
+  checklistItems ChecklistItem[]
 
   @@unique([listId, position])
   @@index([organizationId])
@@ -283,7 +297,77 @@ model Card {
   @@index([boardId, deletedAt])
   @@index([createdById])
   @@index([dueDate])
+  @@index([parentCardId])
+  @@index([boardId, parentCardId])
   @@map("cards")
+}
+
+model CardAssignee {
+  cardId         String   @map("card_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  card         Card         @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, userId])
+  @@index([userId])
+  @@index([organizationId])
+  @@map("card_assignees")
+}
+
+model Label {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  boardId        String   @map("board_id") @db.Uuid
+  name           String
+  color          String
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  board        Board        @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  cards        CardLabel[]
+
+  @@unique([boardId, name])
+  @@index([organizationId])
+  @@map("labels")
+}
+
+model CardLabel {
+  cardId         String   @map("card_id") @db.Uuid
+  labelId        String   @map("label_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  card         Card         @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  label        Label        @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, labelId])
+  @@index([labelId])
+  @@index([organizationId])
+  @@map("card_labels")
+}
+
+model ChecklistItem {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  cardId         String    @map("card_id") @db.Uuid
+  content        String
+  position       String
+  completedAt    DateTime? @map("completed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  card         Card         @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([cardId, position])
+  @@map("checklist_items")
 }
 
 model BoardFavorite {

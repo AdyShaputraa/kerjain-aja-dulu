@@ -7,6 +7,7 @@ import { can, type RbacAction } from "../src/modules/rbac/rbac.policy";
 
 import type { DomainEventPublisher } from "../src/lib/domain-events";
 import type {
+  CardDetailRecord,
   CardListRecord,
   CardRecord,
   CardServiceRepository,
@@ -43,10 +44,13 @@ function card(overrides: Partial<CardRecord> = {}): CardRecord {
     id: cardId,
     boardId,
     listId,
+    parentCardId: null,
+    isSubtask: false,
     title: "Write tests",
     description: null,
     position: "i",
     dueDate: null,
+    completedAt: null,
     createdById: context().userId,
     createdAt: new Date("2026-01-01T00:00:00Z"),
     updatedAt: new Date("2026-01-01T00:00:00Z"),
@@ -58,11 +62,26 @@ function cardWithList(overrides: Partial<CardWithListRecord> = {}): CardWithList
   return { ...card(), projectId, listArchivedAt: null, ...overrides };
 }
 
+function cardDetail(): CardDetailRecord {
+  return {
+    ...cardWithList(),
+    labels: [],
+    assignees: [],
+    checklistItems: [],
+    subtasks: [],
+  };
+}
+
 function createRepository(overrides: Partial<CardServiceRepository> = {}): CardServiceRepository {
   return {
     findList: vi.fn(async () => list()),
     list: vi.fn(async () => [card()]),
     findById: vi.fn(async () => cardWithList()),
+    findDetail: vi.fn(async () => cardDetail()),
+    findActiveMember: vi.fn(async () => ({ userId: context().userId })),
+    setAssignees: vi.fn(async () => cardDetail()),
+    addAssignee: vi.fn(async () => cardDetail()),
+    removeAssignee: vi.fn(async () => cardDetail()),
     create: vi.fn(async (_tenant, targetList, userId, input) => ({
       ...card(),
       listId: targetList.id,
@@ -310,5 +329,108 @@ describe("card service", () => {
     const service = createService(repository);
 
     await expect(service.remove(context(), cardId)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("returns card details after read authorization", async () => {
+    const authorizer = createAuthorizer();
+    const repository = createRepository();
+    const service = createService(repository, authorizer);
+
+    await expect(service.detail(context("viewer"), cardId)).resolves.toMatchObject({
+      id: cardId,
+      labels: [],
+      assignees: [],
+      checklistItems: [],
+      subtasks: [],
+    });
+    expect(authorizer.authorize).toHaveBeenCalledWith(context("viewer"), projectId, "content:read");
+  });
+
+  it("hides details of cards on archived lists", async () => {
+    const repository = createRepository({
+      findDetail: vi.fn(async () => ({ ...cardDetail(), listArchivedAt: new Date() })),
+    });
+    const service = createService(repository);
+
+    await expect(service.detail(context(), cardId)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("rejects moving a subtask on the board", async () => {
+    const repository = createRepository({
+      findById: vi.fn(async () => cardWithList({ parentCardId: cardId, isSubtask: true })),
+    });
+    const service = createService(repository);
+
+    await expect(service.move(context(), cardId, { listId })).rejects.toMatchObject({
+      status: 400,
+      code: "SUBTASK_NOT_MOVEABLE",
+    });
+  });
+
+  it("replaces assignees and publishes add and remove events", async () => {
+    const current = cardDetail();
+    current.assignees = [
+      {
+        userId: "bf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e",
+        name: null,
+        email: "a@x.test",
+        createdAt: new Date(),
+      },
+      {
+        userId: "cf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e",
+        name: null,
+        email: "b@x.test",
+        createdAt: new Date(),
+      },
+    ];
+    const updated = cardDetail();
+    updated.assignees = [
+      {
+        userId: "bf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e",
+        name: null,
+        email: "a@x.test",
+        createdAt: new Date(),
+      },
+      {
+        userId: "df0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e",
+        name: null,
+        email: "c@x.test",
+        createdAt: new Date(),
+      },
+    ];
+    const events = createEvents();
+    const repository = createRepository({
+      findDetail: vi.fn(async () => current),
+      setAssignees: vi.fn(async () => updated),
+    });
+    const service = createService(repository, createAuthorizer(), events);
+
+    const result = await service.setAssignees(context(), cardId, {
+      userIds: updated.assignees.map((assignee) => assignee.userId),
+    });
+
+    expect(result.assignees).toHaveLength(2);
+    expect(events.publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "card.assignee_added",
+        payload: expect.objectContaining({ userId: "df0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e" }),
+      }),
+    );
+    expect(events.publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "card.assignee_removed",
+        payload: expect.objectContaining({ userId: "cf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e" }),
+      }),
+    );
+  });
+
+  it("rejects assignees that are not active organization members", async () => {
+    const repository = createRepository({ findActiveMember: vi.fn(async () => null) });
+    const service = createService(repository);
+
+    await expect(
+      service.addAssignee(context(), cardId, "bf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e"),
+    ).rejects.toMatchObject({ status: 400, code: "ASSIGNEE_NOT_MEMBER" });
+    expect(repository.addAssignee).not.toHaveBeenCalled();
   });
 });
