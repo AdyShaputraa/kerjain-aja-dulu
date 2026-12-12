@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, LogIn } from "lucide-react";
+import { LayoutDashboard, LogIn, Settings } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -141,13 +141,26 @@ function BoardView({ boardId }: { boardId: string }) {
               {board.description ?? t("noDescription")}
             </p>
           </div>
-          <FavoriteToggle
-            favorite={board.isFavorite}
-            label={favoriteLabel}
-            pending={mutations.favoriteBoard.isPending}
-            onToggle={() => void handleFavorite()}
-            className="text-white hover:bg-white/15 hover:text-white"
-          />
+          <div className="flex items-center gap-2">
+            <FavoriteToggle
+              favorite={board.isFavorite}
+              label={favoriteLabel}
+              pending={mutations.favoriteBoard.isPending}
+              onToggle={() => void handleFavorite()}
+              className="text-white hover:bg-white/15 hover:text-white"
+            />
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="text-white hover:bg-white/15 hover:text-white"
+            >
+              <Link href={`/boards/${board.id}/settings`}>
+                <Settings aria-hidden="true" />
+                {t("settings")}
+              </Link>
+            </Button>
+          </div>
         </div>
       </header>
 

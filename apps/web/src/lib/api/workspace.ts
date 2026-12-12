@@ -56,6 +56,16 @@ export interface UpdateBoardInput {
   backgroundPreset?: BoardBackgroundPreset;
 }
 
+export interface ProjectAccessMember {
+  userId: string;
+  email: string;
+  name: string | null;
+  organizationRole: WorkspaceRole;
+  overrideRole: WorkspaceRole | null;
+  effectiveRole: WorkspaceRole;
+  source: "organization" | "project_override" | "admin_bypass";
+}
+
 export type ArchivedFilter = "false" | "true" | "all";
 
 export const workspaceKeys = {
@@ -63,6 +73,7 @@ export const workspaceKeys = {
   session: ["workspace", "session"] as const,
   projects: (archived: boolean) => ["workspace", "projects", archived] as const,
   project: (projectId: string) => ["workspace", "project", projectId] as const,
+  projectAccess: (projectId: string) => ["workspace", "project-access", projectId] as const,
   projectBoards: (projectId: string, archived: boolean) =>
     ["workspace", "project-boards", projectId, archived] as const,
   board: (boardId: string) => ["workspace", "board", boardId] as const,
@@ -157,6 +168,44 @@ export function archiveProject(
       body: { archived },
     },
   ).then((response) => response.project);
+}
+
+export function fetchProjectAccess(
+  organizationId: string,
+  projectId: string,
+): Promise<ProjectAccessMember[]> {
+  return authenticatedRequest<{ members: ProjectAccessMember[] }>(
+    organizationId,
+    `/api/v1/projects/${projectId}/access`,
+  ).then((response) => response.members);
+}
+
+export function setProjectAccess(
+  organizationId: string,
+  projectId: string,
+  userId: string,
+  role: WorkspaceRole,
+): Promise<ProjectAccessMember> {
+  return authenticatedRequest<{ member: ProjectAccessMember }>(
+    organizationId,
+    `/api/v1/projects/${projectId}/access/${userId}`,
+    {
+      method: "PUT",
+      body: { role },
+    },
+  ).then((response) => response.member);
+}
+
+export function removeProjectAccess(
+  organizationId: string,
+  projectId: string,
+  userId: string,
+): Promise<void> {
+  return authenticatedRequest<void>(
+    organizationId,
+    `/api/v1/projects/${projectId}/access/${userId}`,
+    { method: "DELETE" },
+  );
 }
 
 export function favoriteProject(

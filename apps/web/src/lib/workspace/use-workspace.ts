@@ -12,6 +12,7 @@ import type {
   WorkspaceBoard,
   WorkspaceProject,
   WorkspaceRole,
+  ProjectAccessMember,
 } from "@/lib/api/workspace";
 import type { AuthMembership, Session } from "@/lib/auth/session";
 
@@ -26,7 +27,10 @@ import {
   fetchBoard,
   fetchBoards,
   fetchProject,
+  fetchProjectAccess,
   fetchProjects,
+  removeProjectAccess as removeProjectAccessRequest,
+  setProjectAccess as setProjectAccessRequest,
   updateBoard as updateBoardRequest,
   updateProject as updateProjectRequest,
   workspaceKeys,
@@ -110,7 +114,7 @@ export function useProject(projectId: string) {
   const projectQuery = useQuery({
     queryKey: workspaceKeys.project(projectId),
     queryFn: () => fetchProject(organizationId ?? "", projectId),
-    enabled: Boolean(organizationId),
+    enabled: Boolean(organizationId) && projectId.length > 0,
   });
 
   return {
@@ -125,6 +129,32 @@ export function useProject(projectId: string) {
 
       if (!session.isError) {
         await projectQuery.refetch();
+      }
+    },
+  };
+}
+
+export function useProjectAccess(projectId: string) {
+  const sessionQuery = useWorkspaceSession();
+  const organizationId = sessionQuery.data?.membership.organizationId;
+  const accessQuery = useQuery({
+    queryKey: workspaceKeys.projectAccess(projectId),
+    queryFn: () => fetchProjectAccess(organizationId ?? "", projectId),
+    enabled: Boolean(organizationId) && projectId.length > 0,
+  });
+
+  return {
+    session: sessionQuery.data?.session,
+    membership: sessionQuery.data?.membership,
+    members: accessQuery.data ?? [],
+    isLoading: sessionQuery.isLoading || (Boolean(organizationId) && accessQuery.isLoading),
+    isError: sessionQuery.isError || accessQuery.isError,
+    error: sessionQuery.error ?? accessQuery.error,
+    refetch: async () => {
+      const session = await sessionQuery.refetch();
+
+      if (!session.isError) {
+        await accessQuery.refetch();
       }
     },
   };
@@ -245,6 +275,16 @@ export function useWorkspaceMutations(organizationId: string | undefined) {
       favoriteBoardRequest(requireOrganization(), input.boardId, input.favorite),
     onSuccess: invalidate,
   });
+  const setProjectAccess = useMutation({
+    mutationFn: (input: { projectId: string; userId: string; role: WorkspaceRole }) =>
+      setProjectAccessRequest(requireOrganization(), input.projectId, input.userId, input.role),
+    onSuccess: invalidate,
+  });
+  const removeProjectAccess = useMutation({
+    mutationFn: (input: { projectId: string; userId: string }) =>
+      removeProjectAccessRequest(requireOrganization(), input.projectId, input.userId),
+    onSuccess: invalidate,
+  });
 
   return {
     createProject,
@@ -255,6 +295,8 @@ export function useWorkspaceMutations(organizationId: string | undefined) {
     updateBoard,
     archiveBoard,
     favoriteBoard,
+    setProjectAccess,
+    removeProjectAccess,
   };
 }
 
@@ -267,4 +309,10 @@ export const BOARD_BACKGROUND_CLASSES: Record<BoardBackgroundPreset, string> = {
   sand: "bg-gradient-to-br from-amber-900 to-orange-800",
 };
 
-export type { ArchivedFilter, WorkspaceBoard, WorkspaceProject, WorkspaceRole };
+export type {
+  ArchivedFilter,
+  WorkspaceBoard,
+  WorkspaceProject,
+  WorkspaceRole,
+  ProjectAccessMember,
+};
