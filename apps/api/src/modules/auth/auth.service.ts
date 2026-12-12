@@ -66,12 +66,19 @@ export interface MeResult {
   memberships: MembershipSummaryRecord[];
 }
 
+export interface RefreshResult {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+}
+
 export interface AuthService {
   register(input: RegisterRequest): Promise<RegisterResult>;
   verifyEmail(input: VerifyEmailRequest): Promise<VerifyEmailResult>;
   resendVerification(input: ResendVerificationRequest): Promise<ResendVerificationResult>;
   login(input: LoginRequest): Promise<LoginResult>;
   me(accessToken: string): Promise<MeResult>;
+  refresh(refreshToken: string | undefined): Promise<RefreshResult>;
   logout(refreshToken: string | undefined): Promise<void>;
 }
 
@@ -93,6 +100,11 @@ const invalidTokenError = () =>
 const unauthenticatedError = () =>
   new AppError(401, "Unauthorized", "Authentication is required.", {
     code: "UNAUTHENTICATED",
+  });
+
+const invalidRefreshTokenError = () =>
+  new AppError(401, "Unauthorized", "The refresh token is invalid or expired.", {
+    code: "INVALID_REFRESH_TOKEN",
   });
 
 export function createAuthService(deps: AuthServiceDeps): AuthService {
@@ -341,6 +353,46 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
           emailVerifiedAt: record.user.emailVerifiedAt,
         },
         memberships: record.memberships,
+      };
+    },
+
+    async refresh(refreshToken: string | undefined): Promise<RefreshResult> {
+      if (!refreshToken) {
+        throw invalidRefreshTokenError();
+      }
+
+      const issuedAt = now();
+      const nextRefreshToken = generateToken();
+      const result = await repository.rotateRefreshToken({
+        tokenHash: hashToken(refreshToken),
+        nextTokenHash: hashToken(nextRefreshToken),
+        nextExpiresAt: new Date(issuedAt.getTime() + refreshTokenTtlMs),
+        now: issuedAt,
+      });
+
+      if (result.status !== "rotated") {
+        if (result.status === "reuse") {
+          logger.warn(
+            {
+              event: "auth.token.reuse_detected",
+              userId: result.userId,
+              familyId: result.familyId,
+            },
+            "Auth event",
+          );
+        }
+
+        throw invalidRefreshTokenError();
+      }
+
+      const accessToken = await accessTokens.sign(result.userId);
+
+      logger.info({ event: "auth.token.rotated", userId: result.userId }, "Auth event");
+
+      return {
+        accessToken,
+        refreshToken: nextRefreshToken,
+        expiresIn: accessTokens.ttlSeconds,
       };
     },
 

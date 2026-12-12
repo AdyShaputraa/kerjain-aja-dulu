@@ -4,6 +4,7 @@ import {
   loginRequestSchema,
   loginResponseSchema,
   meResponseSchema,
+  refreshResponseSchema,
   registerRequestSchema,
   registerResponseSchema,
   resendVerificationRequestSchema,
@@ -42,6 +43,7 @@ const resendVerificationResponse = registry.register(
 const loginRequest = registry.register("LoginRequest", loginRequestSchema);
 const loginResponse = registry.register("LoginResponse", loginResponseSchema);
 const meResponse = registry.register("MeResponse", meResponseSchema);
+const refreshResponse = registry.register("RefreshResponse", refreshResponseSchema);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -271,6 +273,37 @@ registry.registerPath({
     },
     403: {
       description: "The email address has not been verified.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/refresh",
+  tags: ["Auth"],
+  summary: "Rotate the refresh token",
+  description:
+    "Consumes the refresh cookie, revokes the old token, issues a new access token, and sets a new refresh cookie. Reusing a rotated token revokes the whole token family.",
+  responses: {
+    200: {
+      description: "The refresh token was rotated.",
+      headers: {
+        "Set-Cookie": {
+          description: "Rotated refresh token cookie (httpOnly, SameSite=Lax).",
+          schema: { type: "string" },
+        },
+      },
+      content: {
+        "application/json": { schema: refreshResponse },
+      },
+    },
+    401: {
+      description: "The refresh token is missing, invalid, expired, or reused.",
       content: problemContent,
     },
     500: {

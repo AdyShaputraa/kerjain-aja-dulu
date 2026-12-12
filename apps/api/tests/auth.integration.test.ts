@@ -331,4 +331,102 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
 
     expect(withoutCookie.status).toBe(204);
   });
+
+  it("rotates the refresh token and revokes the family on reuse", async () => {
+    const email = nextEmail();
+
+    await registerAndVerify(email);
+
+    const login = await request(app).post("/api/v1/auth/login").send({ email, password });
+    const firstCookie =
+      (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+
+    const rotated = await request(app).post("/api/v1/auth/refresh").set("Cookie", firstCookie);
+
+    expect(rotated.status).toBe(200);
+    expect(rotated.body.tokenType).toBe("Bearer");
+    expect(rotated.body.expiresIn).toBe(900);
+    expect(typeof rotated.body.accessToken).toBe("string");
+
+    const secondCookie =
+      (rotated.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+
+    expect(secondCookie).toContain("kad_refresh=");
+    expect(secondCookie).not.toBe(firstCookie);
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const tokens = await prisma.refreshToken.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "asc" },
+    });
+
+    expect(tokens).toHaveLength(2);
+    expect(tokens[0]?.revokedAt).not.toBeNull();
+    expect(tokens[0]?.replacedById).toBe(tokens[1]?.id);
+    expect(tokens[1]?.revokedAt).toBeNull();
+    expect(tokens[0]?.familyId).toBe(tokens[1]?.familyId);
+
+    const reuse = await request(app).post("/api/v1/auth/refresh").set("Cookie", firstCookie);
+
+    expect(reuse.status).toBe(401);
+    expect(reuse.body.code).toBe("INVALID_REFRESH_TOKEN");
+    expect((reuse.headers["set-cookie"] as unknown as string[])[0]).toContain("kad_refresh=;");
+
+    const revoked = await prisma.refreshToken.findMany({
+      where: { userId: user.id },
+    });
+
+    expect(revoked.every((token) => token.revokedAt !== null)).toBe(true);
+  });
+
+  it("rejects an expired refresh token and clears the cookie", async () => {
+    const email = nextEmail();
+
+    await registerAndVerify(email);
+
+    const login = await request(app).post("/api/v1/auth/login").send({ email, password });
+    const cookie = (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+
+    await prisma.refreshToken.updateMany({
+      where: { userId: user.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+
+    const response = await request(app).post("/api/v1/auth/refresh").set("Cookie", cookie);
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("INVALID_REFRESH_TOKEN");
+    expect((response.headers["set-cookie"] as unknown as string[])[0]).toContain("kad_refresh=;");
+  });
+
+  it("rejects refresh without a cookie", async () => {
+    const response = await request(app).post("/api/v1/auth/refresh");
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("INVALID_REFRESH_TOKEN");
+  });
+
+  it("serializes concurrent refreshes with the same token", async () => {
+    const email = nextEmail();
+
+    await registerAndVerify(email);
+
+    const login = await request(app).post("/api/v1/auth/login").send({ email, password });
+    const cookie = (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+
+    const responses = await Promise.all([
+      request(app).post("/api/v1/auth/refresh").set("Cookie", cookie),
+      request(app).post("/api/v1/auth/refresh").set("Cookie", cookie),
+    ]);
+    const statuses = responses.map((response) => response.status).sort();
+
+    expect(statuses).toEqual([200, 401]);
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const tokens = await prisma.refreshToken.findMany({ where: { userId: user.id } });
+    const active = tokens.filter((token) => token.revokedAt === null);
+
+    expect(active).toHaveLength(0);
+  });
 });

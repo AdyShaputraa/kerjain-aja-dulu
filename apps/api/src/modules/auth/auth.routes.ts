@@ -89,5 +89,11 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
     await controller.me(request, response);
   });
 
+  router.post("/refresh", async (request, response) => {
+    const controller = await getController();
+
+    await controller.refresh(request, response);
+  });
+
   return router;
 }

@@ -90,6 +90,32 @@ export interface CreateRefreshTokenInput {
   expiresAt: Date;
 }
 
+export interface RotateRefreshTokenInput {
+  tokenHash: string;
+  nextTokenHash: string;
+  nextExpiresAt: Date;
+  now: Date;
+}
+
+export type RotateRefreshTokenResult =
+  | { status: "rotated"; userId: string; familyId: string }
+  | { status: "not_found" }
+  | { status: "expired"; userId: string }
+  | { status: "revoked"; userId: string; familyId: string }
+  | { status: "reuse"; userId: string; familyId: string }
+  | { status: "user_invalid"; userId: string; familyId: string };
+
+interface LockedRefreshTokenRow {
+  id: string;
+  userId: string;
+  familyId: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  replacedById: string | null;
+  userDeletedAt: Date | null;
+  userEmailVerifiedAt: Date | null;
+}
+
 export interface AuthRepository {
   findOrganizationByEmailDomain(domain: string): Promise<AllowedOrganizationRecord | null>;
   findAuthUserByEmail(email: string): Promise<AuthUserRecord | null>;
@@ -103,6 +129,7 @@ export interface AuthRepository {
   createRefreshToken(input: CreateRefreshTokenInput): Promise<void>;
   findRefreshToken(tokenHash: string): Promise<RefreshTokenRecord | null>;
   revokeRefreshTokenFamily(familyId: string, now: Date): Promise<void>;
+  rotateRefreshToken(input: RotateRefreshTokenInput): Promise<RotateRefreshTokenResult>;
   findMe(userId: string): Promise<MeRecord | null>;
 }
 
@@ -345,6 +372,99 @@ export const authRepository: AuthRepository = {
       data: {
         revokedAt: now,
       },
+    });
+  },
+
+  async rotateRefreshToken(input: RotateRefreshTokenInput): Promise<RotateRefreshTokenResult> {
+    return prisma.$transaction(async (transaction) => {
+      const rows = await transaction.$queryRaw<LockedRefreshTokenRow[]>`
+        SELECT
+          rt.id,
+          rt.user_id AS "userId",
+          rt.family_id AS "familyId",
+          rt.expires_at AS "expiresAt",
+          rt.revoked_at AS "revokedAt",
+          rt.replaced_by_id AS "replacedById",
+          u.deleted_at AS "userDeletedAt",
+          u.email_verified_at AS "userEmailVerifiedAt"
+        FROM refresh_tokens rt
+        JOIN users u ON u.id = rt.user_id
+        WHERE rt.token_hash = ${input.tokenHash}
+        FOR UPDATE OF rt
+      `;
+      const current = rows[0];
+
+      if (!current) {
+        return { status: "not_found" };
+      }
+
+      if (current.revokedAt !== null) {
+        await transaction.refreshToken.updateMany({
+          where: {
+            familyId: current.familyId,
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: input.now,
+          },
+        });
+
+        return current.replacedById === null
+          ? { status: "revoked", userId: current.userId, familyId: current.familyId }
+          : { status: "reuse", userId: current.userId, familyId: current.familyId };
+      }
+
+      if (current.expiresAt.getTime() <= input.now.getTime()) {
+        await transaction.refreshToken.updateMany({
+          where: {
+            id: current.id,
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: input.now,
+          },
+        });
+
+        return { status: "expired", userId: current.userId };
+      }
+
+      if (current.userDeletedAt !== null || current.userEmailVerifiedAt === null) {
+        await transaction.refreshToken.updateMany({
+          where: {
+            familyId: current.familyId,
+            revokedAt: null,
+          },
+          data: {
+            revokedAt: input.now,
+          },
+        });
+
+        return { status: "user_invalid", userId: current.userId, familyId: current.familyId };
+      }
+
+      const next = await transaction.refreshToken.create({
+        data: {
+          userId: current.userId,
+          familyId: current.familyId,
+          tokenHash: input.nextTokenHash,
+          expiresAt: input.nextExpiresAt,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      await transaction.refreshToken.update({
+        where: {
+          id: current.id,
+        },
+        data: {
+          revokedAt: input.now,
+          replacedById: next.id,
+        },
+      });
+
+      return { status: "rotated", userId: current.userId, familyId: current.familyId };
     });
   },
 

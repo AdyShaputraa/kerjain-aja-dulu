@@ -17,6 +17,7 @@ export interface AuthController {
   login(request: Request, response: Response): Promise<void>;
   logout(request: Request, response: Response): Promise<void>;
   me(request: Request, response: Response): Promise<void>;
+  refresh(request: Request, response: Response): Promise<void>;
 }
 
 export interface AuthControllerOptions {
@@ -94,6 +95,28 @@ export function createAuthController(
       const result = await service.me(accessToken);
 
       response.status(200).json(result);
+    },
+
+    async refresh(request: Request, response: Response): Promise<void> {
+      const refreshToken = request.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+
+      try {
+        const result = await service.refresh(refreshToken);
+
+        response.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
+          ...cookieOptions,
+          maxAge: REFRESH_TOKEN_TTL_MS,
+        });
+        response.status(200).json({
+          accessToken: result.accessToken,
+          tokenType: "Bearer",
+          expiresIn: result.expiresIn,
+        });
+      } catch (error) {
+        response.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+
+        throw error;
+      }
     },
   };
 }
