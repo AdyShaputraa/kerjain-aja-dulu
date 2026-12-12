@@ -12,9 +12,53 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-query")>();
+
+  return {
+    ...actual,
+    useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  };
+});
+
 vi.mock("@/lib/workspace/use-workspace", () => ({
   useWorkspaceSession: () => ({
-    data: { membership: { organizationId: "org-1" } },
+    data: {
+      membership: { organizationId: "org-1", role: "member" },
+      session: { user: { id: "user-1", name: "Member", email: "member@example.com" } },
+    },
+  }),
+}));
+
+vi.mock("@/lib/board/use-collaboration", () => ({
+  useCardComments: () => ({
+    comments: [],
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useCommentMutations: () => ({
+    createComment: { mutateAsync: vi.fn(), isPending: false },
+    updateComment: { mutateAsync: vi.fn(), isPending: false },
+    deleteComment: { mutateAsync: vi.fn(), isPending: false },
+  }),
+  useCardAttachments: () => ({
+    attachments: [],
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useCardActivities: () => ({
+    activities: [],
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
   }),
 }));
 

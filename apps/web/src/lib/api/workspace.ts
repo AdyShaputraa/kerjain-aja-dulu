@@ -99,6 +99,62 @@ export interface CardDetail extends WorkspaceCard {
   subtasks: CardSubtask[];
 }
 
+export interface CommentAuthor {
+  id: string;
+  name: string | null;
+  email: string;
+}
+
+export interface WorkspaceComment {
+  id: string;
+  cardId: string;
+  author: CommentAuthor;
+  body: string;
+  mentions: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceAttachment {
+  id: string;
+  cardId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: "pending" | "ready";
+  uploader: CommentAuthor;
+  createdAt: string;
+}
+
+export interface PresignedAttachment {
+  attachment: WorkspaceAttachment;
+  uploadUrl: string;
+  method: "PUT";
+  expiresAt: string;
+}
+
+export interface AttachmentDownload {
+  url: string;
+  fileName: string;
+  expiresAt: string;
+}
+
+export interface WorkspaceActivity {
+  id: string;
+  verb: string;
+  entityType: string;
+  entityId: string;
+  cardId: string | null;
+  actor: CommentAuthor;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface ActivityPage {
+  activities: WorkspaceActivity[];
+  nextCursor: string | null;
+}
+
 export interface BoardSnapshot {
   board: WorkspaceBoard;
   lists: WorkspaceList[];
@@ -157,6 +213,23 @@ export interface UpdateSubtaskInput {
   assigneeId?: string | null;
 }
 
+export interface CreateCommentInput {
+  body: string;
+  mentions: string[];
+}
+
+export interface UpdateCommentInput {
+  body?: string;
+  mentions?: string[];
+}
+
+export interface PresignAttachmentInput {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  attachmentId?: string;
+}
+
 export interface MoveCardInput {
   listId: string;
   beforeId: string | null;
@@ -211,6 +284,9 @@ export const workspaceKeys = {
   boardSnapshot: (boardId: string) => ["workspace", "board", boardId, "snapshot"] as const,
   boardLabels: (boardId: string) => ["workspace", "board", boardId, "labels"] as const,
   cardDetail: (cardId: string) => ["workspace", "card", cardId, "detail"] as const,
+  cardComments: (cardId: string) => ["workspace", "card", cardId, "comments"] as const,
+  cardAttachments: (cardId: string) => ["workspace", "card", cardId, "attachments"] as const,
+  cardActivities: (cardId: string) => ["workspace", "card", cardId, "activities"] as const,
 };
 
 const unauthorizedError = (): ApiError =>
@@ -711,4 +787,120 @@ export function deleteSubtask(organizationId: string, subtaskId: string): Promis
   return authenticatedRequest<void>(organizationId, `/api/v1/subtasks/${subtaskId}`, {
     method: "DELETE",
   });
+}
+
+export function fetchComments(organizationId: string, cardId: string): Promise<WorkspaceComment[]> {
+  return authenticatedRequest<{ comments: WorkspaceComment[] }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/comments`,
+  ).then((response) => response.comments);
+}
+
+export function createComment(
+  organizationId: string,
+  cardId: string,
+  input: CreateCommentInput,
+): Promise<WorkspaceComment> {
+  return authenticatedRequest<{ comment: WorkspaceComment }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/comments`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.comment);
+}
+
+export function updateComment(
+  organizationId: string,
+  commentId: string,
+  input: UpdateCommentInput,
+): Promise<WorkspaceComment> {
+  return authenticatedRequest<{ comment: WorkspaceComment }>(
+    organizationId,
+    `/api/v1/comments/${commentId}`,
+    {
+      method: "PATCH",
+      body: input,
+    },
+  ).then((response) => response.comment);
+}
+
+export function deleteComment(organizationId: string, commentId: string): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/comments/${commentId}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchAttachments(
+  organizationId: string,
+  cardId: string,
+): Promise<WorkspaceAttachment[]> {
+  return authenticatedRequest<{ attachments: WorkspaceAttachment[] }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/attachments`,
+  ).then((response) => response.attachments);
+}
+
+export function presignAttachment(
+  organizationId: string,
+  cardId: string,
+  input: PresignAttachmentInput,
+): Promise<PresignedAttachment> {
+  return authenticatedRequest<PresignedAttachment>(
+    organizationId,
+    `/api/v1/cards/${cardId}/attachments/presign`,
+    {
+      method: "POST",
+      body: input,
+    },
+  );
+}
+
+export function completeAttachment(
+  organizationId: string,
+  cardId: string,
+  attachmentId: string,
+): Promise<WorkspaceAttachment> {
+  return authenticatedRequest<{ attachment: WorkspaceAttachment }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/attachments/complete`,
+    {
+      method: "POST",
+      body: { attachmentId },
+    },
+  ).then((response) => response.attachment);
+}
+
+export function fetchAttachmentDownload(
+  organizationId: string,
+  attachmentId: string,
+): Promise<AttachmentDownload> {
+  return authenticatedRequest<AttachmentDownload>(
+    organizationId,
+    `/api/v1/attachments/${attachmentId}/download`,
+  );
+}
+
+export function deleteAttachment(organizationId: string, attachmentId: string): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/attachments/${attachmentId}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchCardActivities(
+  organizationId: string,
+  cardId: string,
+  input: { limit: number; cursor?: string },
+): Promise<ActivityPage> {
+  const params = new URLSearchParams({ limit: String(input.limit) });
+
+  if (input.cursor) {
+    params.set("cursor", input.cursor);
+  }
+
+  return authenticatedRequest<ActivityPage>(
+    organizationId,
+    `/api/v1/cards/${cardId}/activities?${params.toString()}`,
+  );
 }

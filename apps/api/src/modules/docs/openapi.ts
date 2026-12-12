@@ -1,6 +1,20 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 
 import {
+  activityListResponseSchema,
+  activitySchema,
+  activityQuerySchema,
+} from "../../lib/contracts/activities.js";
+import {
+  attachmentCollectionResponseSchema,
+  attachmentDownloadResponseSchema,
+  attachmentResponseSchema,
+  attachmentSchema,
+  completeAttachmentRequestSchema,
+  presignAttachmentRequestSchema,
+  presignAttachmentResponseSchema,
+} from "../../lib/contracts/attachments.js";
+import {
   changePasswordRequestSchema,
   changePasswordResponseSchema,
   forgotPasswordRequestSchema,
@@ -51,6 +65,13 @@ import {
   moveChecklistItemRequestSchema,
   updateChecklistItemRequestSchema,
 } from "../../lib/contracts/checklists.js";
+import {
+  commentCollectionResponseSchema,
+  commentResponseSchema,
+  commentSchema,
+  createCommentRequestSchema,
+  updateCommentRequestSchema,
+} from "../../lib/contracts/comments.js";
 import {
   createLabelRequestSchema,
   labelCollectionResponseSchema,
@@ -289,6 +310,39 @@ const subtaskCollectionResponse = registry.register(
   "SubtaskCollectionResponse",
   z.object({ subtasks: z.array(subtaskSchema) }),
 );
+registry.register("Comment", commentSchema);
+const commentResponse = registry.register("CommentResponse", commentResponseSchema);
+const commentCollectionResponse = registry.register(
+  "CommentCollectionResponse",
+  commentCollectionResponseSchema,
+);
+const createCommentRequest = registry.register("CreateCommentRequest", createCommentRequestSchema);
+const updateCommentRequest = registry.register("UpdateCommentRequest", updateCommentRequestSchema);
+registry.register("Attachment", attachmentSchema);
+const attachmentResponse = registry.register("AttachmentResponse", attachmentResponseSchema);
+const attachmentCollectionResponse = registry.register(
+  "AttachmentCollectionResponse",
+  attachmentCollectionResponseSchema,
+);
+const presignAttachmentRequest = registry.register(
+  "PresignAttachmentRequest",
+  presignAttachmentRequestSchema,
+);
+const presignAttachmentResponse = registry.register(
+  "PresignAttachmentResponse",
+  presignAttachmentResponseSchema,
+);
+const completeAttachmentRequest = registry.register(
+  "CompleteAttachmentRequest",
+  completeAttachmentRequestSchema,
+);
+const attachmentDownloadResponse = registry.register(
+  "AttachmentDownloadResponse",
+  attachmentDownloadResponseSchema,
+);
+registry.register("Activity", activitySchema);
+const activityListResponse = registry.register("ActivityListResponse", activityListResponseSchema);
+const activityQuery = registry.register("ActivityQuery", activityQuerySchema);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -3150,6 +3204,443 @@ registry.registerPath({
     },
     404: {
       description: "The subtask was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/cards/{cardId}/comments",
+  tags: ["Comments"],
+  summary: "List comments on a card",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Active comments ordered oldest first.",
+      content: {
+        "application/json": { schema: commentCollectionResponse },
+      },
+    },
+    400: {
+      description: "The card id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found or its list is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/comments",
+  tags: ["Comments"],
+  summary: "Create a comment",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above can comment. Mentions must reference active organization members. Emits comment.created and comment.mentioned events.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: createCommentRequest },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The comment was created.",
+      content: {
+        "application/json": { schema: commentResponse },
+      },
+    },
+    400: {
+      description: "The body or mentions are invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot comment on this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found or its list is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/comments/{commentId}",
+  tags: ["Comments"],
+  summary: "Edit a comment",
+  security: [{ bearerAuth: [] }],
+  description: "Only the author, an admin, or the owner can edit a comment.",
+  request: {
+    params: z.object({ commentId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: updateCommentRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The comment was updated.",
+      content: {
+        "application/json": { schema: commentResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot edit this comment.",
+      content: problemContent,
+    },
+    404: {
+      description: "The comment was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/comments/{commentId}",
+  tags: ["Comments"],
+  summary: "Delete a comment",
+  security: [{ bearerAuth: [] }],
+  description: "Soft-deletes the comment. Only the author, an admin, or the owner can delete it.",
+  request: {
+    params: z.object({ commentId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The comment was deleted.",
+    },
+    400: {
+      description: "The comment id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot delete this comment.",
+      content: problemContent,
+    },
+    404: {
+      description: "The comment was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/cards/{cardId}/attachments",
+  tags: ["Attachments"],
+  summary: "List ready attachments on a card",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Ready attachments ordered oldest first.",
+      content: {
+        "application/json": { schema: attachmentCollectionResponse },
+      },
+    },
+    400: {
+      description: "The card id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found or its list is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/attachments/presign",
+  tags: ["Attachments"],
+  summary: "Create a presigned attachment upload",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Validates the MIME type and 25 MB limit, stores an unguessable server-side storage key, and returns a PUT URL valid for 10 minutes. Pass attachmentId to retry a pending upload without creating duplicate metadata.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: presignAttachmentRequest },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The presigned upload target.",
+      content: {
+        "application/json": { schema: presignAttachmentResponse },
+      },
+    },
+    400: {
+      description: "The file type, size, or retry metadata is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot upload to this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card or pending attachment was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/attachments/complete",
+  tags: ["Attachments"],
+  summary: "Complete an attachment upload",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Verifies the object with a HEAD request, checks its size and content type, marks the attachment ready, and emits attachment.uploaded.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: completeAttachmentRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The attachment is ready.",
+      content: {
+        "application/json": { schema: attachmentResponse },
+      },
+    },
+    400: {
+      description: "The upload is missing or its metadata does not match.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot complete this upload.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card or attachment was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/attachments/{attachmentId}/download",
+  tags: ["Attachments"],
+  summary: "Create a presigned attachment download",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ attachmentId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "A download URL valid for 10 minutes.",
+      content: {
+        "application/json": { schema: attachmentDownloadResponse },
+      },
+    },
+    400: {
+      description: "The attachment id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The attachment was not found or is not ready.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/attachments/{attachmentId}",
+  tags: ["Attachments"],
+  summary: "Delete an attachment",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Removes the storage object and metadata. Only the uploader, an admin, or the owner can delete it.",
+  request: {
+    params: z.object({ attachmentId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The attachment was deleted.",
+    },
+    400: {
+      description: "The attachment id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot delete this attachment.",
+      content: problemContent,
+    },
+    404: {
+      description: "The attachment was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/cards/{cardId}/activities",
+  tags: ["Activities"],
+  summary: "List card activity",
+  security: [{ bearerAuth: [] }],
+  description: "Returns newest-first activity with opaque cursor pagination.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    query: activityQuery,
+  },
+  responses: {
+    200: {
+      description: "A page of card activity.",
+      content: {
+        "application/json": { schema: activityListResponse },
+      },
+    },
+    400: {
+      description: "The card id, limit, or cursor is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found or its list is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/boards/{boardId}/activities",
+  tags: ["Activities"],
+  summary: "List board activity",
+  security: [{ bearerAuth: [] }],
+  description: "Returns newest-first activity with opaque cursor pagination.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+    query: activityQuery,
+  },
+  responses: {
+    200: {
+      description: "A page of board activity.",
+      content: {
+        "application/json": { schema: activityListResponse },
+      },
+    },
+    400: {
+      description: "The board id, limit, or cursor is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found.",
       content: problemContent,
     },
     500: {
