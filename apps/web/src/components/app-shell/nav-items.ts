@@ -11,7 +11,7 @@ export interface NavItem {
 
 export const primaryNav: NavItem[] = [
   { key: "dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { key: "projects", href: "/projects", icon: FolderKanban, soon: true },
+  { key: "projects", href: "/projects", icon: FolderKanban },
   { key: "team", href: "/team", icon: Users },
   { key: "settings", href: "/settings", icon: Settings, soon: true },
 ];
