@@ -25,6 +25,7 @@ import { createOrganizationRouter } from "./modules/organizations/organization.r
 import { createProjectAccessRouter } from "./modules/project-access/project-access.routes.js";
 import { createProjectRouter } from "./modules/projects/project.routes.js";
 import { createRealtimeRouter } from "./modules/realtime/realtime.routes.js";
+import { createSearchRouter } from "./modules/search/search.routes.js";
 import { createSubtaskRouter } from "./modules/subtasks/subtask.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 
@@ -109,6 +110,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1", createActivityRouter());
   app.use("/api/v1", createRealtimeRouter());
   app.use("/api/v1", createNotificationRouter());
+  app.use("/api/v1", createSearchRouter());
   app.use("/api/v1/projects", createProjectAccessRouter());
   app.use("/api/v1/projects", createProjectRouter());
   app.use(notFoundHandler);

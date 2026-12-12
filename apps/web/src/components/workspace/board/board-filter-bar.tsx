@@ -1,0 +1,189 @@
+"use client";
+
+import { Filter, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { Button } from "@/components/ui/button";
+import {
+  BOARD_FILTER_DUE_VALUES,
+  hasActiveBoardFilters,
+  setDueFilter,
+  setSingleFilter,
+  type BoardFilterDue,
+  type BoardSnapshotFilters,
+} from "@/lib/board/filters";
+import { cn } from "@/lib/utils";
+
+import type { ProjectAccessMember, WorkspaceLabel } from "@/lib/api/workspace";
+
+interface BoardFilterBarProps {
+  filters: BoardSnapshotFilters;
+  members: ProjectAccessMember[];
+  labels: WorkspaceLabel[];
+  isFiltering: boolean;
+  onChange: (filters: BoardSnapshotFilters) => void;
+  onClear: () => void;
+}
+
+const selectClass =
+  "h-11 min-w-0 rounded-md border border-input bg-card px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9";
+
+function memberLabel(member: ProjectAccessMember): string {
+  return member.name ?? member.email;
+}
+
+function BoardFilterBar({
+  filters,
+  members,
+  labels,
+  isFiltering,
+  onChange,
+  onClear,
+}: BoardFilterBarProps) {
+  const t = useTranslations("BoardFilters");
+  const assignee = filters.assignee[0] ?? "";
+  const label = filters.label[0] ?? "";
+  const due = filters.due ?? "";
+  const active = hasActiveBoardFilters(filters);
+  const selectedMember = members.find((member) => member.userId === assignee);
+  const selectedLabel = labels.find((entry) => entry.id === label);
+
+  return (
+    <section
+      aria-label={t("label")}
+      className="sticky top-16 z-20 space-y-2 rounded-lg border border-border bg-background/90 p-3 backdrop-blur"
+    >
+      <div className="flex flex-wrap items-end gap-2">
+        <span className="hidden items-center gap-1.5 pb-2 text-xs font-medium text-muted-foreground sm:flex">
+          <Filter className="size-3.5" aria-hidden="true" />
+          {t("label")}
+        </span>
+
+        <label className="flex min-w-0 flex-col gap-1 text-xs font-medium">
+          {t("assignee")}
+          <select
+            className={cn(selectClass, "max-w-48")}
+            value={assignee}
+            onChange={(event) =>
+              onChange(setSingleFilter(filters, "assignee", event.target.value || null))
+            }
+          >
+            <option value="">{t("allAssignees")}</option>
+            {members.map((member) => (
+              <option key={member.userId} value={member.userId}>
+                {memberLabel(member)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex min-w-0 flex-col gap-1 text-xs font-medium">
+          {t("labelFilter")}
+          <select
+            className={cn(selectClass, "max-w-48")}
+            value={label}
+            onChange={(event) =>
+              onChange(setSingleFilter(filters, "label", event.target.value || null))
+            }
+          >
+            <option value="">{t("allLabels")}</option>
+            {labels.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex min-w-0 flex-col gap-1 text-xs font-medium">
+          {t("due")}
+          <select
+            className={cn(selectClass, "max-w-44")}
+            value={due}
+            onChange={(event) =>
+              onChange(
+                setDueFilter(
+                  filters,
+                  event.target.value ? (event.target.value as BoardFilterDue) : null,
+                ),
+              )
+            }
+          >
+            <option value="">{t("anyDue")}</option>
+            {BOARD_FILTER_DUE_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {t(`dueOptions.${value}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {active ? (
+          <Button type="button" variant="ghost" className="h-11 sm:h-9" onClick={onClear}>
+            <X aria-hidden="true" />
+            {t("clearAll")}
+          </Button>
+        ) : null}
+
+        <span role="status" aria-live="polite" className="pb-2 text-xs text-muted-foreground">
+          {isFiltering ? t("filtering") : ""}
+        </span>
+      </div>
+
+      {active ? (
+        <ul className="flex flex-wrap items-center gap-1.5" aria-label={t("activeFilters")}>
+          {assignee ? (
+            <li>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-label={t("removeFilter", {
+                  name: selectedMember ? memberLabel(selectedMember) : t("assignee"),
+                })}
+                onClick={() => onChange(setSingleFilter(filters, "assignee", null))}
+              >
+                {t("assigneeChip", {
+                  name: selectedMember ? memberLabel(selectedMember) : t("assignee"),
+                })}
+                <X aria-hidden="true" />
+              </Button>
+            </li>
+          ) : null}
+          {label ? (
+            <li>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-label={t("removeFilter", {
+                  name: selectedLabel?.name ?? t("labelFilter"),
+                })}
+                onClick={() => onChange(setSingleFilter(filters, "label", null))}
+              >
+                {t("labelChip", { name: selectedLabel?.name ?? t("labelFilter") })}
+                <X aria-hidden="true" />
+              </Button>
+            </li>
+          ) : null}
+          {due ? (
+            <li>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-label={t("removeFilter", { name: t(`dueOptions.${due}`) })}
+                onClick={() => onChange(setDueFilter(filters, null))}
+              >
+                {t("dueChip", { name: t(`dueOptions.${due}`) })}
+                <X aria-hidden="true" />
+              </Button>
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+export { BoardFilterBar };

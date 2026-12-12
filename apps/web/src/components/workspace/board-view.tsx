@@ -9,9 +9,16 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { PresenceAvatars } from "@/components/realtime/presence-avatars";
 import { RealtimeStatusBanner } from "@/components/realtime/realtime-status-banner";
 import { Button } from "@/components/ui/button";
-import { Link } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/client";
+import { useBoardLabels } from "@/lib/board/use-card-details";
 import { useBoardMutations, useBoardSnapshot } from "@/lib/board/use-board";
+import {
+  filtersToSearchParams,
+  EMPTY_BOARD_FILTERS,
+  hasActiveBoardFilters,
+  type BoardSnapshotFilters,
+} from "@/lib/board/filters";
 import { useBoardRealtime } from "@/lib/realtime/use-board-realtime";
 import {
   BOARD_BACKGROUND_CLASSES,
@@ -22,20 +29,33 @@ import {
 } from "@/lib/workspace/use-workspace";
 
 import { AddListForm } from "./board/add-list-form";
+import { BoardFilterBar } from "./board/board-filter-bar";
 import { BoardCanvas } from "./board/board-canvas";
 import { BoardSkeleton } from "./board/board-skeleton";
 import { Breadcrumbs } from "./breadcrumbs";
 import { FavoriteToggle } from "./favorite-toggle";
 import { workspaceErrorMessage } from "./workspace-errors";
 
-function BoardView({ boardId }: { boardId: string }) {
+function BoardView({
+  boardId,
+  initialFilters = EMPTY_BOARD_FILTERS,
+}: {
+  boardId: string;
+  initialFilters?: BoardSnapshotFilters;
+}) {
   const t = useTranslations("BoardPage");
+  const tFilters = useTranslations("BoardFilters");
+  const router = useRouter();
+  const pathname = usePathname();
+  const filters = initialFilters;
+  const filtered = hasActiveBoardFilters(filters);
   const { membership, session, board, isLoading, isError, error, refetch } = useBoard(boardId);
   const projectQuery = useProject(board?.projectId ?? "");
   const accessQuery = useProjectAccess(board?.projectId ?? "");
-  const snapshotQuery = useBoardSnapshot(boardId);
+  const snapshotQuery = useBoardSnapshot(boardId, filters);
+  const labelsQuery = useBoardLabels(membership?.organizationId, boardId);
   const mutations = useWorkspaceMutations(membership?.organizationId);
-  const boardMutations = useBoardMutations(membership?.organizationId, boardId);
+  const boardMutations = useBoardMutations(membership?.organizationId, boardId, filters);
   const realtime = useBoardRealtime({
     boardId,
     organizationId: membership?.organizationId,
@@ -110,6 +130,12 @@ function BoardView({ boardId }: { boardId: string }) {
   const self = accessQuery.members.find((member) => member.userId === accessQuery.session?.user.id);
   const canEdit = (self?.effectiveRole ?? accessQuery.membership?.role ?? "viewer") !== "viewer";
   const snapshot = snapshotQuery.snapshot;
+
+  function updateFilters(next: BoardSnapshotFilters): void {
+    const query = filtersToSearchParams(next).toString();
+
+    router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
+  }
 
   async function handleFavorite(): Promise<void> {
     try {
@@ -186,6 +212,15 @@ function BoardView({ boardId }: { boardId: string }) {
 
       <RealtimeStatusBanner state={realtime.state} onRetry={realtime.retry} />
 
+      <BoardFilterBar
+        filters={filters}
+        members={accessQuery.members}
+        labels={labelsQuery.labels}
+        isFiltering={snapshotQuery.isFetching && !snapshotQuery.isLoading}
+        onChange={updateFilters}
+        onClear={() => router.replace(pathname, { scroll: false })}
+      />
+
       {snapshotQuery.isLoading ? (
         <BoardSkeleton label={t("canvasLoading")} />
       ) : snapshotQuery.isError ? (
@@ -194,6 +229,17 @@ function BoardView({ boardId }: { boardId: string }) {
           description={t("canvasErrorDescription")}
           retryLabel={t("retry")}
           onRetry={() => void snapshotQuery.refetch()}
+        />
+      ) : snapshot && filtered && snapshot.cards.length === 0 ? (
+        <EmptyState
+          icon={LayoutDashboard}
+          title={tFilters("emptyTitle")}
+          description={tFilters("emptyDescription")}
+          action={
+            <Button variant="outline" onClick={() => router.replace(pathname, { scroll: false })}>
+              {tFilters("clearAll")}
+            </Button>
+          }
         />
       ) : snapshot && snapshot.lists.length > 0 ? (
         <BoardCanvas

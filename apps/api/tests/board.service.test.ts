@@ -63,6 +63,9 @@ function createRepository(overrides: Partial<BoardServiceRepository> = {}): Boar
     setFavorite: vi.fn(async () => undefined),
     softDelete: vi.fn(async () => true),
     snapshotContent: vi.fn(async () => ({ lists: [], cards: [], version: board().updatedAt })),
+    findActiveMemberIds: vi.fn(async (_tenant, userIds) => userIds),
+    findBoardLabelIds: vi.fn(async (_tenant, _boardId, labelIds) => labelIds),
+    findOrganizationTimezone: vi.fn(async () => "UTC"),
     ...overrides,
   };
 }
@@ -370,11 +373,85 @@ describe("board service", () => {
     const snapshot = await service.snapshot(context("viewer"), board().id);
 
     expect(authorizer.authorize).toHaveBeenCalledWith(context("viewer"), projectId, "content:read");
-    expect(repository.snapshotContent).toHaveBeenCalledWith(tenant, board().id);
+    expect(repository.snapshotContent).toHaveBeenCalledWith(tenant, board().id, {
+      assigneeIds: [],
+      labelIds: [],
+    });
     expect(snapshot.version).toBe(newest.toISOString());
-    expect(snapshot.etag).toBe(`"${board().id}-${newest.getTime()}-1-1"`);
+    expect(snapshot.etag).toBe(`"${board().id}-${newest.getTime()}-1-1-||"`);
     expect(snapshot.lists).toHaveLength(1);
     expect(snapshot.cards).toHaveLength(1);
+  });
+
+  it("combines assignee, label, and due filters before loading the snapshot", async () => {
+    const assigneeId = "cf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e";
+    const labelId = "df0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e";
+    const repository = createRepository({
+      findOrganizationTimezone: vi.fn(async () => "Asia/Jakarta"),
+    });
+    const { service } = setup(repository, {
+      now: () => new Date("2026-12-13T08:00:00.000Z"),
+    });
+
+    await service.snapshot(context(), board().id, {
+      assignee: [assigneeId],
+      label: [labelId],
+      due: "today",
+    });
+
+    expect(repository.snapshotContent).toHaveBeenCalledWith(tenant, board().id, {
+      assigneeIds: [assigneeId],
+      labelIds: [labelId],
+      due: {
+        from: new Date("2026-12-12T17:00:00.000Z"),
+        to: new Date("2026-12-13T17:00:00.000Z"),
+      },
+    });
+  });
+
+  it("passes a none due filter and the overdue window", async () => {
+    const repository = createRepository();
+    const { service } = setup(repository, {
+      now: () => new Date("2026-12-13T08:00:00.000Z"),
+    });
+
+    await service.snapshot(context(), board().id, { due: "none" });
+    expect(repository.snapshotContent).toHaveBeenLastCalledWith(tenant, board().id, {
+      assigneeIds: [],
+      labelIds: [],
+      due: { none: true },
+    });
+
+    await service.snapshot(context(), board().id, { due: "overdue" });
+    expect(repository.snapshotContent).toHaveBeenLastCalledWith(tenant, board().id, {
+      assigneeIds: [],
+      labelIds: [],
+      due: { from: new Date(0), to: new Date("2026-12-13T00:00:00.000Z") },
+    });
+  });
+
+  it("rejects unknown assignee and label filters", async () => {
+    const repository = createRepository({
+      findActiveMemberIds: vi.fn(async () => []),
+    });
+    const { service } = setup(repository);
+
+    await expect(
+      service.snapshot(context(), board().id, {
+        assignee: ["cf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e"],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "FILTER_ASSIGNEE_NOT_FOUND" });
+
+    const labelRepository = createRepository({
+      findBoardLabelIds: vi.fn(async () => []),
+    });
+    const labelSetup = setup(labelRepository);
+
+    await expect(
+      labelSetup.service.snapshot(context(), board().id, {
+        label: ["df0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e"],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "FILTER_LABEL_NOT_FOUND" });
   });
 
   it("uses the board timestamp for an empty snapshot and returns 404 when missing", async () => {

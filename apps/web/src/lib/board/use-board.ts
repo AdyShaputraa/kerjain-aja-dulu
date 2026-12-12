@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
   BoardSnapshot,
@@ -23,15 +23,24 @@ import {
   workspaceKeys,
 } from "@/lib/api/workspace";
 import { applyCardMove, applyListMove } from "@/lib/board/board-state";
+import {
+  boardFilterKey,
+  EMPTY_BOARD_FILTERS,
+  type BoardSnapshotFilters,
+} from "@/lib/board/filters";
 import { useWorkspaceSession } from "@/lib/workspace/use-workspace";
 
-export function useBoardSnapshot(boardId: string) {
+export function useBoardSnapshot(
+  boardId: string,
+  filters: BoardSnapshotFilters = EMPTY_BOARD_FILTERS,
+) {
   const sessionQuery = useWorkspaceSession();
   const organizationId = sessionQuery.data?.membership.organizationId;
   const snapshotQuery = useQuery({
-    queryKey: workspaceKeys.boardSnapshot(boardId),
-    queryFn: () => fetchBoardSnapshot(organizationId ?? "", boardId),
+    queryKey: workspaceKeys.boardSnapshot(boardId, boardFilterKey(filters)),
+    queryFn: () => fetchBoardSnapshot(organizationId ?? "", boardId, filters),
     enabled: Boolean(organizationId) && boardId.length > 0,
+    placeholderData: keepPreviousData,
   });
 
   return {
@@ -39,6 +48,7 @@ export function useBoardSnapshot(boardId: string) {
     membership: sessionQuery.data?.membership,
     snapshot: snapshotQuery.data,
     isLoading: sessionQuery.isLoading || (Boolean(organizationId) && snapshotQuery.isLoading),
+    isFetching: snapshotQuery.isFetching,
     isError: sessionQuery.isError || snapshotQuery.isError,
     error: sessionQuery.error ?? snapshotQuery.error,
     refetch: async () => {
@@ -51,9 +61,13 @@ export function useBoardSnapshot(boardId: string) {
   };
 }
 
-export function useBoardMutations(organizationId: string | undefined, boardId: string) {
+export function useBoardMutations(
+  organizationId: string | undefined,
+  boardId: string,
+  filters: BoardSnapshotFilters = EMPTY_BOARD_FILTERS,
+) {
   const queryClient = useQueryClient();
-  const snapshotKey = workspaceKeys.boardSnapshot(boardId);
+  const snapshotKey = workspaceKeys.boardSnapshot(boardId, boardFilterKey(filters));
 
   function requireOrganization(): string {
     if (!organizationId) {

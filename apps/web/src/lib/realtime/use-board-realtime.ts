@@ -63,7 +63,7 @@ export function useBoardRealtime(input: UseBoardRealtimeInput): BoardRealtime {
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
     let refreshing = false;
     const dedupe = createRealtimeDedupe();
-    const snapshotKey = workspaceKeys.boardSnapshot(boardId);
+    const snapshotKey = workspaceKeys.boardSnapshotPrefix(boardId);
     const socket = createRealtimeSocket({ organizationId: orgId, token });
 
     socketRef.current = socket;
@@ -210,7 +210,7 @@ export function useBoardRealtime(input: UseBoardRealtimeInput): BoardRealtime {
         return;
       }
 
-      queryClient.setQueryData<BoardSnapshot>(snapshotKey, (current) =>
+      queryClient.setQueriesData<BoardSnapshot>({ queryKey: snapshotKey }, (current) =>
         current ? applyRealtimeEvent(current, envelope) : current,
       );
 

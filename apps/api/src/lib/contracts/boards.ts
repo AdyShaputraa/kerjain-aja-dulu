@@ -83,6 +83,31 @@ export const listBoardsQuerySchema = z.object({
   favorite: z.enum(["true", "false"]).optional(),
 });
 
+export const BOARD_FILTER_DUE_VALUES = ["overdue", "today", "week", "none"] as const;
+
+const csvUuidSchema = z.preprocess(
+  (value) => {
+    if (value === undefined || value === null || value === "") {
+      return undefined;
+    }
+
+    return Array.isArray(value) ? value : String(value).split(",").filter(Boolean);
+  },
+  z
+    .array(z.uuid("Filter ids must be valid UUIDs."))
+    .max(10, "Use at most 10 filter ids.")
+    .optional(),
+);
+
+export const boardSnapshotQuerySchema = z.object({
+  assignee: csvUuidSchema,
+  label: csvUuidSchema,
+  due: z.enum(BOARD_FILTER_DUE_VALUES).optional(),
+});
+
+export type BoardFilterDue = (typeof BOARD_FILTER_DUE_VALUES)[number];
+export type BoardSnapshotQuery = z.infer<typeof boardSnapshotQuerySchema>;
+
 export const snapshotListSchema = z.object({
   id: z.uuid(),
   boardId: z.uuid(),
