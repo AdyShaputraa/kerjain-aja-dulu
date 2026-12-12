@@ -206,5 +206,50 @@
       "verify": "Verifikasi email",
       "callback": "Menyelesaikan login"
     }
+  },
+  "Invitation": {
+    "title": "Terima undangan",
+    "loading": "Memuat undangan",
+    "subtitle": "Kamu diundang bergabung dengan {organization} sebagai {role}.",
+    "emailLabel": "Email yang diundang",
+    "expires": "Berakhir",
+    "accept": "Terima undangan",
+    "accepting": "Menerima…",
+    "signInDescription": "Masuk dengan {email} untuk menerima undangan ini.",
+    "signIn": "Masuk",
+    "name": "Nama",
+    "password": "Password",
+    "confirmPassword": "Konfirmasi password",
+    "createAccept": "Buat akun dan terima",
+    "creating": "Membuat akun…",
+    "successTitle": "Undangan diterima",
+    "successDescription": "Kamu sudah bergabung dengan {organization}. Buka halaman tim untuk melihat workspace barumu.",
+    "newAccountSuccess": "Akun kamu untuk {organization} sudah siap. Masuk untuk melanjutkan.",
+    "openTeam": "Buka tim",
+    "goToLogin": "Ke halaman masuk",
+    "mismatchTitle": "Akun tidak sesuai",
+    "mismatchDescription": "Undangan ini untuk {email}. Masuk dengan email tersebut untuk menerimanya.",
+    "mismatch": "Password tidak sama.",
+    "missingToken": "Tautan undangan ini tidak memiliki token.",
+    "errorTitle": "Undangan tidak bisa dimuat",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member",
+      "viewer": "Viewer"
+    },
+    "errors": {
+      "generic": "Terjadi kesalahan. Coba lagi.",
+      "network": "Server tidak dapat dijangkau. Periksa koneksi lalu coba lagi.",
+      "INVITATION_NOT_FOUND": "Tautan undangan ini tidak valid.",
+      "INVITATION_EXPIRED": "Undangan ini sudah kedaluwarsa. Minta admin mengirim undangan baru.",
+      "INVITATION_REVOKED": "Undangan ini sudah dicabut oleh admin.",
+      "INVITATION_ALREADY_ACCEPTED": "Undangan ini sudah diterima. Silakan masuk.",
+      "INVITATION_EMAIL_MISMATCH": "Undangan ini milik email yang berbeda.",
+      "SIGN_IN_REQUIRED": "Masuk dengan email yang diundang untuk menerima undangan ini.",
+      "ACCOUNT_SETUP_REQUIRED": "Isi password untuk membuat akun kamu.",
+      "ACCOUNT_DISABLED": "Akun ini dinonaktifkan.",
+      "VALIDATION_ERROR": "Periksa nama dan gunakan password minimal 12 karakter."
+    }
   }
 }

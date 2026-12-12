@@ -70,6 +70,10 @@ export function clearSessionTokens(): void {
   csrfToken = null;
 }
 
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
 async function requestMe(): Promise<Session> {
   if (!accessToken) {
     throw new ApiError({

@@ -43,6 +43,10 @@ describe("OpenAPI documentation", () => {
         "/api/v1/organizations/current",
         "/api/v1/organizations/current/members",
         "/api/v1/organizations/current/members/{membershipId}",
+        "/api/v1/organizations/current/invitations",
+        "/api/v1/organizations/current/invitations/{invitationId}",
+        "/api/v1/invitations/{token}",
+        "/api/v1/invitations/{token}/accept",
       ]),
     );
   });
@@ -85,6 +89,13 @@ describe("OpenAPI documentation", () => {
         "MemberListResponse",
         "UpdateMemberRoleRequest",
         "UpdateMemberRoleResponse",
+        "Invitation",
+        "InvitationListResponse",
+        "CreateInvitationRequest",
+        "CreateInvitationResponse",
+        "InvitationDetails",
+        "AcceptInvitationRequest",
+        "AcceptInvitationResponse",
       ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({
@@ -105,9 +116,8 @@ describe("OpenAPI documentation", () => {
     expect(register.responses["403"].content).toHaveProperty("application/problem+json");
     expect(register.responses["409"].content).toHaveProperty("application/problem+json");
     expect(
-      response.body.paths["/api/v1/organizations/current/members/{membershipId}"].patch.responses[
-        "409"
-      ].content,
+      response.body.paths["/api/v1/organizations/current/invitations"].post.responses["409"]
+        .content,
     ).toHaveProperty("application/problem+json");
     expect(problem.properties.code).toEqual({ type: "string" });
   });

@@ -1,6 +1,7 @@
 import { z } from "../zod.js";
 
 export const ORGANIZATION_ROLE_VALUES = ["owner", "admin", "member", "viewer"] as const;
+export const INVITABLE_ROLE_VALUES = ["owner", "admin", "member", "viewer"] as const;
 export const DEFAULT_ROLE_VALUES = ["admin", "member", "viewer"] as const;
 
 const emailDomainSchema = z
@@ -71,6 +72,52 @@ export const updateMemberRoleResponseSchema = z.object({
   member: memberSchema,
 });
 
+export const invitationSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  role: z.enum(ORGANIZATION_ROLE_VALUES),
+  expiresAt: z.string(),
+  createdAt: z.string(),
+});
+
+export const invitationListResponseSchema = z.object({
+  invitations: z.array(invitationSchema),
+});
+
+export const createInvitationRequestSchema = z.object({
+  email: z.email("Enter a valid email address.").max(320),
+  role: z.enum(INVITABLE_ROLE_VALUES).default("member"),
+});
+
+export const createInvitationResponseSchema = z.object({
+  invitation: invitationSchema,
+});
+
+export const invitationDetailsSchema = z.object({
+  email: z.email(),
+  role: z.enum(ORGANIZATION_ROLE_VALUES),
+  organizationName: z.string(),
+  organizationSlug: z.string(),
+  expiresAt: z.string(),
+  status: z.literal("pending"),
+  hasAccount: z.boolean(),
+});
+
+export const acceptInvitationRequestSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  password: z.string().min(12).max(128).optional(),
+});
+
+export const acceptInvitationResponseSchema = z.object({
+  status: z.literal("accepted"),
+  organizationId: z.uuid(),
+  membershipId: z.uuid(),
+  role: z.enum(ORGANIZATION_ROLE_VALUES),
+  email: z.email(),
+});
+
 export type OrganizationRoleValue = (typeof ORGANIZATION_ROLE_VALUES)[number];
 export type UpdateOrganizationRequest = z.infer<typeof updateOrganizationRequestSchema>;
 export type UpdateMemberRoleRequest = z.infer<typeof updateMemberRoleRequestSchema>;
+export type CreateInvitationRequest = z.infer<typeof createInvitationRequestSchema>;
+export type AcceptInvitationRequest = z.infer<typeof acceptInvitationRequestSchema>;

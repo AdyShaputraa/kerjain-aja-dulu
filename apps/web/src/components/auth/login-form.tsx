@@ -12,16 +12,22 @@ import { Input } from "@/components/ui/input";
 import { Link, useRouter } from "@/i18n/navigation";
 import { authErrorMessage } from "@/lib/auth/errors";
 import { login } from "@/lib/auth/session";
+import { safeNextPath } from "@/lib/navigation";
 
-function LoginForm() {
+interface LoginFormProps {
+  nextPath?: string | null;
+}
+
+function LoginForm({ nextPath }: LoginFormProps = {}) {
   const t = useTranslations("Auth");
   const router = useRouter();
+  const redirectTo = safeNextPath(nextPath);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useRedirectIfAuthenticated();
+  useRedirectIfAuthenticated(redirectTo);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,7 +47,7 @@ function LoginForm() {
 
     try {
       await login(email.trim(), password);
-      router.replace("/dashboard");
+      router.replace(redirectTo);
     } catch (cause) {
       setError(authErrorMessage(cause, t));
       setSubmitting(false);
