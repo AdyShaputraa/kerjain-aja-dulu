@@ -13,6 +13,7 @@ export interface ProblemDetails {
   detail: string;
   instance: string;
   requestId: string;
+  code?: string;
   errors?: FieldError[];
 }
 
@@ -80,6 +81,7 @@ export function toProblemDetails(error: unknown, request: Request): ProblemDetai
       detail: "Request validation failed.",
       instance,
       requestId,
+      code: "VALIDATION_ERROR",
       errors: error.issues.map((issue) => ({
         path: issue.path.length > 0 ? issue.path.join(".") : "(root)",
         message: issue.message,
@@ -95,6 +97,7 @@ export function toProblemDetails(error: unknown, request: Request): ProblemDetai
       detail: error.detail,
       instance,
       requestId,
+      ...(error.code ? { code: error.code } : {}),
       ...(error.errors ? { errors: error.errors } : {}),
     };
   }

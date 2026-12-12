@@ -4,10 +4,12 @@ import express from "express";
 import { createLogger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { createRequestLogger } from "./middleware/request-logger.js";
+import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { docsRouter } from "./modules/docs/docs.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 
+import type { Mailer } from "./lib/mailer.js";
 import type { ReadinessChecks } from "./modules/health/health.service.js";
 import type { Logger } from "pino";
 
@@ -15,6 +17,7 @@ export interface CreateAppOptions {
   logger?: Logger;
   readinessChecks?: ReadinessChecks;
   corsOrigins?: string[];
+  mailer?: Mailer;
 }
 
 export function createApp(options: CreateAppOptions = {}): express.Express {
@@ -39,6 +42,13 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use(createHealthRouter(options.readinessChecks));
   app.use("/api/v1", docsRouter);
   app.use("/api/v1", systemRouter);
+  app.use(
+    "/api/v1/auth",
+    createAuthRouter({
+      mailer: options.mailer,
+      logger,
+    }),
+  );
   app.use(notFoundHandler);
   app.use(errorHandler);
 

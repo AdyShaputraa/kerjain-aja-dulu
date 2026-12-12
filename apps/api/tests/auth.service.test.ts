@@ -1,0 +1,366 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { AppError } from "../src/lib/app-error";
+import { EMAIL_VERIFICATION_TTL_MS } from "../src/lib/contracts/auth";
+import { createAuthService } from "../src/modules/auth/auth.service";
+import { hashToken } from "../src/modules/auth/auth.tokens";
+
+import type { MailMessage, Mailer } from "../src/lib/mailer";
+import type {
+  AuthRepository,
+  AuthUserRecord,
+  CreatePendingRegistrationInput,
+  VerificationTokenRecord,
+} from "../src/modules/auth/auth.repository";
+import type { Logger } from "pino";
+
+const now = new Date("2026-12-12T08:00:00.000Z");
+const token = "test-verification-token-value";
+
+const user: AuthUserRecord = {
+  id: "user-1",
+  email: "member@example.com",
+  name: "Member",
+  emailVerifiedAt: null,
+  deletedAt: null,
+};
+
+function createRepository(overrides: Partial<AuthRepository> = {}): AuthRepository {
+  return {
+    findOrganizationByEmailDomain: async () => null,
+    findAuthUserByEmail: async () => null,
+    createPendingRegistration: async () => user,
+    deleteUserById: async () => undefined,
+    createVerificationToken: async () => undefined,
+    invalidateVerificationTokens: async () => undefined,
+    findVerificationToken: async () => null,
+    consumeVerificationToken: async () => true,
+    ...overrides,
+  };
+}
+
+function createMailer(): { mailer: Mailer; messages: MailMessage[] } {
+  const messages: MailMessage[] = [];
+
+  return {
+    messages,
+    mailer: {
+      async send(message: MailMessage) {
+        messages.push(message);
+      },
+    },
+  };
+}
+
+function createLogger() {
+  return {
+    info: vi.fn(),
+    warn: vi.fn(),
+  } satisfies Pick<Logger, "info" | "warn">;
+}
+
+function createService(
+  repository: AuthRepository,
+  mailer: Mailer,
+  logger: Pick<Logger, "info" | "warn">,
+) {
+  return createAuthService({
+    repository,
+    mailer,
+    logger,
+    appUrl: "http://localhost:3000",
+    now: () => now,
+    generateToken: () => token,
+  });
+}
+
+const allowedOrganization = { id: "org-1", defaultRole: "member" as const };
+
+describe("AuthService registration", () => {
+  it("creates an unverified user and sends a single-use hashed token", async () => {
+    const createPendingRegistration = vi.fn(
+      async (_input: CreatePendingRegistrationInput): Promise<AuthUserRecord> => user,
+    );
+    const repository = createRepository({
+      findOrganizationByEmailDomain: async () => allowedOrganization,
+      createPendingRegistration,
+    });
+    const { mailer, messages } = createMailer();
+    const logger = createLogger();
+    const service = createService(repository, mailer, logger);
+
+    await expect(
+      service.register({
+        email: "  Member@Example.com ",
+        password: "correct horse battery staple",
+        name: "Member",
+      }),
+    ).resolves.toEqual({ status: "pending_verification" });
+
+    expect(createPendingRegistration).toHaveBeenCalledOnce();
+
+    const input = createPendingRegistration.mock.calls[0]?.[0] as CreatePendingRegistrationInput;
+
+    expect(input).toMatchObject({
+      email: "member@example.com",
+      name: "Member",
+      organizationId: "org-1",
+      role: "member",
+      tokenHash: hashToken(token),
+    });
+    expect(input.passwordHash).not.toBe("correct horse battery staple");
+    expect(input.passwordHash.startsWith("$argon2id$")).toBe(true);
+    expect(input.tokenExpiresAt).toEqual(new Date(now.getTime() + EMAIL_VERIFICATION_TTL_MS));
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.to).toBe("member@example.com");
+    expect(messages[0]?.text).toContain("/verify-email?token=test-verification-token-value");
+    expect(messages[0]?.text).not.toContain(hashToken(token));
+
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "auth.registration.requested",
+        userId: user.id,
+        organizationId: "org-1",
+      }),
+      "Auth event",
+    );
+  });
+
+  it("rejects an email domain that is not allowed", async () => {
+    const createPendingRegistration = vi.fn();
+    const repository = createRepository({ createPendingRegistration });
+    const { mailer, messages } = createMailer();
+    const service = createService(repository, mailer, createLogger());
+
+    const error = await service
+      .register({ email: "member@blocked.example", password: "correct horse battery staple" })
+      .catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ status: 403, code: "EMAIL_DOMAIN_NOT_ALLOWED" });
+    expect(createPendingRegistration).not.toHaveBeenCalled();
+    expect(messages).toHaveLength(0);
+  });
+
+  it("rejects a duplicate email without revealing verification state", async () => {
+    const repository = createRepository({
+      findOrganizationByEmailDomain: async () => allowedOrganization,
+      findAuthUserByEmail: async () => user,
+    });
+    const { mailer } = createMailer();
+    const service = createService(repository, mailer, createLogger());
+
+    const error = await service
+      .register({ email: "member@example.com", password: "correct horse battery staple" })
+      .catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ status: 409, code: "EMAIL_ALREADY_REGISTERED" });
+    expect((error as AppError).detail).not.toMatch(/verified|verification/i);
+  });
+
+  it("rolls back the user when the verification email cannot be delivered", async () => {
+    const deleteUserById = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findOrganizationByEmailDomain: async () => allowedOrganization,
+      deleteUserById,
+    });
+    const logger = createLogger();
+    const mailer: Mailer = {
+      send: async () => {
+        throw new Error("smtp down");
+      },
+    };
+    const service = createService(repository, mailer, logger);
+
+    const error = await service
+      .register({ email: "member@example.com", password: "correct horse battery staple" })
+      .catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ status: 502, code: "EMAIL_DELIVERY_FAILED" });
+    expect(deleteUserById).toHaveBeenCalledWith(user.id);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.registration.email_failed" }),
+      expect.any(String),
+    );
+  });
+
+  it("maps a unique constraint race to 409", async () => {
+    const repository = createRepository({
+      findOrganizationByEmailDomain: async () => allowedOrganization,
+      createPendingRegistration: async () => {
+        throw Object.assign(new Error("duplicate"), { code: "P2002" });
+      },
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(
+      service.register({ email: "member@example.com", password: "correct horse battery staple" }),
+    ).rejects.toMatchObject({ status: 409, code: "EMAIL_ALREADY_REGISTERED" });
+  });
+
+  it("reports delivery failure even when the rollback also fails", async () => {
+    const repository = createRepository({
+      findOrganizationByEmailDomain: async () => allowedOrganization,
+      deleteUserById: async () => {
+        throw new Error("delete failed");
+      },
+    });
+    const logger = createLogger();
+    const mailer: Mailer = {
+      send: async () => {
+        throw new Error("smtp down");
+      },
+    };
+    const service = createService(repository, mailer, logger);
+
+    await expect(
+      service.register({ email: "member@example.com", password: "correct horse battery staple" }),
+    ).rejects.toMatchObject({ status: 502, code: "EMAIL_DELIVERY_FAILED" });
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.registration.rollback_failed" }),
+      "Could not roll back registration",
+    );
+  });
+});
+
+describe("AuthService email verification", () => {
+  function tokenRecord(overrides: Partial<VerificationTokenRecord> = {}): VerificationTokenRecord {
+    return {
+      id: "token-1",
+      userId: user.id,
+      expiresAt: new Date(now.getTime() + 60_000),
+      usedAt: null,
+      user,
+      ...overrides,
+    };
+  }
+
+  it("consumes a valid token and activates the membership", async () => {
+    const consumeVerificationToken = vi.fn(async () => true);
+    const repository = createRepository({
+      findVerificationToken: async () => tokenRecord(),
+      consumeVerificationToken,
+    });
+    const logger = createLogger();
+    const service = createService(repository, createMailer().mailer, logger);
+
+    await expect(service.verifyEmail({ token })).resolves.toEqual({ status: "verified" });
+
+    expect(consumeVerificationToken).toHaveBeenCalledWith("token-1", user.id, now);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.email.verified", userId: user.id }),
+      "Auth event",
+    );
+  });
+
+  it.each([
+    ["unknown", null],
+    ["already used", tokenRecord({ usedAt: now })],
+    ["expired", tokenRecord({ expiresAt: new Date(now.getTime() - 1) })],
+    ["deleted user", tokenRecord({ user: { ...user, deletedAt: now } })],
+  ])("rejects a %s token", async (_label, record) => {
+    const consumeVerificationToken = vi.fn(async () => true);
+    const repository = createRepository({
+      findVerificationToken: async () => record,
+      consumeVerificationToken,
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    const error = await service.verifyEmail({ token }).catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ status: 400, code: "INVALID_VERIFICATION_TOKEN" });
+    expect(consumeVerificationToken).not.toHaveBeenCalled();
+  });
+
+  it("rejects the token when a concurrent request already consumed it", async () => {
+    const repository = createRepository({
+      findVerificationToken: async () => tokenRecord(),
+      consumeVerificationToken: async () => false,
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(service.verifyEmail({ token })).rejects.toMatchObject({
+      status: 400,
+      code: "INVALID_VERIFICATION_TOKEN",
+    });
+  });
+});
+
+describe("AuthService resend verification", () => {
+  it("responds generically for unknown emails without sending mail", async () => {
+    const { mailer, messages } = createMailer();
+    const service = createService(createRepository(), mailer, createLogger());
+
+    await expect(service.resendVerification({ email: "ghost@example.com" })).resolves.toEqual({
+      status: "sent",
+    });
+    expect(messages).toHaveLength(0);
+  });
+
+  it("does not resend for verified users", async () => {
+    const { mailer, messages } = createMailer();
+    const repository = createRepository({
+      findAuthUserByEmail: async () => ({ ...user, emailVerifiedAt: now }),
+    });
+    const service = createService(repository, mailer, createLogger());
+
+    await expect(service.resendVerification({ email: user.email })).resolves.toEqual({
+      status: "sent",
+    });
+    expect(messages).toHaveLength(0);
+  });
+
+  it("invalidates old tokens, stores only the new hash, and sends a new link", async () => {
+    const invalidateVerificationTokens = vi.fn(async () => undefined);
+    const createVerificationToken = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findAuthUserByEmail: async () => user,
+      invalidateVerificationTokens,
+      createVerificationToken,
+    });
+    const { mailer, messages } = createMailer();
+    const service = createService(repository, mailer, createLogger());
+
+    await expect(service.resendVerification({ email: user.email })).resolves.toEqual({
+      status: "sent",
+    });
+
+    expect(invalidateVerificationTokens).toHaveBeenCalledWith(user.id, now);
+    expect(createVerificationToken).toHaveBeenCalledWith({
+      userId: user.id,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(now.getTime() + EMAIL_VERIFICATION_TTL_MS),
+    });
+    expect(messages[0]?.text).toContain(token);
+  });
+
+  it("keeps the response generic when the resend email fails", async () => {
+    const logger = createLogger();
+    const repository = createRepository({
+      findAuthUserByEmail: async () => user,
+    });
+    const mailer: Mailer = {
+      send: async () => {
+        throw new Error("smtp down");
+      },
+    };
+    const service = createService(repository, mailer, logger);
+
+    await expect(service.resendVerification({ email: user.email })).resolves.toEqual({
+      status: "sent",
+    });
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "auth.verification.resend_failed",
+        userId: user.id,
+      }),
+      "Verification email could not be sent",
+    );
+  });
+});

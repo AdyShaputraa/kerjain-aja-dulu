@@ -24,7 +24,14 @@ describe("OpenAPI documentation", () => {
     const response = await request(createApp()).get("/api/v1/openapi.json");
 
     expect(Object.keys(response.body.paths)).toEqual(
-      expect.arrayContaining(["/health", "/ready", "/api/v1/ping"]),
+      expect.arrayContaining([
+        "/health",
+        "/ready",
+        "/api/v1/ping",
+        "/api/v1/auth/register",
+        "/api/v1/auth/verify-email",
+        "/api/v1/auth/resend-verification",
+      ]),
     );
   });
 
@@ -38,7 +45,18 @@ describe("OpenAPI documentation", () => {
     };
 
     expect(Object.keys(components.schemas)).toEqual(
-      expect.arrayContaining(["SystemStatus", "Liveness", "Readiness", "ProblemDetails"]),
+      expect.arrayContaining([
+        "SystemStatus",
+        "Liveness",
+        "Readiness",
+        "ProblemDetails",
+        "RegisterRequest",
+        "RegisterResponse",
+        "VerifyEmailRequest",
+        "VerifyEmailResponse",
+        "ResendVerificationRequest",
+        "ResendVerificationResponse",
+      ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({
       type: "http",
@@ -47,12 +65,17 @@ describe("OpenAPI documentation", () => {
     });
   });
 
-  it("documents RFC 7807 problem responses", async () => {
+  it("documents RFC 7807 problem responses with stable codes", async () => {
     const response = await request(createApp()).get("/api/v1/openapi.json");
     const ping = response.body.paths["/api/v1/ping"].get;
+    const register = response.body.paths["/api/v1/auth/register"].post;
+    const problem = response.body.components.schemas.ProblemDetails;
 
     expect(ping.responses["400"].content).toHaveProperty("application/problem+json");
     expect(ping.responses["500"].content).toHaveProperty("application/problem+json");
+    expect(register.responses["403"].content).toHaveProperty("application/problem+json");
+    expect(register.responses["409"].content).toHaveProperty("application/problem+json");
+    expect(problem.properties.code).toEqual({ type: "string" });
   });
 
   it("keeps documented schemas in sync with the live responses", async () => {

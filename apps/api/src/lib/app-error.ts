@@ -5,6 +5,7 @@ export interface FieldError {
 
 export interface AppErrorOptions {
   type?: string;
+  code?: string;
   errors?: FieldError[];
   cause?: unknown;
 }
@@ -14,6 +15,7 @@ export class AppError extends Error {
   readonly title: string;
   readonly detail: string;
   readonly type: string;
+  readonly code?: string;
   readonly errors?: FieldError[];
 
   constructor(status: number, title: string, detail: string, options: AppErrorOptions = {}) {
@@ -23,6 +25,7 @@ export class AppError extends Error {
     this.title = title;
     this.detail = detail;
     this.type = options.type ?? "about:blank";
+    this.code = options.code;
     this.errors = options.errors;
   }
 }
