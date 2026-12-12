@@ -3,6 +3,7 @@ import { Router, type Router as ExpressRouter } from "express";
 import { logger as defaultLogger } from "../../lib/logger.js";
 
 import { createAuthController } from "./auth.controller.js";
+import { createAccessTokenService } from "./auth.jwt.js";
 import { authRepository } from "./auth.repository.js";
 import { createAuthService } from "./auth.service.js";
 
@@ -32,9 +33,12 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
       mailer,
       logger: options.logger ?? defaultLogger,
       appUrl: env.APP_URL,
+      accessTokens: createAccessTokenService({ secret: env.JWT_ACCESS_SECRET }),
     });
 
-    return createAuthController(service);
+    return createAuthController(service, {
+      secureCookies: env.NODE_ENV === "production",
+    });
   }
 
   function getController(): Promise<AuthController> {
@@ -65,6 +69,24 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
     const controller = await getController();
 
     await controller.resendVerification(request, response);
+  });
+
+  router.post("/login", async (request, response) => {
+    const controller = await getController();
+
+    await controller.login(request, response);
+  });
+
+  router.post("/logout", async (request, response) => {
+    const controller = await getController();
+
+    await controller.logout(request, response);
+  });
+
+  router.get("/me", async (request, response) => {
+    const controller = await getController();
+
+    await controller.me(request, response);
   });
 
   return router;

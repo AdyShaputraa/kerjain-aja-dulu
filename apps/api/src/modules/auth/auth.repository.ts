@@ -16,6 +16,44 @@ export interface AuthUserRecord {
   deletedAt: Date | null;
 }
 
+export interface UserCredentialsRecord extends AuthUserRecord {
+  locale: string;
+  timezone: string;
+  passwordHash: string | null;
+}
+
+export interface AuthProfileRecord {
+  id: string;
+  email: string;
+  name: string | null;
+  locale: string;
+  timezone: string;
+  emailVerifiedAt: Date | null;
+  deletedAt: Date | null;
+}
+
+export interface MembershipSummaryRecord {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  organizationSlug: string;
+  role: MembershipRole;
+  status: "active";
+}
+
+export interface MeRecord {
+  user: AuthProfileRecord;
+  memberships: MembershipSummaryRecord[];
+}
+
+export interface RefreshTokenRecord {
+  id: string;
+  userId: string;
+  familyId: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+}
+
 export interface AllowedOrganizationRecord {
   id: string;
   defaultRole: MembershipRole;
@@ -45,15 +83,27 @@ export interface CreateVerificationTokenInput {
   expiresAt: Date;
 }
 
+export interface CreateRefreshTokenInput {
+  userId: string;
+  familyId: string;
+  tokenHash: string;
+  expiresAt: Date;
+}
+
 export interface AuthRepository {
   findOrganizationByEmailDomain(domain: string): Promise<AllowedOrganizationRecord | null>;
   findAuthUserByEmail(email: string): Promise<AuthUserRecord | null>;
+  findUserCredentialsByEmail(email: string): Promise<UserCredentialsRecord | null>;
   createPendingRegistration(input: CreatePendingRegistrationInput): Promise<AuthUserRecord>;
   deleteUserById(userId: string): Promise<void>;
   createVerificationToken(input: CreateVerificationTokenInput): Promise<void>;
   invalidateVerificationTokens(userId: string, now: Date): Promise<void>;
   findVerificationToken(tokenHash: string): Promise<VerificationTokenRecord | null>;
   consumeVerificationToken(id: string, userId: string, now: Date): Promise<boolean>;
+  createRefreshToken(input: CreateRefreshTokenInput): Promise<void>;
+  findRefreshToken(tokenHash: string): Promise<RefreshTokenRecord | null>;
+  revokeRefreshTokenFamily(familyId: string, now: Date): Promise<void>;
+  findMe(userId: string): Promise<MeRecord | null>;
 }
 
 const authUserSelect = {
@@ -244,5 +294,120 @@ export const authRepository: AuthRepository = {
 
       return true;
     });
+  },
+
+  async findUserCredentialsByEmail(email: string): Promise<UserCredentialsRecord | null> {
+    return prisma.user.findUnique({
+      where: {
+        email: normalizeEmail(email),
+      },
+      select: {
+        ...authUserSelect,
+        locale: true,
+        timezone: true,
+        passwordHash: true,
+      },
+    });
+  },
+
+  async createRefreshToken(input: CreateRefreshTokenInput): Promise<void> {
+    await prisma.refreshToken.create({
+      data: {
+        userId: input.userId,
+        familyId: input.familyId,
+        tokenHash: input.tokenHash,
+        expiresAt: input.expiresAt,
+      },
+    });
+  },
+
+  async findRefreshToken(tokenHash: string): Promise<RefreshTokenRecord | null> {
+    return prisma.refreshToken.findUnique({
+      where: {
+        tokenHash,
+      },
+      select: {
+        id: true,
+        userId: true,
+        familyId: true,
+        expiresAt: true,
+        revokedAt: true,
+      },
+    });
+  },
+
+  async revokeRefreshTokenFamily(familyId: string, now: Date): Promise<void> {
+    await prisma.refreshToken.updateMany({
+      where: {
+        familyId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: now,
+      },
+    });
+  },
+
+  async findMe(userId: string): Promise<MeRecord | null> {
+    const user = await prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        locale: true,
+        timezone: true,
+        emailVerifiedAt: true,
+        deletedAt: true,
+        memberships: {
+          where: {
+            status: "active",
+            organization: {
+              deletedAt: null,
+            },
+          },
+          orderBy: {
+            createdAt: "asc",
+          },
+          select: {
+            id: true,
+            organizationId: true,
+            role: true,
+            organization: {
+              select: {
+                name: true,
+                slug: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      return null;
+    }
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        locale: user.locale,
+        timezone: user.timezone,
+        emailVerifiedAt: user.emailVerifiedAt,
+        deletedAt: user.deletedAt,
+      },
+      memberships: user.memberships.map((membership) => ({
+        id: membership.id,
+        organizationId: membership.organizationId,
+        organizationName: membership.organization.name,
+        organizationSlug: membership.organization.slug,
+        role: membership.role,
+        status: "active" as const,
+      })),
+    };
   },
 };

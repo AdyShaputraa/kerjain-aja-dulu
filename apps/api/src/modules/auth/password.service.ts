@@ -10,6 +10,10 @@ const ARGON2_OPTIONS = {
   parallelism: 1,
 } as const;
 
+// A real argon2id hash used to keep login timing similar for unknown emails.
+export const DUMMY_PASSWORD_HASH =
+  "$argon2id$v=19$m=19456,t=2,p=1$CudoO9Qit22YQFY0icRlAw$Rs1InCFjSKGvkpOYRUg/cyLCZu92sogfeb58F9P35hg";
+
 export function assertPasswordPolicy(password: string): void {
   if (password.length < PASSWORD_MIN_LENGTH || password.length > PASSWORD_MAX_LENGTH) {
     throw new Error(

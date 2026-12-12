@@ -152,11 +152,14 @@ Registrasi email/password memakai modul `auth` dan hanya menerima domain email y
 
 Endpoint yang tersedia:
 
-| Method | Path                               | Keterangan                                        |
-| ------ | ---------------------------------- | ------------------------------------------------- |
-| POST   | `/api/v1/auth/register`            | Buat akun dan kirim email verifikasi.             |
-| POST   | `/api/v1/auth/verify-email`        | Verifikasi email dengan token sekali pakai.       |
-| POST   | `/api/v1/auth/resend-verification` | Kirim ulang email verifikasi; respons selalu 202. |
+| Method | Path                               | Keterangan                                             |
+| ------ | ---------------------------------- | ------------------------------------------------------ |
+| POST   | `/api/v1/auth/register`            | Buat akun dan kirim email verifikasi.                  |
+| POST   | `/api/v1/auth/verify-email`        | Verifikasi email dengan token sekali pakai.            |
+| POST   | `/api/v1/auth/resend-verification` | Kirim ulang email verifikasi; respons selalu 202.      |
+| POST   | `/api/v1/auth/login`               | Login email/password, terbitkan access token + cookie. |
+| POST   | `/api/v1/auth/logout`              | Cabut refresh token family dan bersihkan cookie.       |
+| GET    | `/api/v1/auth/me`                  | Profil user dan membership aktif dari access token.    |
 
 Catatan keamanan:
 
@@ -164,6 +167,10 @@ Catatan keamanan:
 - Token verifikasi berupa string acak 32 byte; database hanya menyimpan hash SHA-256 dan token berlaku 24 jam.
 - Respons duplikasi email memakai 409 tanpa mengungkap status verifikasi.
 - Error mengikuti RFC 7807 dan menyertakan `code` yang stabil, misalnya `EMAIL_DOMAIN_NOT_ALLOWED`.
+- Login menerbitkan access token JWT HS256 berumur 15 menit dengan `JWT_ACCESS_SECRET`.
+- Refresh token berupa string acak yang disimpan sebagai hash SHA-256, berlaku 30 hari, dan dikirim sebagai cookie `kad_refresh` (`HttpOnly`, `SameSite=Lax`, `Secure` di production).
+- Login untuk akun belum terverifikasi mengembalikan 403 `EMAIL_NOT_VERIFIED`; kredensial salah selalu 401 generik.
+- Logout selalu 204, mencabut seluruh token dalam family, dan membersihkan cookie. `GET /me` membutuhkan header `Authorization: Bearer <accessToken>`.
 
 Agar registrasi lokal bisa dipakai, isi domain pada organisasi melalui seed:
 

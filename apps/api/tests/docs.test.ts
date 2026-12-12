@@ -31,6 +31,9 @@ describe("OpenAPI documentation", () => {
         "/api/v1/auth/register",
         "/api/v1/auth/verify-email",
         "/api/v1/auth/resend-verification",
+        "/api/v1/auth/login",
+        "/api/v1/auth/logout",
+        "/api/v1/auth/me",
       ]),
     );
   });
@@ -56,6 +59,9 @@ describe("OpenAPI documentation", () => {
         "VerifyEmailResponse",
         "ResendVerificationRequest",
         "ResendVerificationResponse",
+        "LoginRequest",
+        "LoginResponse",
+        "MeResponse",
       ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({

@@ -1,6 +1,10 @@
 import { z } from "../zod.js";
 
 export const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const REFRESH_COOKIE_NAME = "kad_refresh";
 
 export const passwordSchema = z
   .string()
@@ -33,6 +37,45 @@ export const resendVerificationResponseSchema = z.object({
   status: z.literal("sent"),
 });
 
+export const loginRequestSchema = z.object({
+  email: z.email("Enter a valid email address.").max(320),
+  password: z.string().min(1, "Enter your password.").max(128),
+});
+
+export const authUserSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  name: z.string().nullable(),
+  locale: z.string(),
+  timezone: z.string(),
+});
+
+export const loginResponseSchema = z.object({
+  accessToken: z.string(),
+  tokenType: z.literal("Bearer"),
+  expiresIn: z.number().int(),
+  user: authUserSchema,
+});
+
+export const meUserSchema = authUserSchema.extend({
+  emailVerifiedAt: z.string().nullable(),
+});
+
+export const membershipSummarySchema = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  organizationName: z.string(),
+  organizationSlug: z.string(),
+  role: z.enum(["owner", "admin", "member", "viewer"]),
+  status: z.literal("active"),
+});
+
+export const meResponseSchema = z.object({
+  user: meUserSchema,
+  memberships: z.array(membershipSummarySchema),
+});
+
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
 export type ResendVerificationRequest = z.infer<typeof resendVerificationRequestSchema>;
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
