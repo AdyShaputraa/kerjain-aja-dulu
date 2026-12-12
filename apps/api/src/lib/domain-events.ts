@@ -15,6 +15,14 @@ export const DOMAIN_EVENT_NAMES = [
   "board.archived",
   "board.favorited",
   "board.deleted",
+  "list.created",
+  "list.updated",
+  "list.moved",
+  "list.archived",
+  "card.created",
+  "card.updated",
+  "card.moved",
+  "card.deleted",
 ] as const;
 
 export type DomainEventName = (typeof DOMAIN_EVENT_NAMES)[number];

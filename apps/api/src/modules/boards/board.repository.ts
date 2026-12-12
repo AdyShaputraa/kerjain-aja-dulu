@@ -20,6 +20,32 @@ export interface BoardWithFavoriteRecord extends BoardRecord {
   isFavorite: boolean;
 }
 
+export interface SnapshotListRecord {
+  id: string;
+  boardId: string;
+  name: string;
+  position: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface SnapshotCardRecord {
+  id: string;
+  boardId: string;
+  listId: string;
+  title: string;
+  position: string;
+  dueDate: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface BoardSnapshotContent {
+  lists: SnapshotListRecord[];
+  cards: SnapshotCardRecord[];
+  version: Date;
+}
+
 export interface BoardListFilters {
   archived: boolean | "all";
   favorite?: boolean;
@@ -74,6 +100,7 @@ export interface BoardServiceRepository {
     favorite: boolean,
   ): Promise<void>;
   softDelete(tenant: TenantContext, boardId: string): Promise<boolean>;
+  snapshotContent(tenant: TenantContext, boardId: string): Promise<BoardSnapshotContent>;
 }
 
 const boardSelect = {
@@ -247,5 +274,64 @@ export const boardServiceRepository: BoardServiceRepository = {
     });
 
     return result.count > 0;
+  },
+
+  snapshotContent(tenant, boardId) {
+    return prisma
+      .$transaction([
+        prisma.list.findMany({
+          where: {
+            ...tenantWhere(tenant),
+            boardId,
+            archivedAt: null,
+          },
+          orderBy: { position: "asc" },
+          select: {
+            id: true,
+            boardId: true,
+            name: true,
+            position: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        }),
+        prisma.card.findMany({
+          where: {
+            ...tenantWhere(tenant),
+            boardId,
+            deletedAt: null,
+            list: { archivedAt: null, board: { deletedAt: null } },
+          },
+          orderBy: [{ listId: "asc" }, { position: "asc" }],
+          select: {
+            id: true,
+            boardId: true,
+            listId: true,
+            title: true,
+            position: true,
+            dueDate: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        }),
+        prisma.list.aggregate({
+          where: { ...tenantWhere(tenant), boardId },
+          _max: { updatedAt: true },
+        }),
+        prisma.card.aggregate({
+          where: { ...tenantWhere(tenant), boardId },
+          _max: { updatedAt: true },
+        }),
+      ])
+      .then(([lists, cards, listVersion, cardVersion]) => ({
+        lists,
+        cards,
+        version: new Date(
+          Math.max(
+            listVersion._max.updatedAt?.getTime() ?? 0,
+            cardVersion._max.updatedAt?.getTime() ?? 0,
+          ),
+        ),
+      }));
   },
 };

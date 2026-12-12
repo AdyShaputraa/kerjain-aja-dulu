@@ -12,8 +12,11 @@ import type {
   BoardListFilters,
   BoardRecord,
   BoardServiceRepository,
+  BoardSnapshotContent,
   BoardWithFavoriteRecord,
   CreateBoardRecordInput,
+  SnapshotCardRecord,
+  SnapshotListRecord,
   UpdateBoardRecordInput,
 } from "./board.repository.js";
 
@@ -34,6 +37,18 @@ export interface BoardServiceDeps {
   now?: () => Date;
 }
 
+export interface BoardSnapshot {
+  board: BoardWithFavoriteRecord;
+  lists: SnapshotListRecord[];
+  cards: SnapshotCardRecord[];
+  version: string;
+  etag: string;
+}
+
+function snapshotVersion(board: BoardRecord, content: BoardSnapshotContent): Date {
+  return new Date(Math.max(board.updatedAt.getTime(), content.version.getTime()));
+}
+
 export interface BoardService {
   list(
     context: AuthContext,
@@ -41,6 +56,7 @@ export interface BoardService {
     filters: BoardListFilters,
   ): Promise<BoardWithFavoriteRecord[]>;
   get(context: AuthContext, boardId: string): Promise<BoardWithFavoriteRecord>;
+  snapshot(context: AuthContext, boardId: string): Promise<BoardSnapshot>;
   create(
     context: AuthContext,
     projectId: string,
@@ -114,6 +130,23 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
       await deps.authorizer.authorize(context, board.projectId, "content:read");
 
       return board;
+    },
+
+    async snapshot(context, boardId) {
+      const board = await loadBoard(context, boardId);
+
+      await deps.authorizer.authorize(context, board.projectId, "content:read");
+
+      const content = await deps.repository.snapshotContent(context.tenant, boardId);
+      const version = snapshotVersion(board, content);
+
+      return {
+        board,
+        lists: content.lists,
+        cards: content.cards,
+        version: version.toISOString(),
+        etag: `"${board.id}-${version.getTime()}-${content.lists.length}-${content.cards.length}"`,
+      };
     },
 
     async create(context, projectId, input) {

@@ -9,8 +9,12 @@ import {
 } from "../../lib/contracts/boards.js";
 
 import type { AuthContext } from "../tenancy/tenant.service.js";
-import type { BoardWithFavoriteRecord } from "./board.repository.js";
-import type { BoardService } from "./board.service.js";
+import type {
+  BoardWithFavoriteRecord,
+  SnapshotCardRecord,
+  SnapshotListRecord,
+} from "./board.repository.js";
+import type { BoardService, BoardSnapshot } from "./board.service.js";
 import type { Request, Response } from "express";
 
 function publicBoard(board: BoardWithFavoriteRecord) {
@@ -28,9 +32,56 @@ function publicBoard(board: BoardWithFavoriteRecord) {
   };
 }
 
+function publicSnapshotList(list: SnapshotListRecord) {
+  return {
+    id: list.id,
+    boardId: list.boardId,
+    name: list.name,
+    position: list.position,
+    createdAt: list.createdAt.toISOString(),
+    updatedAt: list.updatedAt.toISOString(),
+  };
+}
+
+function publicSnapshotCard(card: SnapshotCardRecord) {
+  return {
+    id: card.id,
+    boardId: card.boardId,
+    listId: card.listId,
+    title: card.title,
+    position: card.position,
+    dueDate: card.dueDate?.toISOString() ?? null,
+    createdAt: card.createdAt.toISOString(),
+    updatedAt: card.updatedAt.toISOString(),
+  };
+}
+
+function publicSnapshot(snapshot: BoardSnapshot) {
+  return {
+    board: publicBoard(snapshot.board),
+    lists: snapshot.lists.map(publicSnapshotList),
+    cards: snapshot.cards.map(publicSnapshotCard),
+    version: snapshot.version,
+  };
+}
+
+function etagMatches(request: Request, etag: string): boolean {
+  const header = request.headers["if-none-match"];
+
+  if (typeof header !== "string") {
+    return false;
+  }
+
+  return header
+    .split(",")
+    .map((value) => value.trim())
+    .some((value) => value === etag || value === `W/${etag}` || value === "*");
+}
+
 export interface BoardController {
   list(context: AuthContext, request: Request, response: Response): Promise<void>;
   get(context: AuthContext, request: Request, response: Response): Promise<void>;
+  snapshot(context: AuthContext, request: Request, response: Response): Promise<void>;
   create(context: AuthContext, request: Request, response: Response): Promise<void>;
   update(context: AuthContext, request: Request, response: Response): Promise<void>;
   archive(context: AuthContext, request: Request, response: Response): Promise<void>;
@@ -56,6 +107,21 @@ export function createBoardController(service: BoardService): BoardController {
       const board = await service.get(context, boardId);
 
       response.status(200).json({ board: publicBoard(board) });
+    },
+
+    async snapshot(context, request, response) {
+      const { boardId } = boardParamsSchema.parse(request.params);
+      const snapshot = await service.snapshot(context, boardId);
+
+      response.setHeader("ETag", snapshot.etag);
+      response.setHeader("Cache-Control", "private, max-age=0, must-revalidate");
+
+      if (etagMatches(request, snapshot.etag)) {
+        response.status(304).send();
+        return;
+      }
+
+      response.status(200).json({ snapshot: publicSnapshot(snapshot) });
     },
 
     async create(context, request, response) {

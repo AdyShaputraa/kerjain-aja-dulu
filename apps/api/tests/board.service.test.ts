@@ -62,6 +62,7 @@ function createRepository(overrides: Partial<BoardServiceRepository> = {}): Boar
     setArchived: vi.fn(async (_tenant, _boardId, _userId, archivedAt) => board({ archivedAt })),
     setFavorite: vi.fn(async () => undefined),
     softDelete: vi.fn(async () => true),
+    snapshotContent: vi.fn(async () => ({ lists: [], cards: [], version: board().updatedAt })),
     ...overrides,
   };
 }
@@ -333,5 +334,65 @@ describe("board service", () => {
     const { service } = setup(repository);
 
     await expect(service.remove(context(), board().id)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("builds a board snapshot with a version from the newest item", async () => {
+    const newest = new Date("2026-03-01T12:00:00Z");
+    const repository = createRepository({
+      snapshotContent: vi.fn(async () => ({
+        lists: [
+          {
+            id: "bf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e",
+            boardId: board().id,
+            name: "Todo",
+            position: "i",
+            createdAt: new Date("2026-01-01T00:00:00Z"),
+            updatedAt: new Date("2026-01-02T00:00:00Z"),
+          },
+        ],
+        cards: [
+          {
+            id: "cf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e",
+            boardId: board().id,
+            listId: "bf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e",
+            title: "Ship it",
+            position: "i",
+            dueDate: null,
+            createdAt: new Date("2026-01-01T00:00:00Z"),
+            updatedAt: newest,
+          },
+        ],
+        version: newest,
+      })),
+    });
+    const { service, authorizer } = setup(repository);
+
+    const snapshot = await service.snapshot(context("viewer"), board().id);
+
+    expect(authorizer.authorize).toHaveBeenCalledWith(context("viewer"), projectId, "content:read");
+    expect(repository.snapshotContent).toHaveBeenCalledWith(tenant, board().id);
+    expect(snapshot.version).toBe(newest.toISOString());
+    expect(snapshot.etag).toBe(`"${board().id}-${newest.getTime()}-1-1"`);
+    expect(snapshot.lists).toHaveLength(1);
+    expect(snapshot.cards).toHaveLength(1);
+  });
+
+  it("uses the board timestamp for an empty snapshot and returns 404 when missing", async () => {
+    const repository = createRepository({
+      snapshotContent: vi.fn(async () => ({
+        lists: [],
+        cards: [],
+        version: new Date(0),
+      })),
+    });
+    const { service } = setup(repository);
+
+    const snapshot = await service.snapshot(context(), board().id);
+
+    expect(snapshot.version).toBe(board().updatedAt.toISOString());
+
+    vi.mocked(repository.findById).mockResolvedValue(null);
+
+    await expect(service.snapshot(context(), board().id)).rejects.toMatchObject({ status: 404 });
   });
 });
