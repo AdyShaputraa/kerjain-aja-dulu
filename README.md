@@ -294,7 +294,9 @@ Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN
 | `/team`                         | Manajemen anggota dan undangan (owner/admin).                 |
 | `/projects`                     | Daftar proyek aktif/arsip, favorit, dan pembuatan proyek.     |
 | `/projects/:projectId`          | Board dalam proyek, breadcrumb, favorit, dan pembuatan board. |
+| `/projects/:projectId/settings` | Edit project, arsip, favorit, dan override akses anggota.     |
 | `/boards/:boardId`              | Header board, breadcrumb, favorit, dan kanvas kosong.         |
+| `/boards/:boardId/settings`     | Edit board, background picker, arsip, dan favorit.            |
 
 - Access token disimpan di memori (bukan localStorage); refresh memakai cookie httpOnly dan otomatis dicoba saat halaman auth dibuka.
 - `kad_csrf` dibaca dari cookie atau dari respons login/refresh lalu dikirim sebagai `X-CSRF-Token`.
@@ -306,6 +308,9 @@ Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN
 - Navigasi `Proyek` menampilkan daftar proyek dari API dengan filter Aktif/Arsip, toggle favorit, skeleton loading, empty state dengan CTA, dan error state dengan retry.
 - Halaman project menampilkan breadcrumb, daftar board dengan filter arsip, toggle favorit proyek/board, serta dialog pembuatan board dan pemilihan background preset.
 - Halaman board menampilkan header berwarna preset, breadcrumb ke project, toggle favorit, dan kanvas kosong; list/card menyusul di epic E1.4.
+- Halaman settings project menyediakan edit nama/key/deskripsi, aksi arsip/pulihkan dengan konfirmasi, favorite, serta tabel akses anggota dengan override role untuk Owner/Admin. Viewer melihat form read-only.
+- Halaman settings board menyediakan edit nama/deskripsi, background picker visual dengan preset yang sama seperti API, aksi arsip/pulihkan, dan favorite. Form read-only bila role efektif Viewer.
+- Setiap perubahan menampilkan state saving, toast sukses, error problem+json, dan tetap mempertahankan konteks halaman.
 
 Test web mencakup login, validasi dan submit ganda, kekuatan password, registrasi + resend, verifikasi, reset tanpa token, dan callback OAuth:
 

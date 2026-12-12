@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, LogIn, Plus } from "lucide-react";
+import { Archive, LogIn, Plus, Settings } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -162,10 +162,18 @@ function ProjectBoardsView({ projectId }: { projectId: string }) {
             {project.description ?? t("noProjectDescription")}
           </p>
         </div>
-        <Button type="button" onClick={() => setCreateOpen(true)}>
-          <Plus aria-hidden="true" />
-          {t("create")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={`/projects/${project.id}/settings`}>
+              <Settings aria-hidden="true" />
+              {t("settings")}
+            </Link>
+          </Button>
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            <Plus aria-hidden="true" />
+            {t("create")}
+          </Button>
+        </div>
       </header>
 
       <p role="status" aria-live="polite" className="sr-only">
