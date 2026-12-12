@@ -32,6 +32,63 @@ export interface WorkspaceBoard {
   updatedAt: string;
 }
 
+export interface WorkspaceList {
+  id: string;
+  boardId: string;
+  name: string;
+  position: string;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceCard {
+  id: string;
+  boardId: string;
+  listId: string;
+  title: string;
+  description: string | null;
+  position: string;
+  dueDate: string | null;
+  createdById: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BoardSnapshot {
+  board: WorkspaceBoard;
+  lists: WorkspaceList[];
+  cards: WorkspaceCard[];
+  version: string;
+}
+
+export interface CreateListInput {
+  name: string;
+}
+
+export interface MoveListInput {
+  beforeId: string | null;
+  afterId: string | null;
+}
+
+export interface CreateCardInput {
+  title: string;
+  description?: string | null;
+  dueDate?: string | null;
+}
+
+export interface UpdateCardInput {
+  title?: string;
+  description?: string | null;
+  dueDate?: string | null;
+}
+
+export interface MoveCardInput {
+  listId: string;
+  beforeId: string | null;
+  afterId: string | null;
+}
+
 export interface CreateProjectInput {
   name: string;
   key: string;
@@ -77,6 +134,7 @@ export const workspaceKeys = {
   projectBoards: (projectId: string, archived: boolean) =>
     ["workspace", "project-boards", projectId, archived] as const,
   board: (boardId: string) => ["workspace", "board", boardId] as const,
+  boardSnapshot: (boardId: string) => ["workspace", "board", boardId, "snapshot"] as const,
 };
 
 const unauthorizedError = (): ApiError =>
@@ -239,6 +297,110 @@ export function fetchBoard(organizationId: string, boardId: string): Promise<Wor
     organizationId,
     `/api/v1/boards/${boardId}`,
   ).then((response) => response.board);
+}
+
+export function fetchBoardSnapshot(
+  organizationId: string,
+  boardId: string,
+): Promise<BoardSnapshot> {
+  return authenticatedRequest<{ snapshot: BoardSnapshot }>(
+    organizationId,
+    `/api/v1/boards/${boardId}/snapshot`,
+  ).then((response) => response.snapshot);
+}
+
+export function createList(
+  organizationId: string,
+  boardId: string,
+  input: CreateListInput,
+): Promise<WorkspaceList> {
+  return authenticatedRequest<{ list: WorkspaceList }>(
+    organizationId,
+    `/api/v1/boards/${boardId}/lists`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.list);
+}
+
+export function updateList(
+  organizationId: string,
+  listId: string,
+  input: CreateListInput,
+): Promise<WorkspaceList> {
+  return authenticatedRequest<{ list: WorkspaceList }>(organizationId, `/api/v1/lists/${listId}`, {
+    method: "PATCH",
+    body: input,
+  }).then((response) => response.list);
+}
+
+export function archiveList(organizationId: string, listId: string): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/lists/${listId}`, {
+    method: "DELETE",
+  });
+}
+
+export function moveList(
+  organizationId: string,
+  listId: string,
+  input: MoveListInput,
+): Promise<WorkspaceList> {
+  return authenticatedRequest<{ list: WorkspaceList }>(
+    organizationId,
+    `/api/v1/lists/${listId}/move`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.list);
+}
+
+export function createCard(
+  organizationId: string,
+  listId: string,
+  input: CreateCardInput,
+): Promise<WorkspaceCard> {
+  return authenticatedRequest<{ card: WorkspaceCard }>(
+    organizationId,
+    `/api/v1/lists/${listId}/cards`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.card);
+}
+
+export function updateCard(
+  organizationId: string,
+  cardId: string,
+  input: UpdateCardInput,
+): Promise<WorkspaceCard> {
+  return authenticatedRequest<{ card: WorkspaceCard }>(organizationId, `/api/v1/cards/${cardId}`, {
+    method: "PATCH",
+    body: input,
+  }).then((response) => response.card);
+}
+
+export function deleteCard(organizationId: string, cardId: string): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/cards/${cardId}`, {
+    method: "DELETE",
+  });
+}
+
+export function moveCard(
+  organizationId: string,
+  cardId: string,
+  input: MoveCardInput,
+): Promise<WorkspaceCard> {
+  return authenticatedRequest<{ card: WorkspaceCard }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/move`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.card);
 }
 
 export function createBoard(

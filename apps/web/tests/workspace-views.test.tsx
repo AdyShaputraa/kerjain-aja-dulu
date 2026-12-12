@@ -6,21 +6,34 @@ import { ApiError } from "@/lib/api/client";
 
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 
-const { useProjects, useProjectBoards, useBoard, useProject, useWorkspaceMutations, toastSuccess } =
-  vi.hoisted(() => ({
-    useProjects: vi.fn(),
-    useProjectBoards: vi.fn(),
-    useBoard: vi.fn(),
-    useProject: vi.fn(),
-    useWorkspaceMutations: vi.fn(),
-    toastSuccess: vi.fn(),
-  }));
+const {
+  useProjects,
+  useProjectBoards,
+  useBoard,
+  useBoardSnapshot,
+  useBoardMutations,
+  useProject,
+  useProjectAccess,
+  useWorkspaceMutations,
+  toastSuccess,
+} = vi.hoisted(() => ({
+  useProjects: vi.fn(),
+  useProjectBoards: vi.fn(),
+  useBoard: vi.fn(),
+  useBoardSnapshot: vi.fn(),
+  useBoardMutations: vi.fn(),
+  useProject: vi.fn(),
+  useProjectAccess: vi.fn(),
+  useWorkspaceMutations: vi.fn(),
+  toastSuccess: vi.fn(),
+}));
 
 vi.mock("@/lib/workspace/use-workspace", () => ({
   useProjects,
   useProjectBoards,
   useBoard,
   useProject,
+  useProjectAccess,
   useWorkspaceMutations,
   BOARD_BACKGROUND_CLASSES: {
     ocean: "bg-ocean",
@@ -30,6 +43,11 @@ vi.mock("@/lib/workspace/use-workspace", () => ({
     slate: "bg-slate",
     sand: "bg-sand",
   },
+}));
+
+vi.mock("@/lib/board/use-board", () => ({
+  useBoardSnapshot,
+  useBoardMutations,
 }));
 
 vi.mock("sonner", () => ({
@@ -108,6 +126,29 @@ function workspaceMutations() {
     updateBoard: mutation(),
     archiveBoard: mutation(),
     favoriteBoard: mutation(),
+  };
+}
+
+function boardMutations() {
+  return {
+    moveCard: mutation(),
+    moveList: mutation(),
+    createList: mutation(),
+    updateList: mutation(),
+    archiveList: mutation(),
+    createCard: mutation(),
+    updateCard: mutation(),
+    deleteCard: mutation(),
+  };
+}
+
+function emptySnapshot(overrides: Record<string, unknown> = {}) {
+  return {
+    board,
+    lists: [],
+    cards: [],
+    version: "2026-01-01T00:00:00.000Z",
+    ...overrides,
   };
 }
 
@@ -297,7 +338,24 @@ describe("BoardView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useWorkspaceMutations.mockReturnValue(workspaceMutations());
+    useBoardMutations.mockReturnValue(boardMutations());
     useProject.mockReturnValue(result({ project }));
+    useProjectAccess.mockReturnValue(
+      result({
+        members: [
+          {
+            userId: "user-member",
+            email: "member@acme.test",
+            name: "Member",
+            organizationRole: "member",
+            overrideRole: null,
+            effectiveRole: "member",
+            source: "organization",
+          },
+        ],
+      }),
+    );
+    useBoardSnapshot.mockReturnValue(result({ snapshot: emptySnapshot() }));
   });
 
   it("renders the board header and empty canvas", () => {
@@ -311,6 +369,62 @@ describe("BoardView", () => {
       "href",
       "/projects/project-1",
     );
+  });
+
+  it("offers a first-list action to editors but not viewers", () => {
+    useBoard.mockReturnValue(result({ board }));
+
+    const { unmount } = renderWithIntl(<BoardView boardId={board.id} />);
+
+    expect(screen.getByRole("button", { name: "Tambah list" })).toBeInTheDocument();
+    unmount();
+
+    useProjectAccess.mockReturnValue(
+      result({
+        members: [
+          {
+            userId: "user-member",
+            email: "member@acme.test",
+            name: "Member",
+            organizationRole: "viewer",
+            overrideRole: null,
+            effectiveRole: "viewer",
+            source: "organization",
+          },
+        ],
+      }),
+    );
+
+    renderWithIntl(<BoardView boardId={board.id} />);
+
+    expect(screen.queryByRole("button", { name: "Tambah list" })).not.toBeInTheDocument();
+  });
+
+  it("shows a retryable snapshot error without losing the board context", async () => {
+    const refetchSnapshot = vi.fn();
+    useBoard.mockReturnValue(result({ board }));
+    useBoardSnapshot.mockReturnValue(
+      result({
+        snapshot: undefined,
+        isError: true,
+        error: new ApiError({
+          type: "about:blank",
+          title: "Server Error",
+          status: 500,
+          detail: "Boom",
+          instance: "/api/v1/boards/board-1/snapshot",
+          requestId: "test",
+        }),
+        refetch: refetchSnapshot,
+      }),
+    );
+
+    renderWithIntl(<BoardView boardId={board.id} />);
+
+    expect(screen.getByRole("heading", { name: "Roadmap", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Gagal memuat list dan card");
+    await userEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+    expect(refetchSnapshot).toHaveBeenCalled();
   });
 
   it("shows a retryable error state", async () => {

@@ -267,6 +267,20 @@ Board adalah kanvas visual di dalam project. Board selalu mewarisi organisasi da
 - `DELETE /:id` melakukan soft delete untuk Member ke atas.
 - Event yang dicatat: `board.created`, `board.updated`, `board.archived`, `board.favorited`, dan `board.deleted`, tanpa PII.
 
+### List dan Card
+
+List adalah kolom pada board dan Card adalah unit kerja di dalamnya. Keduanya memakai fractional index server-side sehingga reorder tidak merenomor seluruh koleksi.
+
+- `GET/POST /api/v1/boards/:boardId/lists` dan `PATCH/DELETE /api/v1/lists/:listId` untuk CRUD list. `POST /api/v1/lists/:listId/move` menerima `beforeId` dan/atau `afterId`; keduanya opsional dan tanpa bound berarti pindah ke akhir.
+- `GET/POST /api/v1/lists/:listId/cards`, `PATCH/DELETE /api/v1/cards/:cardId`, dan `POST /api/v1/cards/:cardId/move` untuk CRUD card serta pindah antar list.
+- Nama list 1-80 karakter. Judul card 1-200 karakter, deskripsi maksimal 5000 karakter, dan `dueDate` berupa ISO 8601 atau `null`.
+- Posisi dihitung dari `beforeId`/`afterId`. Tabrakan posisi ditangani dengan retry transaksi, pengecekan tetangga, dan rebalance otomatis bila ruang antar posisi habis.
+- Card hanya dapat dipindah ke list pada board yang sama. List dan card yang diarsipkan/dihapus tidak muncul di snapshot maupun daftar aktif.
+- Event yang dicatat: `list.created`, `list.updated`, `list.moved`, `list.archived`, `card.created`, `card.updated`, `card.moved`, dan `card.deleted`, tanpa PII.
+- `GET /api/v1/boards/:boardId/snapshot` mengembalikan board, list aktif, dan card aktif dengan field minimal untuk render. Endpoint memakai dua query batch (tanpa N+1), index `(board_id, list_id, position)`, serta `ETag`/`If-None-Match` untuk revalidasi TanStack Query. Board 500 card diuji tetap di bawah 2 detik.
+
+Kanvas board di web mendukung drag-and-drop dengan `@dnd-kit` dan optimistic update TanStack Query. Saat request gagal, posisi card/list dikembalikan ke snapshot sebelumnya dan toast error ditampilkan. Pengguna keyboard dapat memakai panah untuk berpindah card/list, `M` untuk mode pindah, `Enter` untuk menyimpan, dan `Escape` untuk batal; hasil move diumumkan lewat live region dan dialog shortcut tersedia dari toolbar board.
+
 ### OAuth
 
 Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan state cookie berumur 10 menit.
@@ -282,21 +296,21 @@ Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan 
 
 Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN:
 
-| Route                           | Isi                                                           |
-| ------------------------------- | ------------------------------------------------------------- |
-| `/login`                        | Login email/password, tombol Google/GitHub, link reset.       |
-| `/register`                     | Registrasi, indikator kekuatan password, notice verifikasi.   |
-| `/forgot-password`              | Permintaan tautan reset dengan respons generik.               |
-| `/reset-password?token=...`     | Password baru dan konfirmasi.                                 |
-| `/verify-email?token=...`       | Verifikasi otomatis, state sukses/gagal, kirim ulang.         |
-| `/auth/callback`                | Menyelesaikan sesi OAuth lalu redirect ke dashboard.          |
-| `/invitations/accept?token=...` | Detail undangan dan penerimaan untuk akun baru/lama.          |
-| `/team`                         | Manajemen anggota dan undangan (owner/admin).                 |
-| `/projects`                     | Daftar proyek aktif/arsip, favorit, dan pembuatan proyek.     |
-| `/projects/:projectId`          | Board dalam proyek, breadcrumb, favorit, dan pembuatan board. |
-| `/projects/:projectId/settings` | Edit project, arsip, favorit, dan override akses anggota.     |
-| `/boards/:boardId`              | Header board, breadcrumb, favorit, dan kanvas kosong.         |
-| `/boards/:boardId/settings`     | Edit board, background picker, arsip, dan favorit.            |
+| Route                           | Isi                                                             |
+| ------------------------------- | --------------------------------------------------------------- |
+| `/login`                        | Login email/password, tombol Google/GitHub, link reset.         |
+| `/register`                     | Registrasi, indikator kekuatan password, notice verifikasi.     |
+| `/forgot-password`              | Permintaan tautan reset dengan respons generik.                 |
+| `/reset-password?token=...`     | Password baru dan konfirmasi.                                   |
+| `/verify-email?token=...`       | Verifikasi otomatis, state sukses/gagal, kirim ulang.           |
+| `/auth/callback`                | Menyelesaikan sesi OAuth lalu redirect ke dashboard.            |
+| `/invitations/accept?token=...` | Detail undangan dan penerimaan untuk akun baru/lama.            |
+| `/team`                         | Manajemen anggota dan undangan (owner/admin).                   |
+| `/projects`                     | Daftar proyek aktif/arsip, favorit, dan pembuatan proyek.       |
+| `/projects/:projectId`          | Board dalam proyek, breadcrumb, favorit, dan pembuatan board.   |
+| `/projects/:projectId/settings` | Edit project, arsip, favorit, dan override akses anggota.       |
+| `/boards/:boardId`              | Kanvas board: list, card, drag-and-drop, dan navigasi keyboard. |
+| `/boards/:boardId/settings`     | Edit board, background picker, arsip, dan favorit.              |
 
 - Access token disimpan di memori (bukan localStorage); refresh memakai cookie httpOnly dan otomatis dicoba saat halaman auth dibuka.
 - `kad_csrf` dibaca dari cookie atau dari respons login/refresh lalu dikirim sebagai `X-CSRF-Token`.
