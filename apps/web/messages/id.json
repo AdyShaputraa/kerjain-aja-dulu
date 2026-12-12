@@ -93,5 +93,118 @@
     "title": "Halaman tidak ditemukan",
     "description": "Alamat yang dibuka tidak tersedia atau sudah dipindahkan.",
     "backHome": "Kembali ke beranda"
+  },
+  "Auth": {
+    "tagline": "Masuk untuk melanjutkan pekerjaan tim.",
+    "common": {
+      "email": "Email",
+      "password": "Password",
+      "confirmPassword": "Konfirmasi password",
+      "name": "Nama",
+      "optional": "Opsional",
+      "showPassword": "Tampilkan password",
+      "hidePassword": "Sembunyikan password",
+      "backHome": "Kembali ke beranda",
+      "mismatch": "Konfirmasi password tidak sama."
+    },
+    "login": {
+      "title": "Masuk ke workspace",
+      "subtitle": "Gunakan email dan password akun kamu.",
+      "submit": "Masuk",
+      "submitting": "Memproses…",
+      "forgot": "Lupa password?",
+      "noAccount": "Belum punya akun?",
+      "register": "Daftar",
+      "or": "atau lanjutkan dengan",
+      "google": "Google",
+      "github": "GitHub"
+    },
+    "register": {
+      "title": "Buat akun",
+      "subtitle": "Gunakan email dengan domain yang diizinkan organisasi.",
+      "submit": "Daftar",
+      "submitting": "Mendaftar…",
+      "hasAccount": "Sudah punya akun?",
+      "login": "Masuk",
+      "successTitle": "Cek email kamu",
+      "successDescription": "Kami mengirim tautan verifikasi ke {email}. Tautan berlaku 24 jam.",
+      "resend": "Kirim ulang email",
+      "resendSuccess": "Email verifikasi dikirim ulang.",
+      "passwordHint": "Minimal 12 karakter dengan kombinasi huruf, angka, dan simbol."
+    },
+    "forgot": {
+      "title": "Lupa password",
+      "subtitle": "Masukkan email dan kami akan mengirim tautan reset.",
+      "submit": "Kirim tautan reset",
+      "submitting": "Mengirim…",
+      "successTitle": "Periksa email kamu",
+      "successDescription": "Jika email terdaftar, tautan reset sudah dikirim. Tautan berlaku 30 menit.",
+      "backToLogin": "Kembali ke login"
+    },
+    "reset": {
+      "title": "Atur password baru",
+      "subtitle": "Buat password baru untuk akun kamu.",
+      "submit": "Simpan password",
+      "submitting": "Menyimpan…",
+      "successTitle": "Password diperbarui",
+      "successDescription": "Semua sesi lama sudah dicabut. Silakan masuk dengan password baru.",
+      "backToLogin": "Masuk",
+      "missingToken": "Tautan reset tidak valid atau sudah kedaluwarsa."
+    },
+    "verify": {
+      "title": "Verifikasi email",
+      "verifying": "Memverifikasi tautan…",
+      "successTitle": "Email terverifikasi",
+      "successDescription": "Akun kamu aktif. Silakan masuk ke workspace.",
+      "errorTitle": "Verifikasi gagal",
+      "errorDescription": "Tautan tidak valid atau sudah kedaluwarsa. Minta email verifikasi baru.",
+      "emailLabel": "Email",
+      "resend": "Kirim ulang verifikasi",
+      "resending": "Mengirim…",
+      "resendSuccess": "Jika akun belum terverifikasi, email baru sudah dikirim.",
+      "missingToken": "Token verifikasi tidak ditemukan di tautan.",
+      "login": "Ke halaman login"
+    },
+    "callback": {
+      "title": "Menyelesaikan login",
+      "description": "Sebentar, kami menyiapkan sesi kamu.",
+      "errorTitle": "Login gagal",
+      "errorDescription": "Sesi OAuth tidak dapat diselesaikan. Coba lagi.",
+      "login": "Kembali ke login"
+    },
+    "passwordStrength": {
+      "label": "Kekuatan password",
+      "weak": "Lemah",
+      "fair": "Cukup",
+      "good": "Baik",
+      "strong": "Kuat"
+    },
+    "errors": {
+      "generic": "Terjadi kesalahan. Coba lagi.",
+      "network": "Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.",
+      "VALIDATION_ERROR": "Periksa kembali data yang kamu masukkan.",
+      "INVALID_CREDENTIALS": "Email atau password salah.",
+      "EMAIL_NOT_VERIFIED": "Verifikasi email dulu sebelum masuk.",
+      "EMAIL_DOMAIN_NOT_ALLOWED": "Domain email ini tidak diizinkan.",
+      "EMAIL_ALREADY_REGISTERED": "Email sudah terdaftar. Coba masuk atau reset password.",
+      "EMAIL_DELIVERY_FAILED": "Email verifikasi gagal dikirim. Coba lagi.",
+      "INVALID_VERIFICATION_TOKEN": "Tautan verifikasi tidak valid atau kedaluwarsa.",
+      "INVALID_RESET_TOKEN": "Tautan reset tidak valid atau kedaluwarsa.",
+      "PASSWORD_NOT_SET": "Akun ini tidak memakai password. Gunakan reset password.",
+      "INVALID_CURRENT_PASSWORD": "Password lama salah.",
+      "RATE_LIMITED": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
+      "INVALID_CSRF_TOKEN": "Sesi keamanan tidak valid. Muat ulang halaman.",
+      "UNAUTHENTICATED": "Kamu perlu masuk terlebih dahulu.",
+      "OAUTH_NOT_CONFIGURED": "Provider login ini belum dikonfigurasi.",
+      "INVALID_OAUTH_STATE": "Sesi OAuth tidak valid. Coba lagi."
+    },
+    "meta": {
+      "login": "Masuk",
+      "register": "Daftar",
+      "forgot": "Lupa password",
+      "reset": "Reset password",
+      "verify": "Verifikasi email",
+      "callback": "Menyelesaikan login"
+    }
   }
 }

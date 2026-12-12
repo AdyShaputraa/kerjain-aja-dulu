@@ -37,6 +37,7 @@ export const serverEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: optionalString,
   GITHUB_CLIENT_ID: optionalString,
   GITHUB_CLIENT_SECRET: optionalString,
+  COOKIE_DOMAIN: optionalString,
   S3_ENDPOINT: z.url(),
   S3_REGION: z.string().min(1).default("us-east-1"),
   S3_BUCKET: z.string().min(1),

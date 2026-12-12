@@ -96,6 +96,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
 
     return createAuthController(service, {
       secureCookies: env.NODE_ENV === "production",
+      cookieDomain: env.COOKIE_DOMAIN,
       oauthClients,
       webUrl: env.APP_URL,
       apiPublicUrl: env.API_PUBLIC_URL,

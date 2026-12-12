@@ -2,6 +2,7 @@
 
 import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,9 +13,27 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useRouter } from "@/i18n/navigation";
+import { logout } from "@/lib/auth/session";
 
 function UserMenu() {
   const t = useTranslations("AppShell");
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleLogout() {
+    if (signingOut) {
+      return;
+    }
+
+    setSigningOut(true);
+
+    try {
+      await logout();
+    } finally {
+      router.replace("/login");
+    }
+  }
 
   return (
     <DropdownMenu>
@@ -52,7 +71,7 @@ function UserMenu() {
           {t("settings")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive">
+        <DropdownMenuItem variant="destructive" disabled={signingOut} onSelect={handleLogout}>
           <LogOut aria-hidden="true" />
           {t("logout")}
         </DropdownMenuItem>

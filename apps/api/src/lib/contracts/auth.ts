@@ -56,6 +56,7 @@ export const loginResponseSchema = z.object({
   accessToken: z.string(),
   tokenType: z.literal("Bearer"),
   expiresIn: z.number().int(),
+  csrfToken: z.string(),
   user: authUserSchema,
 });
 
@@ -81,6 +82,7 @@ export const refreshResponseSchema = z.object({
   accessToken: z.string(),
   tokenType: z.literal("Bearer"),
   expiresIn: z.number().int(),
+  csrfToken: z.string(),
 });
 
 export const forgotPasswordRequestSchema = z.object({
