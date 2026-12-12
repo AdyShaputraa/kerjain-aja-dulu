@@ -30,6 +30,12 @@ import {
   updateBoardRequestSchema,
 } from "../../lib/contracts/boards.js";
 import {
+  cardAssigneeSchema,
+  cardDetailResponseSchema,
+  setAssigneesRequestSchema,
+  subtaskSchema,
+} from "../../lib/contracts/card-details.js";
+import {
   cardCollectionResponseSchema,
   cardResponseSchema,
   cardSchema,
@@ -37,6 +43,21 @@ import {
   moveCardRequestSchema,
   updateCardRequestSchema,
 } from "../../lib/contracts/cards.js";
+import {
+  checklistCollectionResponseSchema,
+  checklistItemResponseSchema,
+  checklistItemSchema,
+  createChecklistItemRequestSchema,
+  moveChecklistItemRequestSchema,
+  updateChecklistItemRequestSchema,
+} from "../../lib/contracts/checklists.js";
+import {
+  createLabelRequestSchema,
+  labelCollectionResponseSchema,
+  labelResponseSchema,
+  labelSchema,
+  updateLabelRequestSchema,
+} from "../../lib/contracts/labels.js";
 import {
   createListRequestSchema,
   listCollectionResponseSchema,
@@ -75,6 +96,10 @@ import {
   setProjectAccessRequestSchema,
   updateProjectRequestSchema,
 } from "../../lib/contracts/projects.js";
+import {
+  createSubtaskRequestSchema,
+  updateSubtaskRequestSchema,
+} from "../../lib/contracts/subtasks.js";
 import { z } from "../../lib/zod.js";
 
 import {
@@ -224,6 +249,46 @@ const cardCollectionResponse = registry.register(
 const createCardRequest = registry.register("CreateCardRequest", createCardRequestSchema);
 const updateCardRequest = registry.register("UpdateCardRequest", updateCardRequestSchema);
 const moveCardRequest = registry.register("MoveCardRequest", moveCardRequestSchema);
+const cardDetailResponse = registry.register("CardDetailResponse", cardDetailResponseSchema);
+const setAssigneesRequest = registry.register("SetAssigneesRequest", setAssigneesRequestSchema);
+registry.register("CardAssignee", cardAssigneeSchema);
+registry.register("Subtask", subtaskSchema);
+registry.register("Label", labelSchema);
+const labelResponse = registry.register("LabelResponse", labelResponseSchema);
+const labelCollectionResponse = registry.register(
+  "LabelCollectionResponse",
+  labelCollectionResponseSchema,
+);
+const createLabelRequest = registry.register("CreateLabelRequest", createLabelRequestSchema);
+const updateLabelRequest = registry.register("UpdateLabelRequest", updateLabelRequestSchema);
+registry.register("ChecklistItem", checklistItemSchema);
+const checklistItemResponse = registry.register(
+  "ChecklistItemResponse",
+  checklistItemResponseSchema,
+);
+const checklistCollectionResponse = registry.register(
+  "ChecklistCollectionResponse",
+  checklistCollectionResponseSchema,
+);
+const createChecklistItemRequest = registry.register(
+  "CreateChecklistItemRequest",
+  createChecklistItemRequestSchema,
+);
+const updateChecklistItemRequest = registry.register(
+  "UpdateChecklistItemRequest",
+  updateChecklistItemRequestSchema,
+);
+const moveChecklistItemRequest = registry.register(
+  "MoveChecklistItemRequest",
+  moveChecklistItemRequestSchema,
+);
+const createSubtaskRequest = registry.register("CreateSubtaskRequest", createSubtaskRequestSchema);
+const updateSubtaskRequest = registry.register("UpdateSubtaskRequest", updateSubtaskRequestSchema);
+const subtaskResponse = registry.register("SubtaskResponse", z.object({ subtask: subtaskSchema }));
+const subtaskCollectionResponse = registry.register(
+  "SubtaskCollectionResponse",
+  z.object({ subtasks: z.array(subtaskSchema) }),
+);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -2190,6 +2255,167 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "get",
+  path: "/api/v1/cards/{cardId}",
+  tags: ["Card details"],
+  summary: "Read a card with its details",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Returns the card with its labels, assignees, checklist items, and one-level subtasks. Viewer roles can read.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The card detail.",
+      content: {
+        "application/json": { schema: cardDetailResponse },
+      },
+    },
+    400: {
+      description: "The card id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found, is deleted, or its list is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/v1/cards/{cardId}/assignees",
+  tags: ["Card details"],
+  summary: "Replace the assignees of a card",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Replaces the assignee set in one request. Every user must be an active member of the organization.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: setAssigneesRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The updated card detail.",
+      content: {
+        "application/json": { schema: cardDetailResponse },
+      },
+    },
+    400: {
+      description: "A user is not an active member or the payload is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/assignees/{userId}",
+  tags: ["Card details"],
+  summary: "Add an assignee to a card",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid(), userId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The updated card detail.",
+      content: {
+        "application/json": { schema: cardDetailResponse },
+      },
+    },
+    400: {
+      description: "The user is not an active member.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/cards/{cardId}/assignees/{userId}",
+  tags: ["Card details"],
+  summary: "Remove an assignee from a card",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid(), userId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The updated card detail.",
+      content: {
+        "application/json": { schema: cardDetailResponse },
+      },
+    },
+    400: {
+      description: "The card or user id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
   method: "patch",
   path: "/api/v1/cards/{cardId}",
   tags: ["Cards"],
@@ -2311,6 +2537,619 @@ registry.registerPath({
     },
     404: {
       description: "The card was not found or is already deleted.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/boards/{boardId}/labels",
+  tags: ["Labels"],
+  summary: "List labels on a board",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Labels ordered by name.",
+      content: {
+        "application/json": { schema: labelCollectionResponse },
+      },
+    },
+    400: {
+      description: "The board id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/boards/{boardId}/labels",
+  tags: ["Labels"],
+  summary: "Create a board label",
+  security: [{ bearerAuth: [] }],
+  description: "Members and above can create labels. Names are unique per board.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: createLabelRequest },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The label was created.",
+      content: {
+        "application/json": { schema: labelResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot manage labels on this board.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "A label with this name already exists on the board.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/labels/{labelId}",
+  tags: ["Labels"],
+  summary: "Rename or recolor a label",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ labelId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: updateLabelRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The label was updated.",
+      content: {
+        "application/json": { schema: labelResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot manage this label.",
+      content: problemContent,
+    },
+    404: {
+      description: "The label was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "A label with this name already exists on the board.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/labels/{labelId}",
+  tags: ["Labels"],
+  summary: "Delete a label",
+  security: [{ bearerAuth: [] }],
+  description: "Deleting a label removes it from every card on the board.",
+  request: {
+    params: z.object({ labelId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The label was deleted.",
+    },
+    400: {
+      description: "The label id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot manage this label.",
+      content: problemContent,
+    },
+    404: {
+      description: "The label was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/labels/{labelId}",
+  tags: ["Labels"],
+  summary: "Assign a label to a card",
+  security: [{ bearerAuth: [] }],
+  description: "The label and card must belong to the same board.",
+  request: {
+    params: z.object({ cardId: z.uuid(), labelId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The label was assigned.",
+    },
+    400: {
+      description: "The label belongs to another board.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card or label was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/cards/{cardId}/labels/{labelId}",
+  tags: ["Labels"],
+  summary: "Remove a label from a card",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid(), labelId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The label was removed.",
+    },
+    400: {
+      description: "The label belongs to another board.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card or label was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/cards/{cardId}/checklist-items",
+  tags: ["Checklists"],
+  summary: "List the checklist of a card",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Checklist items ordered by fractional position.",
+      content: {
+        "application/json": { schema: checklistCollectionResponse },
+      },
+    },
+    400: {
+      description: "The card id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found or its list is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/checklist-items",
+  tags: ["Checklists"],
+  summary: "Add a checklist item",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: createChecklistItemRequest },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The checklist item was created.",
+      content: {
+        "application/json": { schema: checklistItemResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found or its list is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/checklist-items/{itemId}",
+  tags: ["Checklists"],
+  summary: "Update or toggle a checklist item",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ itemId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: updateChecklistItemRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The checklist item was updated.",
+      content: {
+        "application/json": { schema: checklistItemResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The checklist item was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/checklist-items/{itemId}/move",
+  tags: ["Checklists"],
+  summary: "Reorder a checklist item",
+  security: [{ bearerAuth: [] }],
+  description: "Computes a fractional position from beforeId and/or afterId.",
+  request: {
+    params: z.object({ itemId: z.uuid() }),
+    body: {
+      required: false,
+      content: {
+        "application/json": { schema: moveChecklistItemRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The checklist item was moved.",
+      content: {
+        "application/json": { schema: checklistItemResponse },
+      },
+    },
+    400: {
+      description: "The move bounds are invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The checklist item was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "No fractional position is available.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/checklist-items/{itemId}",
+  tags: ["Checklists"],
+  summary: "Delete a checklist item",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ itemId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The checklist item was deleted.",
+    },
+    400: {
+      description: "The item id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The checklist item was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/cards/{cardId}/subtasks",
+  tags: ["Subtasks"],
+  summary: "List the subtasks of a card",
+  security: [{ bearerAuth: [] }],
+  description: "Returns one-level child cards. A subtask cannot have its own subtasks.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Subtasks ordered by completion and creation date.",
+      content: {
+        "application/json": { schema: subtaskCollectionResponse },
+      },
+    },
+    400: {
+      description: "The card id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/subtasks",
+  tags: ["Subtasks"],
+  summary: "Create a subtask",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Creates a child card on the same board and organization. A subtask of a subtask is rejected.",
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: createSubtaskRequest },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The subtask was created.",
+      content: {
+        "application/json": { schema: subtaskResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation or the parent is a subtask.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot create content on this board.",
+      content: problemContent,
+    },
+    404: {
+      description: "The parent card was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/subtasks/{subtaskId}",
+  tags: ["Subtasks"],
+  summary: "Update or complete a subtask",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ subtaskId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: updateSubtaskRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The subtask was updated.",
+      content: {
+        "application/json": { schema: subtaskResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this subtask.",
+      content: problemContent,
+    },
+    404: {
+      description: "The subtask was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/subtasks/{subtaskId}",
+  tags: ["Subtasks"],
+  summary: "Delete a subtask",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ subtaskId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The subtask was deleted.",
+    },
+    400: {
+      description: "The subtask id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot delete this subtask.",
+      content: problemContent,
+    },
+    404: {
+      description: "The subtask was not found.",
       content: problemContent,
     },
     500: {

@@ -18,6 +18,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { CardDetailDialog } from "@/components/workspace/card-details/card-detail-dialog";
 import { workspaceErrorMessage } from "@/components/workspace/workspace-errors";
 import { cardsByList, moveBounds } from "@/lib/board/board-state";
 import { cn } from "@/lib/utils";
@@ -27,7 +28,7 @@ import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
 import { ListColumn } from "./list-column";
 
 import type { BoardMutations } from "@/lib/board/use-board";
-import type { BoardSnapshot, WorkspaceCard } from "@/lib/api/workspace";
+import type { BoardSnapshot, ProjectAccessMember, WorkspaceCard } from "@/lib/api/workspace";
 import type { DragEndEvent, DragStartEvent, UniqueIdentifier } from "@dnd-kit/core";
 import type { KeyboardEvent } from "react";
 
@@ -35,6 +36,7 @@ interface BoardCanvasProps {
   snapshot: BoardSnapshot;
   canEdit: boolean;
   mutations: BoardMutations;
+  members?: ProjectAccessMember[];
 }
 
 interface ActiveDrag {
@@ -57,7 +59,7 @@ function focusCard(cardId: string): void {
   document.querySelector<HTMLElement>(`[data-card-id="${cardId}"]`)?.focus();
 }
 
-function BoardCanvas({ snapshot, canEdit, mutations }: BoardCanvasProps) {
+function BoardCanvas({ snapshot, canEdit, mutations, members = [] }: BoardCanvasProps) {
   const t = useTranslations("BoardCanvas");
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -67,6 +69,7 @@ function BoardCanvas({ snapshot, canEdit, mutations }: BoardCanvasProps) {
   const [announcement, setAnnouncement] = useState("");
   const [tabbableCardId, setTabbableCardId] = useState<string | null>(null);
   const [moveMode, setMoveMode] = useState<MoveMode | null>(null);
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
   const grouped = cardsByList(snapshot);
   const allCards = snapshot.lists.flatMap((list) => grouped.get(list.id) ?? []);
   const effectiveTabbable =
@@ -494,6 +497,7 @@ function BoardCanvas({ snapshot, canEdit, mutations }: BoardCanvasProps) {
                 tabbableCardId={effectiveTabbable}
                 isMoveTarget={moveMode?.targetListId === list.id}
                 onFocusCard={setTabbableCardId}
+                onOpenCard={setOpenCardId}
               />
             ))}
           </SortableContext>
@@ -522,6 +526,21 @@ function BoardCanvas({ snapshot, canEdit, mutations }: BoardCanvasProps) {
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      {openCardId ? (
+        <CardDetailDialog
+          cardId={openCardId}
+          boardId={snapshot.board.id}
+          canEdit={canEdit}
+          members={members}
+          open
+          onOpenChange={(next) => {
+            if (!next) {
+              setOpenCardId(null);
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }

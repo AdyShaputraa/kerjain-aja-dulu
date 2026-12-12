@@ -9,14 +9,17 @@ import { createRequestLogger } from "./middleware/request-logger.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createBoardRouter } from "./modules/boards/board.routes.js";
 import { createCardRouter } from "./modules/cards/card.routes.js";
+import { createChecklistRouter } from "./modules/checklists/checklist.routes.js";
 import { docsRouter } from "./modules/docs/docs.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import { createInvitationRouter } from "./modules/invitations/invitation.routes.js";
+import { createLabelRouter } from "./modules/labels/label.routes.js";
 import { createListRouter } from "./modules/lists/list.routes.js";
 import { createMembershipRouter } from "./modules/memberships/membership.routes.js";
 import { createOrganizationRouter } from "./modules/organizations/organization.routes.js";
 import { createProjectAccessRouter } from "./modules/project-access/project-access.routes.js";
 import { createProjectRouter } from "./modules/projects/project.routes.js";
+import { createSubtaskRouter } from "./modules/subtasks/subtask.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 
 import type { Mailer } from "./lib/mailer.js";
@@ -91,6 +94,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1", createBoardRouter());
   app.use("/api/v1", createListRouter());
   app.use("/api/v1", createCardRouter());
+  app.use("/api/v1", createLabelRouter());
+  app.use("/api/v1", createChecklistRouter());
+  app.use("/api/v1", createSubtaskRouter());
   app.use("/api/v1/projects", createProjectAccessRouter());
   app.use("/api/v1/projects", createProjectRouter());
   app.use(notFoundHandler);

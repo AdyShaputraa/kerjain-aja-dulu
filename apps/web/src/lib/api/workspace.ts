@@ -55,6 +55,50 @@ export interface WorkspaceCard {
   updatedAt: string;
 }
 
+export interface WorkspaceLabel {
+  id: string;
+  boardId: string;
+  name: string;
+  color: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CardAssignee {
+  userId: string;
+  name: string | null;
+  email: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  cardId: string;
+  content: string;
+  position: string;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CardSubtask {
+  id: string;
+  title: string;
+  completedAt: string | null;
+  assignees: CardAssignee[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CardDetail extends WorkspaceCard {
+  parentCardId: string | null;
+  isSubtask: boolean;
+  completedAt: string | null;
+  labels: WorkspaceLabel[];
+  assignees: CardAssignee[];
+  checklistItems: ChecklistItem[];
+  subtasks: CardSubtask[];
+}
+
 export interface BoardSnapshot {
   board: WorkspaceBoard;
   lists: WorkspaceList[];
@@ -81,6 +125,36 @@ export interface UpdateCardInput {
   title?: string;
   description?: string | null;
   dueDate?: string | null;
+}
+
+export interface CreateLabelInput {
+  name: string;
+  color?: string;
+}
+
+export interface UpdateLabelInput {
+  name?: string;
+  color?: string;
+}
+
+export interface CreateChecklistItemInput {
+  content: string;
+}
+
+export interface UpdateChecklistItemInput {
+  content?: string;
+  completed?: boolean;
+}
+
+export interface CreateSubtaskInput {
+  title: string;
+  assigneeId?: string | null;
+}
+
+export interface UpdateSubtaskInput {
+  title?: string;
+  completed?: boolean;
+  assigneeId?: string | null;
 }
 
 export interface MoveCardInput {
@@ -135,6 +209,8 @@ export const workspaceKeys = {
     ["workspace", "project-boards", projectId, archived] as const,
   board: (boardId: string) => ["workspace", "board", boardId] as const,
   boardSnapshot: (boardId: string) => ["workspace", "board", boardId, "snapshot"] as const,
+  boardLabels: (boardId: string) => ["workspace", "board", boardId, "labels"] as const,
+  cardDetail: (cardId: string) => ["workspace", "card", cardId, "detail"] as const,
 };
 
 const unauthorizedError = (): ApiError =>
@@ -461,4 +537,178 @@ export function favoriteBoard(
       body: { favorite },
     },
   ).then((response) => response.board);
+}
+
+export function fetchCardDetail(organizationId: string, cardId: string): Promise<CardDetail> {
+  return authenticatedRequest<{ card: CardDetail }>(organizationId, `/api/v1/cards/${cardId}`).then(
+    (response) => response.card,
+  );
+}
+
+export function setCardAssignees(
+  organizationId: string,
+  cardId: string,
+  userIds: string[],
+): Promise<CardDetail> {
+  return authenticatedRequest<{ card: CardDetail }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/assignees`,
+    {
+      method: "PUT",
+      body: { userIds },
+    },
+  ).then((response) => response.card);
+}
+
+export function fetchBoardLabels(
+  organizationId: string,
+  boardId: string,
+): Promise<WorkspaceLabel[]> {
+  return authenticatedRequest<{ labels: WorkspaceLabel[] }>(
+    organizationId,
+    `/api/v1/boards/${boardId}/labels`,
+  ).then((response) => response.labels);
+}
+
+export function createLabel(
+  organizationId: string,
+  boardId: string,
+  input: CreateLabelInput,
+): Promise<WorkspaceLabel> {
+  return authenticatedRequest<{ label: WorkspaceLabel }>(
+    organizationId,
+    `/api/v1/boards/${boardId}/labels`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.label);
+}
+
+export function updateLabel(
+  organizationId: string,
+  labelId: string,
+  input: UpdateLabelInput,
+): Promise<WorkspaceLabel> {
+  return authenticatedRequest<{ label: WorkspaceLabel }>(
+    organizationId,
+    `/api/v1/labels/${labelId}`,
+    {
+      method: "PATCH",
+      body: input,
+    },
+  ).then((response) => response.label);
+}
+
+export function deleteLabel(organizationId: string, labelId: string): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/labels/${labelId}`, {
+    method: "DELETE",
+  });
+}
+
+export function assignCardLabel(
+  organizationId: string,
+  cardId: string,
+  labelId: string,
+): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/cards/${cardId}/labels/${labelId}`, {
+    method: "POST",
+  });
+}
+
+export function unassignCardLabel(
+  organizationId: string,
+  cardId: string,
+  labelId: string,
+): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/cards/${cardId}/labels/${labelId}`, {
+    method: "DELETE",
+  });
+}
+
+export function createChecklistItem(
+  organizationId: string,
+  cardId: string,
+  input: CreateChecklistItemInput,
+): Promise<ChecklistItem> {
+  return authenticatedRequest<{ item: ChecklistItem }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/checklist-items`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.item);
+}
+
+export function updateChecklistItem(
+  organizationId: string,
+  itemId: string,
+  input: UpdateChecklistItemInput,
+): Promise<ChecklistItem> {
+  return authenticatedRequest<{ item: ChecklistItem }>(
+    organizationId,
+    `/api/v1/checklist-items/${itemId}`,
+    {
+      method: "PATCH",
+      body: input,
+    },
+  ).then((response) => response.item);
+}
+
+export function deleteChecklistItem(organizationId: string, itemId: string): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/checklist-items/${itemId}`, {
+    method: "DELETE",
+  });
+}
+
+export function moveChecklistItem(
+  organizationId: string,
+  itemId: string,
+  input: MoveListInput,
+): Promise<ChecklistItem> {
+  return authenticatedRequest<{ item: ChecklistItem }>(
+    organizationId,
+    `/api/v1/checklist-items/${itemId}/move`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.item);
+}
+
+export function createSubtask(
+  organizationId: string,
+  cardId: string,
+  input: CreateSubtaskInput,
+): Promise<CardSubtask> {
+  return authenticatedRequest<{ subtask: CardSubtask }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/subtasks`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.subtask);
+}
+
+export function updateSubtask(
+  organizationId: string,
+  subtaskId: string,
+  input: UpdateSubtaskInput,
+): Promise<CardSubtask> {
+  return authenticatedRequest<{ subtask: CardSubtask }>(
+    organizationId,
+    `/api/v1/subtasks/${subtaskId}`,
+    {
+      method: "PATCH",
+      body: input,
+    },
+  ).then((response) => response.subtask);
+}
+
+export function deleteSubtask(organizationId: string, subtaskId: string): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/subtasks/${subtaskId}`, {
+    method: "DELETE",
+  });
 }

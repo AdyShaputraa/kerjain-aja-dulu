@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { CalendarDays, MoreHorizontal, Trash2 } from "lucide-react";
+import { CalendarDays, Maximize2, MoreHorizontal, Trash2 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -27,9 +27,10 @@ interface CardTileProps {
   tabbable: boolean;
   mutations: BoardMutations;
   onFocusCard(cardId: string): void;
+  onOpenCard(cardId: string): void;
 }
 
-function CardTile({ card, canEdit, tabbable, mutations, onFocusCard }: CardTileProps) {
+function CardTile({ card, canEdit, tabbable, mutations, onFocusCard, onOpenCard }: CardTileProps) {
   const t = useTranslations("BoardCanvas");
   const format = useFormatter();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -82,29 +83,50 @@ function CardTile({ card, canEdit, tabbable, mutations, onFocusCard }: CardTileP
           <p className="min-w-0 flex-1 text-sm leading-snug font-medium break-words">
             {card.title}
           </p>
-          {canEdit ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-7 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                  aria-label={t("cardActions", { title: card.title })}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onKeyDown={(event) => event.stopPropagation()}
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-                  <Trash2 aria-hidden="true" />
-                  {t("deleteCard")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+          <div className="flex shrink-0 items-center">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-7 text-muted-foreground opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+              aria-label={t("openCard", { title: card.title })}
+              onPointerDown={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenCard(card.id);
+              }}
+            >
+              <Maximize2 aria-hidden="true" />
+            </Button>
+            {canEdit ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    aria-label={t("cardActions", { title: card.title })}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
+                    <MoreHorizontal aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => onOpenCard(card.id)}>
+                    <Maximize2 aria-hidden="true" />
+                    {t("openCardMenu")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                    <Trash2 aria-hidden="true" />
+                    {t("deleteCard")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
         </div>
 
         {dueDate ? (

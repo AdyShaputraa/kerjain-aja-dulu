@@ -185,7 +185,12 @@ function BoardView({ boardId }: { boardId: string }) {
           onRetry={() => void snapshotQuery.refetch()}
         />
       ) : snapshot && snapshot.lists.length > 0 ? (
-        <BoardCanvas snapshot={snapshot} canEdit={canEdit} mutations={boardMutations} />
+        <BoardCanvas
+          snapshot={snapshot}
+          canEdit={canEdit}
+          mutations={boardMutations}
+          members={accessQuery.members}
+        />
       ) : (
         <EmptyState
           icon={LayoutDashboard}

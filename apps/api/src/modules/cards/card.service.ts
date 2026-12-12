@@ -2,6 +2,7 @@ import { AppError } from "../../lib/app-error.js";
 import { InvalidMoveBoundsError } from "../../lib/move-bounds.js";
 import { requireTenantResource } from "../tenancy/tenant-context.js";
 
+import type { SetAssigneesRequest } from "../../lib/contracts/card-details.js";
 import type {
   CreateCardRequest,
   MoveCardRequest,
@@ -11,6 +12,7 @@ import type { DomainEventName, DomainEventPublisher } from "../../lib/domain-eve
 import type { ProjectAuthorizer } from "../rbac/project-authorization.js";
 import type { AuthContext } from "../tenancy/tenant.service.js";
 import type {
+  CardDetailRecord,
   CardListRecord,
   CardMoveBounds,
   CardRecord,
@@ -29,10 +31,18 @@ export interface CardServiceDeps {
 
 export interface CardService {
   list(context: AuthContext, listId: string): Promise<CardRecord[]>;
+  detail(context: AuthContext, cardId: string): Promise<CardDetailRecord>;
   create(context: AuthContext, listId: string, input: CreateCardRequest): Promise<CardRecord>;
   update(context: AuthContext, cardId: string, input: UpdateCardRequest): Promise<CardRecord>;
   move(context: AuthContext, cardId: string, input: MoveCardRequest): Promise<CardRecord>;
   remove(context: AuthContext, cardId: string): Promise<void>;
+  setAssignees(
+    context: AuthContext,
+    cardId: string,
+    input: SetAssigneesRequest,
+  ): Promise<CardDetailRecord>;
+  addAssignee(context: AuthContext, cardId: string, userId: string): Promise<CardDetailRecord>;
+  removeAssignee(context: AuthContext, cardId: string, userId: string): Promise<CardDetailRecord>;
 }
 
 function normalizeOptionalText(value: string | null | undefined): string | null | undefined {
@@ -115,6 +125,29 @@ export function createCardService(deps: CardServiceDeps): CardService {
     return requireTenantResource(await deps.repository.findById(context.tenant, cardId));
   }
 
+  async function loadActiveCard(context: AuthContext, cardId: string): Promise<CardDetailRecord> {
+    const card = requireTenantResource(await deps.repository.findDetail(context.tenant, cardId));
+
+    if (card.listArchivedAt !== null) {
+      requireTenantResource(null);
+    }
+
+    return card;
+  }
+
+  async function requireAssignableMember(
+    context: AuthContext,
+    userId: string,
+    path: string,
+  ): Promise<void> {
+    if ((await deps.repository.findActiveMember(context.tenant, userId)) === null) {
+      throw new AppError(400, "Validation Error", "The assignee is not an active member.", {
+        code: "ASSIGNEE_NOT_MEMBER",
+        errors: [{ path, message: "Choose an active member of this organization." }],
+      });
+    }
+  }
+
   function publishEvent(
     name: DomainEventName,
     context: AuthContext,
@@ -148,6 +181,14 @@ export function createCardService(deps: CardServiceDeps): CardService {
       await deps.authorizer.authorize(context, list.projectId, "content:read");
 
       return deps.repository.list(context.tenant, listId);
+    },
+
+    async detail(context, cardId) {
+      const card = await loadActiveCard(context, cardId);
+
+      await deps.authorizer.authorize(context, card.projectId, "content:read");
+
+      return card;
     },
 
     async create(context, listId, input) {
@@ -209,6 +250,12 @@ export function createCardService(deps: CardServiceDeps): CardService {
         requireTenantResource(null);
       }
 
+      if (current.parentCardId !== null) {
+        throw new AppError(400, "Validation Error", "A subtask cannot be moved on the board.", {
+          code: "SUBTASK_NOT_MOVEABLE",
+        });
+      }
+
       await deps.authorizer.authorize(context, current.projectId, "content:update");
 
       const targetList = requireTenantResource(
@@ -266,6 +313,101 @@ export function createCardService(deps: CardServiceDeps): CardService {
       }
 
       publishEvent("card.deleted", context, current, current.projectId, {}, deletedAt);
+    },
+
+    async setAssignees(context, cardId, input) {
+      const current = await loadActiveCard(context, cardId);
+
+      await deps.authorizer.authorize(context, current.projectId, "content:update");
+
+      for (const userId of input.userIds) {
+        await requireAssignableMember(context, userId, "userIds");
+      }
+
+      const card = requireTenantResource(
+        await deps.repository.setAssignees(context.tenant, cardId, input.userIds),
+      );
+      const before = new Set(current.assignees.map((assignee) => assignee.userId));
+      const after = new Set(card.assignees.map((assignee) => assignee.userId));
+
+      for (const assignee of card.assignees) {
+        if (before.has(assignee.userId)) {
+          continue;
+        }
+
+        publishEvent(
+          "card.assignee_added",
+          context,
+          card,
+          current.projectId,
+          { userId: assignee.userId },
+          card.updatedAt,
+        );
+      }
+
+      for (const userId of before) {
+        if (after.has(userId)) {
+          continue;
+        }
+
+        publishEvent(
+          "card.assignee_removed",
+          context,
+          card,
+          current.projectId,
+          { userId },
+          card.updatedAt,
+        );
+      }
+
+      return card;
+    },
+
+    async addAssignee(context, cardId, userId) {
+      const current = await loadActiveCard(context, cardId);
+
+      await deps.authorizer.authorize(context, current.projectId, "content:update");
+      await requireAssignableMember(context, userId, "userId");
+
+      const card = requireTenantResource(
+        await deps.repository.addAssignee(context.tenant, cardId, userId),
+      );
+
+      if (!current.assignees.some((assignee) => assignee.userId === userId)) {
+        publishEvent(
+          "card.assignee_added",
+          context,
+          card,
+          current.projectId,
+          { userId },
+          card.updatedAt,
+        );
+      }
+
+      return card;
+    },
+
+    async removeAssignee(context, cardId, userId) {
+      const current = await loadActiveCard(context, cardId);
+
+      await deps.authorizer.authorize(context, current.projectId, "content:update");
+
+      const card = requireTenantResource(
+        await deps.repository.removeAssignee(context.tenant, cardId, userId),
+      );
+
+      if (current.assignees.some((assignee) => assignee.userId === userId)) {
+        publishEvent(
+          "card.assignee_removed",
+          context,
+          card,
+          current.projectId,
+          { userId },
+          card.updatedAt,
+        );
+      }
+
+      return card;
     },
   };
 }

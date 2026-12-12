@@ -1,7 +1,7 @@
 import { z } from "../zod.js";
 
 export const CARD_TITLE_MAX = 200;
-export const CARD_DESCRIPTION_MAX = 5000;
+export const CARD_DESCRIPTION_MAX = 20000;
 
 export const cardTitleSchema = z
   .string()
@@ -28,6 +28,9 @@ export const cardSchema = z.object({
   description: z.string().nullable(),
   position: z.string(),
   dueDate: z.string().nullable(),
+  parentCardId: z.uuid().nullable(),
+  isSubtask: z.boolean(),
+  completedAt: z.string().nullable(),
   createdById: z.uuid().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),

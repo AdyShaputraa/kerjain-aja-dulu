@@ -14,13 +14,62 @@ export interface CardRecord {
   id: string;
   boardId: string;
   listId: string;
+  parentCardId: string | null;
+  isSubtask: boolean;
   title: string;
   description: string | null;
   position: string;
   dueDate: Date | null;
+  completedAt: Date | null;
   createdById: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface CardAssigneeRecord {
+  userId: string;
+  name: string | null;
+  email: string;
+  createdAt: Date;
+}
+
+export interface CardLabelRecord {
+  id: string;
+  boardId: string;
+  name: string;
+  color: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CardChecklistItemRecord {
+  id: string;
+  cardId: string;
+  content: string;
+  position: string;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CardSubtaskRecord {
+  id: string;
+  title: string;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  assignees: CardAssigneeRecord[];
+}
+
+export interface CardDetailRecord extends CardWithListRecord {
+  labels: CardLabelRecord[];
+  assignees: CardAssigneeRecord[];
+  checklistItems: CardChecklistItemRecord[];
+  subtasks: CardSubtaskRecord[];
+}
+
+export interface CardMemberRecord {
+  userId: string;
 }
 
 export interface CardListRecord {
@@ -56,6 +105,23 @@ export interface CardServiceRepository {
   findList(tenant: TenantContext, listId: string): Promise<CardListRecord | null>;
   list(tenant: TenantContext, listId: string): Promise<CardRecord[]>;
   findById(tenant: TenantContext, cardId: string): Promise<CardWithListRecord | null>;
+  findDetail(tenant: TenantContext, cardId: string): Promise<CardDetailRecord | null>;
+  findActiveMember(tenant: TenantContext, userId: string): Promise<CardMemberRecord | null>;
+  setAssignees(
+    tenant: TenantContext,
+    cardId: string,
+    userIds: string[],
+  ): Promise<CardDetailRecord | null>;
+  addAssignee(
+    tenant: TenantContext,
+    cardId: string,
+    userId: string,
+  ): Promise<CardDetailRecord | null>;
+  removeAssignee(
+    tenant: TenantContext,
+    cardId: string,
+    userId: string,
+  ): Promise<CardDetailRecord | null>;
   create(
     tenant: TenantContext,
     list: CardListRecord,
@@ -80,14 +146,36 @@ const cardSelect = {
   id: true,
   boardId: true,
   listId: true,
+  parentCardId: true,
+  isSubtask: true,
   title: true,
   description: true,
   position: true,
   dueDate: true,
+  completedAt: true,
   createdById: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.CardSelect;
+
+const cardAssigneeSelect = {
+  userId: true,
+  createdAt: true,
+  user: { select: { name: true, email: true } },
+} satisfies Prisma.CardAssigneeSelect;
+
+const cardLabelSelect = {
+  label: {
+    select: {
+      id: true,
+      boardId: true,
+      name: true,
+      color: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  },
+} satisfies Prisma.CardLabelSelect;
 
 function activeCardWhere(tenant: TenantContext, listId: string): Prisma.CardWhereInput {
   return {
@@ -126,6 +214,100 @@ async function findCard(tenant: TenantContext, cardId: string): Promise<CardWith
     ...record,
     projectId: list.board.projectId,
     listArchivedAt: list.archivedAt,
+  };
+}
+
+async function findCardDetail(
+  tenant: TenantContext,
+  cardId: string,
+): Promise<CardDetailRecord | null> {
+  const card = await prisma.card.findFirst({
+    where: {
+      id: cardId,
+      ...tenantWhere(tenant),
+      deletedAt: null,
+      list: { board: { deletedAt: null } },
+    },
+    select: {
+      ...cardSelect,
+      list: {
+        select: {
+          archivedAt: true,
+          board: { select: { projectId: true } },
+        },
+      },
+      assignees: {
+        orderBy: { createdAt: "asc" },
+        select: cardAssigneeSelect,
+      },
+      labels: {
+        orderBy: { createdAt: "asc" },
+        select: cardLabelSelect,
+      },
+      checklistItems: {
+        orderBy: { position: "asc" },
+        select: {
+          id: true,
+          cardId: true,
+          content: true,
+          position: true,
+          completedAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
+      subtasks: {
+        where: { deletedAt: null },
+        orderBy: [{ completedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          title: true,
+          completedAt: true,
+          createdAt: true,
+          updatedAt: true,
+          assignees: {
+            orderBy: { createdAt: "asc" },
+            select: cardAssigneeSelect,
+          },
+        },
+      },
+    },
+  });
+
+  if (!card) {
+    return null;
+  }
+
+  const { list, assignees, labels, checklistItems, subtasks, ...record } = card;
+
+  return {
+    ...record,
+    projectId: list.board.projectId,
+    listArchivedAt: list.archivedAt,
+    assignees: assignees.map(mapAssignee),
+    labels: labels.map(({ label }) => label),
+    checklistItems,
+    subtasks: subtasks.map((subtask) => ({
+      id: subtask.id,
+      title: subtask.title,
+      completedAt: subtask.completedAt,
+      createdAt: subtask.createdAt,
+      updatedAt: subtask.updatedAt,
+      assignees: subtask.assignees.map(mapAssignee),
+    })),
+  };
+}
+
+function mapAssignee(assignee: {
+  userId: string;
+  createdAt: Date;
+  user: { name: string | null; email: string };
+}): CardAssigneeRecord {
+  return {
+    userId: assignee.userId,
+    createdAt: assignee.createdAt,
+    name: assignee.user.name,
+    email: assignee.user.email,
   };
 }
 
@@ -355,7 +537,7 @@ export const cardServiceRepository: CardServiceRepository = {
 
   async list(tenant, listId) {
     return prisma.card.findMany({
-      where: activeCardWhere(tenant, listId),
+      where: { ...activeCardWhere(tenant, listId), parentCardId: null },
       orderBy: { position: "asc" },
       select: cardSelect,
     });
@@ -363,6 +545,101 @@ export const cardServiceRepository: CardServiceRepository = {
 
   findById(tenant, cardId) {
     return findCard(tenant, cardId);
+  },
+
+  findDetail(tenant, cardId) {
+    return findCardDetail(tenant, cardId);
+  },
+
+  async findActiveMember(tenant, userId) {
+    const membership = await prisma.membership.findFirst({
+      where: {
+        ...tenantWhere(tenant),
+        userId,
+        status: "active",
+        user: { deletedAt: null },
+      },
+      select: { userId: true },
+    });
+
+    return membership;
+  },
+
+  async setAssignees(tenant, cardId, userIds) {
+    const card = await prisma.card.findFirst({
+      where: {
+        id: cardId,
+        ...tenantWhere(tenant),
+        deletedAt: null,
+        list: { board: { deletedAt: null } },
+      },
+      select: { id: true },
+    });
+
+    if (!card) {
+      return null;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.cardAssignee.deleteMany({ where: { cardId } });
+
+      if (userIds.length > 0) {
+        await tx.cardAssignee.createMany({
+          data: userIds.map((userId) => ({
+            cardId,
+            userId,
+            organizationId: tenant.organizationId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+    });
+
+    return findCardDetail(tenant, cardId);
+  },
+
+  async addAssignee(tenant, cardId, userId) {
+    const card = await prisma.card.findFirst({
+      where: {
+        id: cardId,
+        ...tenantWhere(tenant),
+        deletedAt: null,
+        list: { board: { deletedAt: null } },
+      },
+      select: { id: true },
+    });
+
+    if (!card) {
+      return null;
+    }
+
+    await prisma.cardAssignee.upsert({
+      where: { cardId_userId: { cardId, userId } },
+      update: {},
+      create: { cardId, userId, organizationId: tenant.organizationId },
+    });
+
+    return findCardDetail(tenant, cardId);
+  },
+
+  async removeAssignee(tenant, cardId, userId) {
+    const card = await prisma.card.findFirst({
+      where: {
+        id: cardId,
+        ...tenantWhere(tenant),
+        deletedAt: null,
+        list: { board: { deletedAt: null } },
+      },
+      select: { id: true },
+    });
+
+    if (!card) {
+      return null;
+    }
+
+    await prisma.cardAssignee.deleteMany({ where: { cardId, userId } });
+
+    return findCardDetail(tenant, cardId);
   },
 
   async create(tenant, list, userId, input) {
@@ -418,20 +695,42 @@ export const cardServiceRepository: CardServiceRepository = {
   },
 
   async softDelete(tenant, cardId, deletedAt) {
-    const result = await prisma.card.updateMany({
-      where: {
-        id: cardId,
-        ...tenantWhere(tenant),
-        deletedAt: null,
-        list: { archivedAt: null, board: { deletedAt: null } },
-      },
-      data: {
-        deletedAt,
-        position: cardId,
-      },
-    });
+    return prisma.$transaction(async (tx) => {
+      const result = await tx.card.updateMany({
+        where: {
+          id: cardId,
+          ...tenantWhere(tenant),
+          deletedAt: null,
+          list: { archivedAt: null, board: { deletedAt: null } },
+        },
+        data: {
+          deletedAt,
+          position: cardId,
+        },
+      });
 
-    return result.count > 0;
+      if (result.count === 0) {
+        return false;
+      }
+
+      const subtasks = await tx.card.findMany({
+        where: {
+          parentCardId: cardId,
+          ...tenantWhere(tenant),
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+
+      for (const subtask of subtasks) {
+        await tx.card.update({
+          where: { id: subtask.id },
+          data: { deletedAt, position: subtask.id },
+        });
+      }
+
+      return true;
+    });
   },
 
   async move(tenant, cardId, targetListId, bounds) {
@@ -441,6 +740,7 @@ export const cardServiceRepository: CardServiceRepository = {
           where: {
             id: cardId,
             ...tenantWhere(tenant),
+            parentCardId: null,
             deletedAt: null,
             list: { archivedAt: null, board: { deletedAt: null } },
           },

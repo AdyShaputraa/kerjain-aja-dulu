@@ -299,6 +299,7 @@ export const boardServiceRepository: BoardServiceRepository = {
           where: {
             ...tenantWhere(tenant),
             boardId,
+            parentCardId: null,
             deletedAt: null,
             list: { archivedAt: null, board: { deletedAt: null } },
           },
