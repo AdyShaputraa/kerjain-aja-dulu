@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { AppError } from "../src/lib/app-error";
 import { createProjectService, normalizeProjectKey } from "../src/modules/projects/project.service";
+import { can, type RbacAction } from "../src/modules/rbac/rbac.policy";
 
+import type { DomainEventPublisher } from "../src/lib/domain-events";
 import type {
   ProjectRecord,
   ProjectServiceRepository,
   ProjectWithFavoriteRecord,
 } from "../src/modules/projects/project.repository";
+import type { ProjectAuthorizer } from "../src/modules/rbac/project-authorization";
 import type { AuthContext } from "../src/modules/tenancy/tenant.service";
 
 const tenant = { organizationId: "5f0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e" };
@@ -64,6 +68,46 @@ function createRepository(
   };
 }
 
+function createAuthorizer(): ProjectAuthorizer {
+  return {
+    resolve: vi.fn(async (actor, projectId) => ({
+      projectId,
+      effective: { role: actor.role, source: "organization" as const },
+    })),
+    authorize: vi.fn(async (actor, projectId, action: RbacAction) => {
+      if (!can(actor.role, action)) {
+        throw new AppError(403, "Forbidden", "No permission.", { code: "FORBIDDEN" });
+      }
+
+      return { projectId, effective: { role: actor.role, source: "organization" as const } };
+    }),
+  };
+}
+
+function createEvents(): DomainEventPublisher {
+  return { publish: vi.fn() };
+}
+
+function setup(
+  repository: ProjectServiceRepository,
+  overrides: {
+    authorizer?: ProjectAuthorizer;
+    events?: DomainEventPublisher;
+    now?: () => Date;
+  } = {},
+) {
+  const authorizer = overrides.authorizer ?? createAuthorizer();
+  const events = overrides.events ?? createEvents();
+  const service = createProjectService({
+    repository,
+    authorizer,
+    events,
+    ...(overrides.now ? { now: overrides.now } : {}),
+  });
+
+  return { service, authorizer, events };
+}
+
 describe("project service", () => {
   it("normalizes project keys to trimmed uppercase", () => {
     expect(normalizeProjectKey("  web  ")).toBe("WEB");
@@ -72,7 +116,7 @@ describe("project service", () => {
 
   it("lists projects for every organization role", async () => {
     const repository = createRepository();
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     const result = await service.list(context("viewer"), { archived: false });
 
@@ -82,15 +126,14 @@ describe("project service", () => {
 
   it("returns 404 when a project is missing or belongs to another tenant", async () => {
     const repository = createRepository({ findById: vi.fn(async () => null) });
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await expect(service.get(context(), project().id)).rejects.toMatchObject({ status: 404 });
   });
 
-  it("creates a project with a normalized key and logs the event", async () => {
+  it("publishes a project created event with a minimal payload", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
-    const service = createProjectService({ repository, logger });
+    const { service, events } = setup(repository);
 
     const created = await service.create(context(), {
       name: "Website",
@@ -104,20 +147,22 @@ describe("project service", () => {
       description: "Public site",
     });
     expect(created.isFavorite).toBe(false);
-    expect(logger.info).toHaveBeenCalledWith(
+    expect(events.publish).toHaveBeenCalledWith(
       expect.objectContaining({
-        event: "project.created",
-        projectId: project().id,
+        name: "project.created",
         organizationId: tenant.organizationId,
-        key: "WEB",
+        actorId: context().userId,
+        payload: expect.objectContaining({
+          entityId: project().id,
+          key: "WEB",
+        }),
       }),
-      expect.any(String),
     );
   });
 
   it("stores an empty description as null", async () => {
     const repository = createRepository();
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await service.create(context(), { name: "Website", key: "WEB", description: "   " });
 
@@ -130,7 +175,7 @@ describe("project service", () => {
 
   it("denies project creation to viewers", async () => {
     const repository = createRepository();
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await expect(
       service.create(context("viewer"), { name: "Website", key: "WEB" }),
@@ -144,7 +189,7 @@ describe("project service", () => {
         throw Object.assign(new Error("unique constraint"), { code: "P2002" });
       }),
     });
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await expect(service.create(context(), { name: "Website", key: "WEB" })).rejects.toMatchObject({
       status: 409,
@@ -159,17 +204,16 @@ describe("project service", () => {
         throw new Error("database offline");
       }),
     });
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await expect(service.create(context(), { name: "Website", key: "WEB" })).rejects.toThrow(
       "database offline",
     );
   });
 
-  it("updates fields, clears descriptions, and logs the event", async () => {
+  it("updates fields, clears descriptions, and publishes the event", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
-    const service = createProjectService({ repository, logger });
+    const { service, events } = setup(repository);
 
     const updated = await service.update(context(), project().id, {
       name: "Website Baru",
@@ -183,15 +227,17 @@ describe("project service", () => {
       description: null,
     });
     expect(updated.name).toBe("Website Baru");
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ event: "project.updated", fields: ["name", "key", "description"] }),
-      expect.any(String),
+    expect(events.publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "project.updated",
+        payload: expect.objectContaining({ fields: ["name", "key", "description"] }),
+      }),
     );
   });
 
   it("returns 404 when an update races with a deletion", async () => {
     const repository = createRepository({ update: vi.fn(async () => null) });
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await expect(
       service.update(context(), project().id, { name: "Renamed" }),
@@ -204,7 +250,7 @@ describe("project service", () => {
         throw Object.assign(new Error("unique constraint"), { code: "P2002" });
       }),
     });
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await expect(service.update(context(), project().id, { key: "TAKEN" })).rejects.toMatchObject({
       status: 409,
@@ -212,21 +258,25 @@ describe("project service", () => {
     });
   });
 
-  it("denies updates to viewers", async () => {
+  it("denies updates and archives to viewers", async () => {
     const repository = createRepository();
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await expect(
       service.update(context("viewer"), project().id, { name: "Renamed" }),
     ).rejects.toMatchObject({ status: 403 });
+    await expect(service.archive(context("viewer"), project().id, true)).rejects.toMatchObject({
+      status: 403,
+    });
     expect(repository.update).not.toHaveBeenCalled();
+    expect(repository.setArchived).not.toHaveBeenCalled();
   });
 
   it("archives, restores, and skips redundant archive updates", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
     const archivedAt = new Date("2026-02-01T00:00:00Z");
-    const service = createProjectService({ repository, logger, now: () => archivedAt });
+    const events = createEvents();
+    const { service } = setup(repository, { events, now: () => archivedAt });
 
     const archived = await service.archive(context(), project().id, true);
 
@@ -237,9 +287,11 @@ describe("project service", () => {
       archivedAt,
     );
     expect(archived.archivedAt).toEqual(archivedAt);
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ event: "project.archived", archived: true }),
-      expect.any(String),
+    expect(events.publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "project.archived",
+        payload: expect.objectContaining({ archived: true }),
+      }),
     );
 
     vi.mocked(repository.findById).mockResolvedValue(project({ archivedAt }));
@@ -249,9 +301,8 @@ describe("project service", () => {
     expect(repeated.isFavorite).toBe(false);
     expect(repository.setArchived).toHaveBeenCalledTimes(1);
 
-    const restored = await service.archive(context(), project().id, false);
+    await service.archive(context(), project().id, false);
 
-    expect(restored).not.toBeNull();
     expect(repository.setArchived).toHaveBeenLastCalledWith(
       tenant,
       project().id,
@@ -262,7 +313,7 @@ describe("project service", () => {
 
   it("returns 404 when archiving a missing project", async () => {
     const repository = createRepository({ findById: vi.fn(async () => null) });
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await expect(service.archive(context(), project().id, true)).rejects.toMatchObject({
       status: 404,
@@ -270,10 +321,10 @@ describe("project service", () => {
     expect(repository.setArchived).not.toHaveBeenCalled();
   });
 
-  it("lets viewers favorite a project and logs the change", async () => {
+  it("lets viewers favorite a project and publishes the change", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
-    const service = createProjectService({ repository, logger });
+    const events = createEvents();
+    const { service } = setup(repository, { events });
 
     const favorited = await service.favorite(context("viewer"), project().id, { favorite: true });
 
@@ -284,26 +335,29 @@ describe("project service", () => {
       true,
     );
     expect(favorited.isFavorite).toBe(true);
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ event: "project.favorited", favorite: true }),
-      expect.any(String),
+    expect(events.publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "project.favorited",
+        payload: expect.objectContaining({ favorite: true }),
+      }),
     );
   });
 
   it("skips favorite writes that do not change the state", async () => {
     const repository = createRepository();
-    const service = createProjectService({ repository });
+    const { service, events } = setup(repository);
 
     const favorited = await service.favorite(context(), project().id, { favorite: false });
 
     expect(favorited.isFavorite).toBe(false);
     expect(repository.setFavorite).not.toHaveBeenCalled();
+    expect(events.publish).not.toHaveBeenCalled();
   });
 
   it("only lets admins and owners delete a project", async () => {
     const repository = createRepository();
-    const logger = { info: vi.fn() };
-    const service = createProjectService({ repository, logger });
+    const events = createEvents();
+    const { service } = setup(repository, { events });
 
     await expect(service.remove(context(), project().id)).rejects.toMatchObject({ status: 403 });
     expect(repository.softDelete).not.toHaveBeenCalled();
@@ -311,15 +365,14 @@ describe("project service", () => {
     await service.remove(context("admin"), project().id);
 
     expect(repository.softDelete).toHaveBeenCalledWith(tenant, project().id);
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ event: "project.deleted" }),
-      expect.any(String),
+    expect(events.publish).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "project.deleted" }),
     );
   });
 
   it("returns 404 when a delete loses the tenant race", async () => {
     const repository = createRepository({ softDelete: vi.fn(async () => false) });
-    const service = createProjectService({ repository });
+    const { service } = setup(repository);
 
     await expect(service.remove(context("admin"), project().id)).rejects.toMatchObject({
       status: 404,

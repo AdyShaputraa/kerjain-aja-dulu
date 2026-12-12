@@ -80,6 +80,39 @@ export const listProjectsQuerySchema = z.object({
   favorite: z.enum(["true", "false"]).optional(),
 });
 
+export const projectAccessRoleSchema = z.enum(["owner", "admin", "member", "viewer"]);
+
+export const projectAccessMemberSchema = z.object({
+  userId: z.uuid(),
+  email: z.email(),
+  name: z.string().nullable(),
+  organizationRole: projectAccessRoleSchema,
+  overrideRole: projectAccessRoleSchema.nullable(),
+  effectiveRole: projectAccessRoleSchema,
+  source: z.enum(["organization", "project_override", "admin_bypass"]),
+});
+
+export const projectAccessListResponseSchema = z.object({
+  members: z.array(projectAccessMemberSchema),
+});
+
+export const projectAccessResponseSchema = z.object({
+  member: projectAccessMemberSchema,
+});
+
+export const setProjectAccessRequestSchema = z.object({
+  role: projectAccessRoleSchema,
+});
+
+export const projectAccessParamsSchema = z.object({
+  projectId: z.uuid("Project id must be a valid UUID."),
+  userId: z.uuid("User id must be a valid UUID."),
+});
+
+export type ProjectAccessRole = z.infer<typeof projectAccessRoleSchema>;
+export type ProjectAccessMember = z.infer<typeof projectAccessMemberSchema>;
+export type SetProjectAccessRequest = z.infer<typeof setProjectAccessRequestSchema>;
+
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;
 export type ArchiveProjectRequest = z.infer<typeof archiveProjectRequestSchema>;

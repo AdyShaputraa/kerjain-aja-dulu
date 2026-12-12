@@ -38,7 +38,6 @@ export interface UpdateBoardRecordInput {
 }
 
 export interface BoardServiceRepository {
-  findProject(tenant: TenantContext, projectId: string): Promise<{ id: string } | null>;
   list(
     tenant: TenantContext,
     projectId: string,
@@ -127,17 +126,6 @@ async function findVisibleBoard(
 }
 
 export const boardServiceRepository: BoardServiceRepository = {
-  async findProject(tenant, projectId) {
-    return prisma.project.findFirst({
-      where: {
-        id: projectId,
-        ...tenantWhere(tenant),
-        deletedAt: null,
-      },
-      select: { id: true },
-    });
-  },
-
   async list(tenant, projectId, userId, filters) {
     const boards = await prisma.board.findMany({
       where: {

@@ -183,6 +183,9 @@ Endpoint yang tersedia:
 | DELETE | `/api/v1/projects/:id`                          | Soft delete project (Owner/Admin).                     |
 | POST   | `/api/v1/projects/:id/archive`                  | Arsipkan atau pulihkan project.                        |
 | POST   | `/api/v1/projects/:id/favorite`                 | Simpan atau hapus favorit per pengguna.                |
+| GET    | `/api/v1/projects/:id/access`                   | Daftar role efektif anggota pada project.              |
+| PUT    | `/api/v1/projects/:id/access/:userId`           | Set override role project (Owner/Admin).               |
+| DELETE | `/api/v1/projects/:id/access/:userId`           | Hapus override role project.                           |
 | GET    | `/api/v1/projects/:id/boards`                   | Daftar board dalam project; filter arsip/favorit.      |
 | POST   | `/api/v1/projects/:id/boards`                   | Buat board dengan background preset.                   |
 | GET    | `/api/v1/boards/:id`                            | Detail board dan status favorit pemanggil.             |
@@ -226,6 +229,9 @@ Endpoint tenant-scoped memakai `Authorization: Bearer <accessToken>`. Organisasi
 - Admin hanya bisa mengundang Member/Viewer; Owner bisa mengundang semua peran. Penerimaan undangan untuk akun baru membuat user terverifikasi dan membership aktif dalam satu transaksi.
 - Halaman `/invitations/accept?token=...` menangani penerimaan untuk akun baru maupun yang sudah ada.
 - Override peran project disimpan di `project_memberships` lewat service `rbac`. Override hanya bisa menurunkan Member/Viewer, tidak pernah menaikkan di atas peran organisasi; Owner/Admin selalu bypass. Project selalu di-scope ke `organization_id` pemiliknya.
+- Endpoint `GET/PUT/DELETE /api/v1/projects/:id/access` menampilkan role organisasi, override, role efektif, dan sumber role. Hanya Owner/Admin yang bisa mengubah override; Viewer boleh membaca.
+- Guard project/board memakai role efektif dari override. Member yang diturunkan menjadi Viewer tidak bisa update/archive project atau membuat/mengubah board, tetapi tetap bisa membaca dan memfavoritkan.
+- Event domain (`project.*` dan `board.*`) dipublikasikan lewat event bus internal setelah transaksi database selesai, dengan payload minimal tanpa PII, deduplikasi berdasarkan key perubahan, dan kegagalan handler tidak me-rollback perubahan data.
 - Halaman `/team` menyediakan tabel anggota, dialog undangan, perubahan peran dengan konfirmasi, serta daftar undangan yang bisa dicabut.
 
 ![Halaman anggota tim](docs/screenshots/team-members.png)
