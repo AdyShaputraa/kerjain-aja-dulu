@@ -55,7 +55,13 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       cors({
         origin: options.corsOrigins,
         credentials: true,
-        allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id", "X-CSRF-Token"],
+        allowedHeaders: [
+          "Content-Type",
+          "Authorization",
+          "X-Request-Id",
+          "X-CSRF-Token",
+          "X-Organization-Id",
+        ],
         exposedHeaders: ["X-Request-Id"],
       }),
     );
