@@ -3,8 +3,10 @@ import { env } from "./env.js";
 import { createLogger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
 import { initSentry } from "./lib/sentry.js";
+import { createNotificationServer } from "./modules/notifications/notification.server.js";
 import { createRealtimeServer } from "./modules/realtime/realtime.server.js";
 
+import type { NotificationServer } from "./modules/notifications/notification.server.js";
 import type { RealtimeServer } from "./modules/realtime/realtime.server.js";
 import type { Server } from "node:http";
 
@@ -33,6 +35,7 @@ export async function startServer(): Promise<Server> {
   });
 
   let realtime: RealtimeServer | null = null;
+  let notifications: NotificationServer | null = null;
 
   try {
     realtime = await createRealtimeServer(server, { logger, corsOrigins });
@@ -41,11 +44,22 @@ export async function startServer(): Promise<Server> {
     logger.error({ err: error }, "Failed to start the realtime gateway");
   }
 
+  try {
+    notifications = createNotificationServer({ logger });
+    logger.info({ queue: "email-notifications" }, "Notification worker listening");
+  } catch (error) {
+    logger.error({ err: error }, "Failed to start the notification worker");
+  }
+
   const shutdown = (signal: NodeJS.Signals): void => {
     logger.info({ signal }, "Shutting down API");
 
     void (async () => {
       try {
+        if (notifications) {
+          await notifications.close();
+        }
+
         if (realtime) {
           await realtime.close();
         } else {

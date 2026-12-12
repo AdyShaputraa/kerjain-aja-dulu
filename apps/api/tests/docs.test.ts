@@ -78,6 +78,11 @@ describe("OpenAPI documentation", () => {
         "/api/v1/cards/{cardId}/activities",
         "/api/v1/boards/{boardId}/activities",
         "/api/v1/boards/{boardId}/presence",
+        "/api/v1/notifications",
+        "/api/v1/notifications/unread-count",
+        "/api/v1/notifications/read-all",
+        "/api/v1/notifications/{notificationId}/read",
+        "/api/v1/notification-preferences",
       ]),
     );
   });
@@ -183,6 +188,15 @@ describe("OpenAPI documentation", () => {
         "ActivityQuery",
         "PresenceMember",
         "PresenceResponse",
+        "Notification",
+        "NotificationListResponse",
+        "NotificationResponse",
+        "NotificationQuery",
+        "UnreadCountResponse",
+        "NotificationPreference",
+        "NotificationPreferencesResponse",
+        "UpdateNotificationPreferencesRequest",
+        "MarkAllReadResponse",
       ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({

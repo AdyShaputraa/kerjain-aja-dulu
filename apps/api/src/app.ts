@@ -20,6 +20,7 @@ import { createInvitationRouter } from "./modules/invitations/invitation.routes.
 import { createLabelRouter } from "./modules/labels/label.routes.js";
 import { createListRouter } from "./modules/lists/list.routes.js";
 import { createMembershipRouter } from "./modules/memberships/membership.routes.js";
+import { createNotificationRouter } from "./modules/notifications/notification.routes.js";
 import { createOrganizationRouter } from "./modules/organizations/organization.routes.js";
 import { createProjectAccessRouter } from "./modules/project-access/project-access.routes.js";
 import { createProjectRouter } from "./modules/projects/project.routes.js";
@@ -107,6 +108,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1", createAttachmentRouter());
   app.use("/api/v1", createActivityRouter());
   app.use("/api/v1", createRealtimeRouter());
+  app.use("/api/v1", createNotificationRouter());
   app.use("/api/v1/projects", createProjectAccessRouter());
   app.use("/api/v1/projects", createProjectRouter());
   app.use(notFoundHandler);

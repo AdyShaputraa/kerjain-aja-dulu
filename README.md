@@ -683,6 +683,45 @@ Readiness hanya melaporkan `up`/`down`; connection string dan pesan error tidak 
 
 Sentry aktif bila `SENTRY_DSN` diisi. `SENTRY_RELEASE` opsional untuk metadata release. Error 5xx dikirim ke Sentry dengan tag `requestId`. Bila `SENTRY_DSN` kosong, API tetap berjalan dan mencatat warning saat startup.
 
+## Notifications
+
+Notifikasi in-app dan email dibuat dari event domain, bukan dipanggil manual di setiap endpoint.
+
+- Tabel `notifications` menyimpan tipe, judul, isi, `data` jsonb, `read_at`, dan `dedupe_key` unik. Tabel `notification_preferences` menyimpan channel `in_app` dan `email` per tipe.
+- Event consumer menangani `comment.mentioned`, `comment.created`, `card.assignee_added`, dan `card.due_soon`. Aksi terhadap diri sendiri tidak menghasilkan notifikasi, mention menggantikan notifikasi komentar untuk user yang sama, dan penerima tanpa akses board dilewati.
+- Deduplikasi memakai `event + user + tipe` (ditambah due date untuk `card.due_soon`) sehingga event yang dikirim ulang tidak membuat notifikasi ganda.
+- Job due date berjalan setiap jam, menentukan akhir hari esok pada timezone organisasi (`organizations.timezone`), dan hanya memproses card yang belum selesai.
+- Event `notification.created` diteruskan ke room `user:{userId}` sehingga badge web bertambah tanpa refresh.
+
+Endpoint:
+
+| Endpoint                                 | Fungsi                                       |
+| ---------------------------------------- | -------------------------------------------- |
+| `GET /api/v1/notifications`              | Daftar notifikasi milik user + unread count. |
+| `GET /api/v1/notifications/unread-count` | Jumlah notifikasi belum dibaca.              |
+| `POST /api/v1/notifications/{id}/read`   | Tandai satu notifikasi dibaca.               |
+| `POST /api/v1/notifications/read-all`    | Tandai semua notifikasi dibaca.              |
+| `GET /api/v1/notification-preferences`   | Baca preferensi (default dibuat otomatis).   |
+| `PATCH /api/v1/notification-preferences` | Ubah channel in-app/email per tipe.          |
+
+Daftar memakai cursor pagination (maksimum 50), hanya menampilkan data user dan organisasi aktif, dan menandai `targetAvailable: false` bila board/card sudah dihapus sehingga UI menampilkan pesan tanpa navigasi.
+
+Email dikirim lewat BullMQ queue `email-notifications` dan Nodemailer:
+
+- Job memakai idempotency key (`jobId` hash) sehingga job duplikat tidak mengirim dua kali; Redis marker 7 hari mencegah pengiriman ulang setelah retry.
+- Retry 3 kali dengan exponential backoff (4 attempt including the initial one). Kegagalan SMTP dicatat tanpa menulis alamat penerima atau isi email ke log.
+- Template tersedia dalam ID/EN sesuai `users.locale`. Untuk lokal, Mailpit menangkap email di `http://localhost:8025`.
+- Bila Redis atau SMTP tidak tersedia, notifikasi in-app tetap tersimpan dan request tidak gagal; kegagalan queue hanya dicatat.
+
+Verifikasi:
+
+```bash
+pnpm --filter @kad/api exec vitest run tests/notification.service.test.ts
+pnpm --filter @kad/api exec vitest run tests/notification.consumer.test.ts
+pnpm --filter @kad/api exec vitest run tests/notification.integration.test.ts
+pnpm --filter @kad/api exec vitest run tests/email-queue.integration.test.ts
+```
+
 ## Real-time
 
 Board changes are pushed over Socket.IO on the same HTTP server at path `/socket.io`.

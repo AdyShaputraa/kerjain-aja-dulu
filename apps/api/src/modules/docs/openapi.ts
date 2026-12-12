@@ -88,6 +88,16 @@ import {
   updateListRequestSchema,
 } from "../../lib/contracts/lists.js";
 import {
+  notificationListResponseSchema,
+  notificationPreferenceSchema,
+  notificationPreferencesResponseSchema,
+  notificationQuerySchema,
+  notificationResponseSchema,
+  notificationSchema,
+  unreadCountResponseSchema,
+  updateNotificationPreferencesRequestSchema,
+} from "../../lib/contracts/notifications.js";
+import {
   acceptInvitationRequestSchema,
   acceptInvitationResponseSchema,
   createInvitationRequestSchema,
@@ -346,6 +356,27 @@ const activityListResponse = registry.register("ActivityListResponse", activityL
 const activityQuery = registry.register("ActivityQuery", activityQuerySchema);
 registry.register("PresenceMember", presenceMemberSchema);
 const presenceResponse = registry.register("PresenceResponse", presenceResponseSchema);
+registry.register("Notification", notificationSchema);
+const notificationListResponse = registry.register(
+  "NotificationListResponse",
+  notificationListResponseSchema,
+);
+const notificationResponse = registry.register("NotificationResponse", notificationResponseSchema);
+const notificationQuery = registry.register("NotificationQuery", notificationQuerySchema);
+const unreadCountResponse = registry.register("UnreadCountResponse", unreadCountResponseSchema);
+registry.register("NotificationPreference", notificationPreferenceSchema);
+const notificationPreferencesResponse = registry.register(
+  "NotificationPreferencesResponse",
+  notificationPreferencesResponseSchema,
+);
+const updateNotificationPreferencesRequest = registry.register(
+  "UpdateNotificationPreferencesRequest",
+  updateNotificationPreferencesRequestSchema,
+);
+const markAllReadResponse = registry.register(
+  "MarkAllReadResponse",
+  z.object({ updated: z.number().int().nonnegative(), unreadCount: z.literal(0) }),
+);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -3681,6 +3712,187 @@ registry.registerPath({
     },
     404: {
       description: "The board was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/notifications",
+  tags: ["Notifications"],
+  summary: "List in-app notifications",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Returns only the authenticated user's notifications in the active organization, newest first, with opaque cursor pagination and the current unread count. Each item reports whether its board or card still exists.",
+  request: {
+    query: notificationQuery,
+  },
+  responses: {
+    200: {
+      description: "A page of notifications.",
+      content: {
+        "application/json": { schema: notificationListResponse },
+      },
+    },
+    400: {
+      description: "The limit, cursor, or filter is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/notifications/unread-count",
+  tags: ["Notifications"],
+  summary: "Read the unread notification count",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "The unread count.",
+      content: {
+        "application/json": { schema: unreadCountResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/notifications/read-all",
+  tags: ["Notifications"],
+  summary: "Mark every notification as read",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Only the authenticated user's unread notifications in the active organization are updated.",
+  responses: {
+    200: {
+      description: "The number of notifications updated.",
+      content: {
+        "application/json": { schema: markAllReadResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/notifications/{notificationId}/read",
+  tags: ["Notifications"],
+  summary: "Mark one notification as read",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Marking an already-read notification is a no-op. Another user's notification is reported as not found.",
+  request: {
+    params: z.object({ notificationId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The updated notification.",
+      content: {
+        "application/json": { schema: notificationResponse },
+      },
+    },
+    400: {
+      description: "The notification id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The notification was not found for this user.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/notification-preferences",
+  tags: ["Notifications"],
+  summary: "Read notification preferences",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Creates default preferences for every supported type on first read and returns the in-app and email channels.",
+  responses: {
+    200: {
+      description: "Notification preferences per type.",
+      content: {
+        "application/json": { schema: notificationPreferencesResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/notification-preferences",
+  tags: ["Notifications"],
+  summary: "Update notification preferences",
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      content: {
+        "application/json": { schema: updateNotificationPreferencesRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The updated preferences.",
+      content: {
+        "application/json": { schema: notificationPreferencesResponse },
+      },
+    },
+    400: {
+      description: "A type or channel is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
       content: problemContent,
     },
     500: {
