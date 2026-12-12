@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/prisma.js";
 
-import type { MembershipRole } from "@prisma/client";
+import type { MembershipRole, MembershipStatus, OAuthProvider } from "@prisma/client";
 
 export interface CreateUserInput {
   email: string;
@@ -69,6 +69,16 @@ export interface UserPasswordRecord {
   passwordHash: string | null;
   deletedAt: Date | null;
   emailVerifiedAt: Date | null;
+}
+
+export interface CreateOAuthUserInput {
+  email: string;
+  name?: string | undefined;
+  provider: OAuthProvider;
+  providerAccountId: string;
+  organizationId: string;
+  role: MembershipRole;
+  verifiedAt: Date;
 }
 
 export interface AllowedOrganizationRecord {
@@ -164,6 +174,25 @@ export interface AuthRepository {
   ): Promise<boolean>;
   findUserPasswordById(userId: string): Promise<UserPasswordRecord | null>;
   updatePasswordAndRevokeSessions(userId: string, passwordHash: string, now: Date): Promise<void>;
+  findOAuthAccount(
+    provider: OAuthProvider,
+    providerAccountId: string,
+  ): Promise<{ userId: string } | null>;
+  findAuthUserById(userId: string): Promise<AuthUserRecord | null>;
+  createOAuthUser(input: CreateOAuthUserInput): Promise<AuthUserRecord>;
+  linkOAuthAccount(
+    userId: string,
+    provider: OAuthProvider,
+    providerAccountId: string,
+  ): Promise<void>;
+  listMembershipStatuses(userId: string): Promise<MembershipStatus[]>;
+  activateMemberships(userId: string): Promise<void>;
+  ensureOAuthMembership(
+    userId: string,
+    organizationId: string,
+    role: MembershipRole,
+  ): Promise<void>;
+  markUserEmailVerified(userId: string, now: Date): Promise<void>;
   findMe(userId: string): Promise<MeRecord | null>;
 }
 
@@ -629,6 +658,146 @@ export const authRepository: AuthRepository = {
           revokedAt: now,
         },
       });
+    });
+  },
+
+  async findOAuthAccount(
+    provider: OAuthProvider,
+    providerAccountId: string,
+  ): Promise<{ userId: string } | null> {
+    return prisma.account.findUnique({
+      where: {
+        provider_providerAccountId: {
+          provider,
+          providerAccountId,
+        },
+      },
+      select: {
+        userId: true,
+      },
+    });
+  },
+
+  async findAuthUserById(userId: string): Promise<AuthUserRecord | null> {
+    return prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: authUserSelect,
+    });
+  },
+
+  async createOAuthUser(input: CreateOAuthUserInput): Promise<AuthUserRecord> {
+    return prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.create({
+        data: {
+          email: normalizeEmail(input.email),
+          name: input.name,
+          emailVerifiedAt: input.verifiedAt,
+        },
+        select: authUserSelect,
+      });
+
+      await transaction.membership.create({
+        data: {
+          organizationId: input.organizationId,
+          userId: user.id,
+          role: input.role,
+          status: "active",
+        },
+      });
+
+      await transaction.account.create({
+        data: {
+          userId: user.id,
+          provider: input.provider,
+          providerAccountId: input.providerAccountId,
+        },
+      });
+
+      return user;
+    });
+  },
+
+  async linkOAuthAccount(
+    userId: string,
+    provider: OAuthProvider,
+    providerAccountId: string,
+  ): Promise<void> {
+    await prisma.account.createMany({
+      data: [
+        {
+          userId,
+          provider,
+          providerAccountId,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  },
+
+  async listMembershipStatuses(userId: string): Promise<MembershipStatus[]> {
+    const memberships = await prisma.membership.findMany({
+      where: {
+        userId,
+        organization: {
+          deletedAt: null,
+        },
+      },
+      select: {
+        status: true,
+      },
+    });
+
+    return memberships.map((membership) => membership.status);
+  },
+
+  async activateMemberships(userId: string): Promise<void> {
+    await prisma.membership.updateMany({
+      where: {
+        userId,
+        status: "invited",
+      },
+      data: {
+        status: "active",
+      },
+    });
+  },
+
+  async ensureOAuthMembership(
+    userId: string,
+    organizationId: string,
+    role: MembershipRole,
+  ): Promise<void> {
+    await prisma.membership.upsert({
+      where: {
+        organizationId_userId: {
+          organizationId,
+          userId,
+        },
+      },
+      update: {
+        status: "active",
+        role,
+      },
+      create: {
+        organizationId,
+        userId,
+        role,
+        status: "active",
+      },
+    });
+  },
+
+  async markUserEmailVerified(userId: string, now: Date): Promise<void> {
+    await prisma.user.updateMany({
+      where: {
+        id: userId,
+        emailVerifiedAt: null,
+      },
+      data: {
+        emailVerifiedAt: now,
+      },
     });
   },
 

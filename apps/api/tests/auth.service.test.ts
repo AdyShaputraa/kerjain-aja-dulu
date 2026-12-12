@@ -6,12 +6,13 @@ import {
   PASSWORD_RESET_TTL_MS,
   REFRESH_TOKEN_TTL_MS,
 } from "../src/lib/contracts/auth";
-import { createAuthService } from "../src/modules/auth/auth.service";
+import { createAuthService, OAuthFlowError } from "../src/modules/auth/auth.service";
 import { hashToken } from "../src/modules/auth/auth.tokens";
 import { DUMMY_PASSWORD_HASH } from "../src/modules/auth/password.service";
 
 import type { MailMessage, Mailer } from "../src/lib/mailer";
 import type { AccessTokenService } from "../src/modules/auth/auth.jwt";
+import type { OAuthClients, OAuthProfile } from "../src/modules/auth/auth.oauth";
 import type {
   AuthRepository,
   AuthUserRecord,
@@ -54,6 +55,14 @@ function createRepository(overrides: Partial<AuthRepository> = {}): AuthReposito
     consumePasswordResetToken: async () => true,
     findUserPasswordById: async () => null,
     updatePasswordAndRevokeSessions: async () => undefined,
+    findOAuthAccount: async () => null,
+    findAuthUserById: async () => null,
+    createOAuthUser: async () => user,
+    linkOAuthAccount: async () => undefined,
+    listMembershipStatuses: async () => [],
+    activateMemberships: async () => undefined,
+    ensureOAuthMembership: async () => undefined,
+    markUserEmailVerified: async () => undefined,
     findMe: async () => null,
     ...overrides,
   };
@@ -94,12 +103,14 @@ function createService(
   logger: Pick<Logger, "info" | "warn">,
   accessTokens: AccessTokenService = createAccessTokens(),
   generateToken: () => string = () => token,
+  oauthClients: OAuthClients = {},
 ) {
   return createAuthService({
     repository,
     mailer,
     logger,
     accessTokens,
+    oauthClients,
     appUrl: "http://localhost:3000",
     now: () => now,
     generateToken,
@@ -920,5 +931,236 @@ describe("AuthService logout", () => {
 
     await expect(service.logout(undefined)).resolves.toBeUndefined();
     expect(findRefreshToken).not.toHaveBeenCalled();
+  });
+});
+
+function createOAuthClients(profileOverrides: Partial<OAuthProfile> = {}): OAuthClients {
+  return {
+    google: {
+      createAuthorizationUrl: () => "https://accounts.google.com/o/oauth2/v2/auth",
+      exchangeCode: async () => ({
+        providerAccountId: "google-1",
+        email: user.email,
+        emailVerified: true,
+        name: "OAuth Member",
+        ...profileOverrides,
+      }),
+    },
+  };
+}
+
+const oauthInput = {
+  code: "oauth-code",
+  codeVerifier: "oauth-verifier",
+  redirectUri: "http://localhost:4000/api/v1/auth/oauth/google/callback",
+};
+
+describe("AuthService OAuth", () => {
+  it("rejects an unconfigured provider", async () => {
+    const service = createService(createRepository(), createMailer().mailer, createLogger());
+
+    await expect(service.oauthCallback("google", oauthInput)).rejects.toMatchObject({
+      status: 404,
+      code: "OAUTH_NOT_CONFIGURED",
+    });
+  });
+
+  it("creates a verified user in an allowed domain and issues a session", async () => {
+    const createOAuthUser = vi.fn(async () => user);
+    const repository = createRepository({
+      findOrganizationByEmailDomain: async () => allowedOrganization,
+      createOAuthUser,
+    });
+    const logger = createLogger();
+    const service = createService(
+      repository,
+      createMailer().mailer,
+      logger,
+      createAccessTokens(),
+      () => token,
+      createOAuthClients(),
+    );
+
+    const result = await service.oauthCallback("google", oauthInput);
+
+    expect(result).toEqual({
+      accessToken: `access-${user.id}`,
+      refreshToken: token,
+      expiresIn: 900,
+      linked: false,
+    });
+    expect(createOAuthUser).toHaveBeenCalledWith({
+      email: user.email,
+      name: "OAuth Member",
+      provider: "google",
+      providerAccountId: "google-1",
+      organizationId: allowedOrganization.id,
+      role: allowedOrganization.defaultRole,
+      verifiedAt: now,
+    });
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.oauth.login", provider: "google", userId: user.id }),
+      "Auth event",
+    );
+  });
+
+  it("logs in an already linked account without creating a user", async () => {
+    const createOAuthUser = vi.fn();
+    const repository = createRepository({
+      findOAuthAccount: async () => ({ userId: user.id }),
+      findAuthUserById: async () => ({ ...user, emailVerifiedAt: now }),
+      listMembershipStatuses: async () => ["active"],
+      createOAuthUser,
+    });
+    const service = createService(
+      repository,
+      createMailer().mailer,
+      createLogger(),
+      createAccessTokens(),
+      () => token,
+      createOAuthClients(),
+    );
+
+    await expect(service.oauthCallback("google", oauthInput)).resolves.toMatchObject({
+      linked: false,
+    });
+    expect(createOAuthUser).not.toHaveBeenCalled();
+  });
+
+  it("links an existing account with the same verified email and activates invitations", async () => {
+    const linkOAuthAccount = vi.fn(async () => undefined);
+    const activateMemberships = vi.fn(async () => undefined);
+    const markUserEmailVerified = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findAuthUserByEmail: async () => user,
+      listMembershipStatuses: async () => ["invited"],
+      linkOAuthAccount,
+      activateMemberships,
+      markUserEmailVerified,
+    });
+    const logger = createLogger();
+    const service = createService(
+      repository,
+      createMailer().mailer,
+      logger,
+      createAccessTokens(),
+      () => token,
+      createOAuthClients(),
+    );
+
+    await expect(service.oauthCallback("google", oauthInput)).resolves.toMatchObject({
+      linked: true,
+    });
+
+    expect(activateMemberships).toHaveBeenCalledWith(user.id);
+    expect(markUserEmailVerified).toHaveBeenCalledWith(user.id, now);
+    expect(linkOAuthAccount).toHaveBeenCalledWith(user.id, "google", "google-1");
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.oauth.linked", provider: "google", userId: user.id }),
+      "Auth event",
+    );
+  });
+
+  it("creates a membership for an existing user with no membership in an allowed domain", async () => {
+    const ensureOAuthMembership = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findAuthUserByEmail: async () => ({ ...user, emailVerifiedAt: now }),
+      listMembershipStatuses: async () => [],
+      findOrganizationByEmailDomain: async () => allowedOrganization,
+      ensureOAuthMembership,
+    });
+    const service = createService(
+      repository,
+      createMailer().mailer,
+      createLogger(),
+      createAccessTokens(),
+      () => token,
+      createOAuthClients(),
+    );
+
+    await expect(service.oauthCallback("google", oauthInput)).resolves.toMatchObject({
+      linked: true,
+    });
+    expect(ensureOAuthMembership).toHaveBeenCalledWith(
+      user.id,
+      allowedOrganization.id,
+      allowedOrganization.defaultRole,
+    );
+  });
+
+  it("rejects a new user outside the domain allowlist", async () => {
+    const createOAuthUser = vi.fn();
+    const repository = createRepository({ createOAuthUser });
+    const service = createService(
+      repository,
+      createMailer().mailer,
+      createLogger(),
+      createAccessTokens(),
+      () => token,
+      createOAuthClients(),
+    );
+
+    const error = await service
+      .oauthCallback("google", oauthInput)
+      .catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(OAuthFlowError);
+    expect(error).toMatchObject({ code: "domain_not_allowed" });
+    expect(createOAuthUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unverified provider email", async () => {
+    const service = createService(
+      createRepository(),
+      createMailer().mailer,
+      createLogger(),
+      createAccessTokens(),
+      () => token,
+      createOAuthClients({ emailVerified: false }),
+    );
+
+    await expect(service.oauthCallback("google", oauthInput)).rejects.toMatchObject({
+      code: "email_not_verified",
+    });
+  });
+
+  it("rejects a suspended membership", async () => {
+    const linkOAuthAccount = vi.fn();
+    const repository = createRepository({
+      findAuthUserByEmail: async () => user,
+      listMembershipStatuses: async () => ["suspended"],
+      linkOAuthAccount,
+    });
+    const service = createService(
+      repository,
+      createMailer().mailer,
+      createLogger(),
+      createAccessTokens(),
+      () => token,
+      createOAuthClients(),
+    );
+
+    await expect(service.oauthCallback("google", oauthInput)).rejects.toMatchObject({
+      code: "membership_suspended",
+    });
+    expect(linkOAuthAccount).not.toHaveBeenCalled();
+  });
+
+  it("rejects a deleted existing account", async () => {
+    const repository = createRepository({
+      findAuthUserByEmail: async () => ({ ...user, deletedAt: now }),
+    });
+    const service = createService(
+      repository,
+      createMailer().mailer,
+      createLogger(),
+      createAccessTokens(),
+      () => token,
+      createOAuthClients(),
+    );
+
+    await expect(service.oauthCallback("google", oauthInput)).rejects.toMatchObject({
+      code: "account_disabled",
+    });
   });
 });

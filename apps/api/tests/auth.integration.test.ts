@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createFakeMailer, extractToken } from "./fake-mailer";
 
+import type { OAuthClient, OAuthProfile } from "../src/modules/auth/auth.oauth";
 import type { FakeMailer } from "./fake-mailer";
 import type { PrismaClient } from "@prisma/client";
 import type { Express } from "express";
@@ -18,11 +19,42 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
   let mailer: FakeMailer;
   let organizationId: string;
   let emailCounter = 0;
+  let oauthProfile: OAuthProfile;
+
+  const oauthClient: OAuthClient = {
+    createAuthorizationUrl: ({ state, codeChallenge, redirectUri }) => {
+      const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+
+      url.searchParams.set("state", state);
+      url.searchParams.set("code_challenge", codeChallenge);
+      url.searchParams.set("redirect_uri", redirectUri);
+
+      return url.toString();
+    },
+    exchangeCode: async () => oauthProfile,
+  };
 
   function nextEmail(): string {
     emailCounter += 1;
 
     return `member-${emailCounter}@${domain}`;
+  }
+
+  async function startOAuth(): Promise<{ state: string; cookies: string }> {
+    const response = await request(app).get("/api/v1/auth/oauth/google");
+    const location = new URL(response.headers["location"] as string);
+    const state = location.searchParams.get("state") ?? "";
+    const cookies = (response.headers["set-cookie"] as unknown as string[])
+      .map((cookie) => cookie.split(";")[0])
+      .join("; ");
+
+    return { state, cookies };
+  }
+
+  async function completeOAuth(state: string, cookies: string) {
+    return request(app)
+      .get(`/api/v1/auth/oauth/google/callback?state=${encodeURIComponent(state)}&code=code`)
+      .set("Cookie", cookies);
   }
 
   beforeAll(async () => {
@@ -33,7 +65,16 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
 
     prisma = client;
     mailer = createFakeMailer();
-    app = createApp({ mailer: mailer.mailer });
+    oauthProfile = {
+      providerAccountId: `google-${suffix}`,
+      email: nextEmail(),
+      emailVerified: true,
+      name: "OAuth User",
+    };
+    app = createApp({
+      mailer: mailer.mailer,
+      oauthClients: { google: oauthClient },
+    });
 
     const organization = await prisma.organization.create({
       data: {
@@ -561,5 +602,155 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
 
     expect(response.status).toBe(401);
     expect(response.body.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("starts and completes an OAuth login with state and PKCE", async () => {
+    const email = nextEmail();
+
+    oauthProfile = {
+      providerAccountId: `google-login-${suffix}`,
+      email,
+      emailVerified: true,
+      name: "OAuth Login",
+    };
+
+    const { state, cookies } = await startOAuth();
+
+    expect(cookies).toContain("kad_oauth_state=");
+    expect(cookies).toContain("kad_oauth_verifier=");
+
+    const callback = await completeOAuth(state, cookies);
+    const location = callback.headers["location"] as string;
+    const refreshCookie = (callback.headers["set-cookie"] as unknown as string[]).find((cookie) =>
+      cookie.startsWith("kad_refresh="),
+    );
+
+    expect(callback.status).toBe(302);
+    expect(location).toBe("http://localhost:3000/auth/callback?status=ok");
+    expect(refreshCookie).toBeDefined();
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const account = await prisma.account.findUniqueOrThrow({
+      where: {
+        provider_providerAccountId: {
+          provider: "google",
+          providerAccountId: `google-login-${suffix}`,
+        },
+      },
+    });
+    const membership = await prisma.membership.findFirstOrThrow({ where: { userId: user.id } });
+
+    expect(account.userId).toBe(user.id);
+    expect(user.emailVerifiedAt).not.toBeNull();
+    expect(membership.status).toBe("active");
+
+    const refresh = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Cookie", (refreshCookie ?? "").split(";")[0] ?? "");
+
+    expect(refresh.status).toBe(200);
+
+    const me = await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${refresh.body.accessToken}`);
+
+    expect(me.status).toBe(200);
+    expect(me.body.user.email).toBe(email);
+  });
+
+  it("rejects an OAuth callback with an invalid state", async () => {
+    const { cookies } = await startOAuth();
+    const response = await completeOAuth("wrong-state", cookies);
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("INVALID_OAUTH_STATE");
+    expect(
+      (response.headers["set-cookie"] as unknown as string[] | undefined)?.some((cookie) =>
+        cookie.startsWith("kad_refresh="),
+      ),
+    ).not.toBe(true);
+  });
+
+  it("links an existing invited account instead of creating a duplicate", async () => {
+    const email = nextEmail();
+    const existing = await prisma.user.create({
+      data: { email, name: "Invited User" },
+    });
+
+    await prisma.membership.create({
+      data: {
+        organizationId,
+        userId: existing.id,
+        role: "member",
+        status: "invited",
+      },
+    });
+
+    oauthProfile = {
+      providerAccountId: `google-link-${suffix}`,
+      email,
+      emailVerified: true,
+      name: "Linked User",
+    };
+
+    const { state, cookies } = await startOAuth();
+    const callback = await completeOAuth(state, cookies);
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers["location"]).toBe("http://localhost:3000/auth/callback?status=ok");
+
+    const users = await prisma.user.findMany({ where: { email } });
+    const account = await prisma.account.findUniqueOrThrow({
+      where: {
+        provider_providerAccountId: {
+          provider: "google",
+          providerAccountId: `google-link-${suffix}`,
+        },
+      },
+    });
+    const membership = await prisma.membership.findFirstOrThrow({
+      where: { userId: existing.id },
+    });
+    const linkedUser = await prisma.user.findUniqueOrThrow({ where: { id: existing.id } });
+
+    expect(users).toHaveLength(1);
+    expect(account.userId).toBe(existing.id);
+    expect(membership.status).toBe("active");
+    expect(linkedUser.emailVerifiedAt).not.toBeNull();
+  });
+
+  it("redirects a disallowed OAuth domain to the login error page", async () => {
+    const email = `blocked-${suffix}@blocked-${suffix}.test`;
+
+    oauthProfile = {
+      providerAccountId: `google-blocked-${suffix}`,
+      email,
+      emailVerified: true,
+    };
+
+    const { state, cookies } = await startOAuth();
+    const callback = await completeOAuth(state, cookies);
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers["location"]).toBe(
+      "http://localhost:3000/login?error=domain_not_allowed",
+    );
+    await expect(prisma.user.count({ where: { email } })).resolves.toBe(0);
+  });
+
+  it("redirects an unverified OAuth email to the login error page", async () => {
+    oauthProfile = {
+      providerAccountId: `google-unverified-${suffix}`,
+      email: nextEmail(),
+      emailVerified: false,
+    };
+
+    const { state, cookies } = await startOAuth();
+    const callback = await completeOAuth(state, cookies);
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers["location"]).toBe(
+      "http://localhost:3000/login?error=email_not_verified",
+    );
   });
 });

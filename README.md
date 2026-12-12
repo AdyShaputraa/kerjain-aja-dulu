@@ -152,18 +152,20 @@ Registrasi email/password memakai modul `auth` dan hanya menerima domain email y
 
 Endpoint yang tersedia:
 
-| Method | Path                               | Keterangan                                             |
-| ------ | ---------------------------------- | ------------------------------------------------------ |
-| POST   | `/api/v1/auth/register`            | Buat akun dan kirim email verifikasi.                  |
-| POST   | `/api/v1/auth/verify-email`        | Verifikasi email dengan token sekali pakai.            |
-| POST   | `/api/v1/auth/resend-verification` | Kirim ulang email verifikasi; respons selalu 202.      |
-| POST   | `/api/v1/auth/login`               | Login email/password, terbitkan access token + cookie. |
-| POST   | `/api/v1/auth/refresh`             | Rotasi refresh cookie dan terbitkan access token baru. |
-| POST   | `/api/v1/auth/forgot-password`     | Kirim tautan reset password (selalu 202).              |
-| POST   | `/api/v1/auth/reset-password`      | Reset password dengan token sekali pakai.              |
-| POST   | `/api/v1/auth/change-password`     | Ganti password dengan password lama yang valid.        |
-| POST   | `/api/v1/auth/logout`              | Cabut refresh token family dan bersihkan cookie.       |
-| GET    | `/api/v1/auth/me`                  | Profil user dan membership aktif dari access token.    |
+| Method | Path                                    | Keterangan                                             |
+| ------ | --------------------------------------- | ------------------------------------------------------ |
+| POST   | `/api/v1/auth/register`                 | Buat akun dan kirim email verifikasi.                  |
+| POST   | `/api/v1/auth/verify-email`             | Verifikasi email dengan token sekali pakai.            |
+| POST   | `/api/v1/auth/resend-verification`      | Kirim ulang email verifikasi; respons selalu 202.      |
+| POST   | `/api/v1/auth/login`                    | Login email/password, terbitkan access token + cookie. |
+| POST   | `/api/v1/auth/refresh`                  | Rotasi refresh cookie dan terbitkan access token baru. |
+| POST   | `/api/v1/auth/forgot-password`          | Kirim tautan reset password (selalu 202).              |
+| POST   | `/api/v1/auth/reset-password`           | Reset password dengan token sekali pakai.              |
+| POST   | `/api/v1/auth/change-password`          | Ganti password dengan password lama yang valid.        |
+| POST   | `/api/v1/auth/logout`                   | Cabut refresh token family dan bersihkan cookie.       |
+| GET    | `/api/v1/auth/oauth/:provider`          | Mulai login Google/GitHub dengan state dan PKCE.       |
+| GET    | `/api/v1/auth/oauth/:provider/callback` | Proses callback, tautkan akun, dan set cookie.         |
+| GET    | `/api/v1/auth/me`                       | Profil user dan membership aktif dari access token.    |
 
 Catatan keamanan:
 
@@ -180,6 +182,17 @@ Catatan keamanan:
 - Reset password memakai token sekali pakai, mengganti hash password, dan mencabut seluruh refresh token user.
 - Change password membutuhkan access token dan password lama yang valid, lalu mencabut seluruh refresh token user.
 - Logout dan refresh yang gagal selalu membersihkan cookie. `GET /me` membutuhkan header `Authorization: Bearer <accessToken>`.
+
+### OAuth
+
+Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan state cookie berumur 10 menit.
+
+- Konfigurasi: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, dan `GITHUB_CLIENT_SECRET`. Provider tanpa kredensial tidak tersedia.
+- Callback URL yang didaftarkan di provider: `${API_PUBLIC_URL}/api/v1/auth/oauth/google/callback` dan `${API_PUBLIC_URL}/api/v1/auth/oauth/github/callback`.
+- Email dari provider wajib terverifikasi. Email yang sudah punya akun akan menautkan provider ke akun tersebut, bukan membuat duplikat.
+- Domain allowlist dan membership tetap diperiksa. Undangan `invited` diaktifkan; membership `suspended` ditolak.
+- Login sukses menyetel cookie refresh dan mengarahkan ke `${APP_URL}/auth/callback?status=ok`; halaman web memanggil `/api/v1/auth/refresh` untuk mendapatkan access token.
+- Penolakan kebijakan mengarah ke `${APP_URL}/login?error=<code>` dengan kode seperti `domain_not_allowed`, `email_not_verified`, atau `membership_suspended`. State tidak valid mengembalikan 400 tanpa membuat sesi.
 
 Agar registrasi lokal bisa dipakai, isi domain pada organisasi melalui seed:
 

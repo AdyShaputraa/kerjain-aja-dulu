@@ -18,6 +18,7 @@ import {
   verifyEmailRequestSchema,
   verifyEmailResponseSchema,
 } from "../../lib/contracts/auth.js";
+import { z } from "../../lib/zod.js";
 
 import {
   livenessSchema,
@@ -480,6 +481,72 @@ registry.registerPath({
     },
     401: {
       description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/oauth/{provider}",
+  tags: ["Auth"],
+  summary: "Start an OAuth login",
+  description:
+    "Redirects to Google or GitHub with a signed state cookie and PKCE challenge. Only configured providers are available.",
+  request: {
+    params: z.object({ provider: z.enum(["google", "github"]) }),
+  },
+  responses: {
+    302: {
+      description: "Redirect to the provider authorization page.",
+      headers: {
+        Location: {
+          description: "Provider authorization URL.",
+          schema: { type: "string" },
+        },
+      },
+    },
+    404: {
+      description: "The provider is unknown or not configured.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/oauth/{provider}/callback",
+  tags: ["Auth"],
+  summary: "Handle an OAuth callback",
+  description:
+    "Validates state and PKCE, exchanges the code, links or creates the account, sets the refresh cookie, and redirects to the web app. Invalid state returns 400 without creating a session; policy failures redirect to the login page with an error code.",
+  request: {
+    params: z.object({ provider: z.enum(["google", "github"]) }),
+  },
+  responses: {
+    302: {
+      description: "Redirect to the web app or login page.",
+      headers: {
+        Location: {
+          description: "Web app callback or login URL with an error code.",
+          schema: { type: "string" },
+        },
+      },
+    },
+    400: {
+      description: "The state is invalid or the callback is missing a code.",
+      content: problemContent,
+    },
+    404: {
+      description: "The provider is unknown or not configured.",
       content: problemContent,
     },
     500: {
