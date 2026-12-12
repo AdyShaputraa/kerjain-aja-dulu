@@ -18,6 +18,15 @@ import {
   verifyEmailRequestSchema,
   verifyEmailResponseSchema,
 } from "../../lib/contracts/auth.js";
+import {
+  memberListResponseSchema,
+  memberSchema,
+  organizationResponseSchema,
+  organizationSchema,
+  updateMemberRoleRequestSchema,
+  updateMemberRoleResponseSchema,
+  updateOrganizationRequestSchema,
+} from "../../lib/contracts/organizations.js";
 import { z } from "../../lib/zod.js";
 
 import {
@@ -72,7 +81,22 @@ const changePasswordResponse = registry.register(
   "ChangePasswordResponse",
   changePasswordResponseSchema,
 );
-
+registry.register("Organization", organizationSchema);
+const organizationResponse = registry.register("OrganizationResponse", organizationResponseSchema);
+const updateOrganizationRequest = registry.register(
+  "UpdateOrganizationRequest",
+  updateOrganizationRequestSchema,
+);
+registry.register("OrganizationMember", memberSchema);
+const memberListResponse = registry.register("MemberListResponse", memberListResponseSchema);
+const updateMemberRoleRequest = registry.register(
+  "UpdateMemberRoleRequest",
+  updateMemberRoleRequestSchema,
+);
+const updateMemberRoleResponse = registry.register(
+  "UpdateMemberRoleResponse",
+  updateMemberRoleResponseSchema,
+);
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
   scheme: "bearer",
@@ -571,6 +595,199 @@ registry.registerPath({
     },
     404: {
       description: "The provider is unknown or not configured.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/organizations/current",
+  tags: ["Organizations"],
+  summary: "Read the current organization",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Resolves the organization from X-Organization-Id or the caller's first active membership.",
+  responses: {
+    200: {
+      description: "The current organization settings.",
+      content: {
+        "application/json": { schema: organizationResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The organization was not found or is not visible to the caller.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/organizations/current",
+  tags: ["Organizations"],
+  summary: "Update the current organization",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Only organization owners can update the name, slug, allowed email domains, or default role.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: updateOrganizationRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The organization settings were updated.",
+      content: {
+        "application/json": { schema: organizationResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller is not an organization owner.",
+      content: problemContent,
+    },
+    409: {
+      description: "The slug is already in use.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/organizations/current/members",
+  tags: ["Members"],
+  summary: "List active organization members",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "Active members ordered by role rank.",
+      content: {
+        "application/json": { schema: memberListResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The organization was not found or is not visible to the caller.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/organizations/current/members/{membershipId}",
+  tags: ["Members"],
+  summary: "Change a member's organization role",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Owners can assign every role; admins can assign member and viewer roles. The last active owner cannot be demoted.",
+  request: {
+    params: z.object({ membershipId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: updateMemberRoleRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The member role was updated.",
+      content: {
+        "application/json": { schema: updateMemberRoleResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot change this member's role.",
+      content: problemContent,
+    },
+    404: {
+      description: "The membership was not found in the current organization.",
+      content: problemContent,
+    },
+    409: {
+      description: "The change would remove the last active owner.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/organizations/current/members/{membershipId}",
+  tags: ["Members"],
+  summary: "Remove a member from the organization",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ membershipId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The member was removed.",
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot remove this member.",
+      content: problemContent,
+    },
+    404: {
+      description: "The membership was not found in the current organization.",
+      content: problemContent,
+    },
+    409: {
+      description: "The removal would remove the last active owner.",
       content: problemContent,
     },
     500: {

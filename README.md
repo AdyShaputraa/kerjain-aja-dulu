@@ -152,20 +152,25 @@ Registrasi email/password memakai modul `auth` dan hanya menerima domain email y
 
 Endpoint yang tersedia:
 
-| Method | Path                                    | Keterangan                                             |
-| ------ | --------------------------------------- | ------------------------------------------------------ |
-| POST   | `/api/v1/auth/register`                 | Buat akun dan kirim email verifikasi.                  |
-| POST   | `/api/v1/auth/verify-email`             | Verifikasi email dengan token sekali pakai.            |
-| POST   | `/api/v1/auth/resend-verification`      | Kirim ulang email verifikasi; respons selalu 202.      |
-| POST   | `/api/v1/auth/login`                    | Login email/password, terbitkan access token + cookie. |
-| POST   | `/api/v1/auth/refresh`                  | Rotasi refresh cookie dan terbitkan access token baru. |
-| POST   | `/api/v1/auth/forgot-password`          | Kirim tautan reset password (selalu 202).              |
-| POST   | `/api/v1/auth/reset-password`           | Reset password dengan token sekali pakai.              |
-| POST   | `/api/v1/auth/change-password`          | Ganti password dengan password lama yang valid.        |
-| POST   | `/api/v1/auth/logout`                   | Cabut refresh token family dan bersihkan cookie.       |
-| GET    | `/api/v1/auth/oauth/:provider`          | Mulai login Google/GitHub dengan state dan PKCE.       |
-| GET    | `/api/v1/auth/oauth/:provider/callback` | Proses callback, tautkan akun, dan set cookie.         |
-| GET    | `/api/v1/auth/me`                       | Profil user dan membership aktif dari access token.    |
+| Method | Path                                        | Keterangan                                             |
+| ------ | ------------------------------------------- | ------------------------------------------------------ |
+| POST   | `/api/v1/auth/register`                     | Buat akun dan kirim email verifikasi.                  |
+| POST   | `/api/v1/auth/verify-email`                 | Verifikasi email dengan token sekali pakai.            |
+| POST   | `/api/v1/auth/resend-verification`          | Kirim ulang email verifikasi; respons selalu 202.      |
+| POST   | `/api/v1/auth/login`                        | Login email/password, terbitkan access token + cookie. |
+| POST   | `/api/v1/auth/refresh`                      | Rotasi refresh cookie dan terbitkan access token baru. |
+| POST   | `/api/v1/auth/forgot-password`              | Kirim tautan reset password (selalu 202).              |
+| POST   | `/api/v1/auth/reset-password`               | Reset password dengan token sekali pakai.              |
+| POST   | `/api/v1/auth/change-password`              | Ganti password dengan password lama yang valid.        |
+| POST   | `/api/v1/auth/logout`                       | Cabut refresh token family dan bersihkan cookie.       |
+| GET    | `/api/v1/auth/oauth/:provider`              | Mulai login Google/GitHub dengan state dan PKCE.       |
+| GET    | `/api/v1/auth/oauth/:provider/callback`     | Proses callback, tautkan akun, dan set cookie.         |
+| GET    | `/api/v1/auth/me`                           | Profil user dan membership aktif dari access token.    |
+| GET    | `/api/v1/organizations/current`             | Baca settings organisasi aktif.                        |
+| PATCH  | `/api/v1/organizations/current`             | Ubah nama, slug, domain, dan default role (owner).     |
+| GET    | `/api/v1/organizations/current/members`     | Daftar anggota aktif organisasi.                       |
+| PATCH  | `/api/v1/organizations/current/members/:id` | Ubah peran anggota.                                    |
+| DELETE | `/api/v1/organizations/current/members/:id` | Hapus anggota dari organisasi.                         |
 
 Catatan keamanan:
 
@@ -182,6 +187,22 @@ Catatan keamanan:
 - Reset password memakai token sekali pakai, mengganti hash password, dan mencabut seluruh refresh token user.
 - Change password membutuhkan access token dan password lama yang valid, lalu mencabut seluruh refresh token user.
 - Logout dan refresh yang gagal selalu membersihkan cookie. `GET /me` membutuhkan header `Authorization: Bearer <accessToken>`.
+
+### Organisasi, Anggota, dan RBAC
+
+Endpoint tenant-scoped memakai `Authorization: Bearer <accessToken>`. Organisasi dipilih dari header `X-Organization-Id`; tanpa header, API memakai membership aktif pertama. User yang tidak punya membership aktif di organisasi tersebut mendapat 404 agar keberadaan tenant lain tidak bocor.
+
+| Aksi                         | Owner | Admin | Member | Viewer |
+| ---------------------------- | :---: | :---: | :----: | :----: |
+| Baca organisasi dan anggota  |  ya   |  ya   |   ya   |   ya   |
+| Ubah settings organisasi     |  ya   | tidak | tidak  | tidak  |
+| Ubah peran dan hapus anggota |  ya   |  ya   | tidak  | tidak  |
+| Assign peran owner/admin     |  ya   | tidak | tidak  | tidak  |
+| CRUD konten                  |  ya   |  ya   |   ya   | tidak  |
+| Hapus project                |  ya   |  ya   | tidak  | tidak  |
+
+- Policy engine berada di `apps/api/src/modules/rbac` dan dipanggil di service layer, bukan hanya di route. Aksi yang tidak terdaftar ditolak dan dicatat sebagai warning.
+- Owner terakhir tidak bisa diturunkan atau dihapus; pengecekan memakai row lock agar dua perubahan bersamaan tidak mengunci organisasi.
 
 ### OAuth
 
@@ -266,11 +287,12 @@ pnpm install
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm --filter @kad/api test:integration
 pnpm build
 pnpm format:check
 ```
 
-Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API membutuhkan `apps/api/.env`; web membutuhkan `apps/web/.env`.
+Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API membutuhkan `apps/api/.env`; web membutuhkan `apps/web/.env`. `test:integration` membutuhkan `DATABASE_URL` yang bisa dijangkau; tanpa itu suite integration otomatis di-skip.
 
 ### Menjalankan API
 

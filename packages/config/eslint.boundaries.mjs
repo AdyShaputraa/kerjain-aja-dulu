@@ -70,6 +70,12 @@ export const boundariesConfig = {
             },
           },
           {
+            from: { element: { type: "api-module" } },
+            allow: {
+              to: { element: { type: "api-module", captured: { module: "rbac" } } },
+            },
+          },
+          {
             from: { element: { type: "api-lib" } },
             allow: { to: { element: { type: "api-lib" } } },
           },
