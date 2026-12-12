@@ -138,6 +138,13 @@ import {
   createSubtaskRequestSchema,
   updateSubtaskRequestSchema,
 } from "../../lib/contracts/subtasks.js";
+import {
+  updateUserPreferencesRequestSchema,
+  updateUserProfileRequestSchema,
+  userPreferencesSchema,
+  userProfileResponseSchema,
+  userProfileSchema,
+} from "../../lib/contracts/users.js";
 import { z } from "../../lib/zod.js";
 
 import {
@@ -365,6 +372,17 @@ const presenceResponse = registry.register("PresenceResponse", presenceResponseS
 registry.register("SearchResult", searchResultSchema);
 const searchResponse = registry.register("SearchResponse", searchResponseSchema);
 const searchQuery = registry.register("SearchQuery", searchQuerySchema);
+registry.register("UserPreferences", userPreferencesSchema);
+registry.register("UserProfile", userProfileSchema);
+const userProfileResponse = registry.register("UserProfileResponse", userProfileResponseSchema);
+const updateUserProfileRequest = registry.register(
+  "UpdateUserProfileRequest",
+  updateUserProfileRequestSchema,
+);
+const updateUserPreferencesRequest = registry.register(
+  "UpdateUserPreferencesRequest",
+  updateUserPreferencesRequestSchema,
+);
 registry.register("Notification", notificationSchema);
 const notificationListResponse = registry.register(
   "NotificationListResponse",
@@ -3936,6 +3954,118 @@ registry.registerPath({
     },
     401: {
       description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/users/me",
+  tags: ["Users"],
+  summary: "Read the signed-in user's profile",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Returns the user's name, read-only email, locale, timezone, and saved theme/locale preferences. Default preferences are created on first read.",
+  responses: {
+    200: {
+      description: "The user profile.",
+      content: {
+        "application/json": { schema: userProfileResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The user no longer exists.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/users/me",
+  tags: ["Users"],
+  summary: "Update the signed-in user's profile",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Updates the display name, locale, or IANA timezone. Email is read-only. Changing the locale also updates the stored preference.",
+  request: {
+    body: {
+      content: {
+        "application/json": { schema: updateUserProfileRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The updated profile.",
+      content: {
+        "application/json": { schema: userProfileResponse },
+      },
+    },
+    400: {
+      description: "The name, locale, or timezone is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The user no longer exists.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/users/me/preferences",
+  tags: ["Users"],
+  summary: "Update theme and locale preferences",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Stores the theme and locale for cross-device preferences and keeps the user's locale in sync for notifications.",
+  request: {
+    body: {
+      content: {
+        "application/json": { schema: updateUserPreferencesRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The updated profile with preferences.",
+      content: {
+        "application/json": { schema: userProfileResponse },
+      },
+    },
+    400: {
+      description: "The theme or locale is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The user no longer exists.",
       content: problemContent,
     },
     500: {

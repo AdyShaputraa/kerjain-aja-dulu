@@ -683,6 +683,32 @@ Readiness hanya melaporkan `up`/`down`; connection string dan pesan error tidak 
 
 Sentry aktif bila `SENTRY_DSN` diisi. `SENTRY_RELEASE` opsional untuk metadata release. Error 5xx dikirim ke Sentry dengan tag `requestId`. Bila `SENTRY_DSN` kosong, API tetap berjalan dan mencatat warning saat startup.
 
+## Settings dan Polish
+
+Halaman `/settings` memiliki tab Profil, Preferensi, Notifikasi, dan Organisasi.
+
+- `GET /api/v1/users/me` mengembalikan nama, email read-only, locale, timezone, dan preferensi theme/locale. Preferensi default dibuat saat pertama dibaca.
+- `PATCH /api/v1/users/me` menyimpan nama, locale (ID/EN), dan timezone IANA tervalidasi. Perubahan locale ikut menyinkronkan preferensi dan digunakan oleh email notifikasi.
+- `PATCH /api/v1/users/me/preferences` menyimpan theme (`light`/`dark`/`system`) dan locale; web menyinkronkan pilihan ke `next-themes` dan `next-intl`.
+- Tab notifikasi memakai API preferensi notifikasi yang sudah ada sehingga setiap tipe event bisa diatur in-app/email.
+- Tab organisasi memakai `GET/PATCH /api/v1/organizations/current`: nama, domain registrasi yang diizinkan, dan role default. Hanya owner yang dapat menyimpan; admin/member/viewer melihat kebijakan secara read-only. Menghapus domain memberi peringatan bila ada undangan aktif di domain tersebut.
+- Profil dan preferensi memakai skeleton loading, empty state, error dengan retry, status `aria-live`, dan fokus yang terlihat.
+
+Polish responsif dan aksesibilitas:
+
+- Dialog card detail menjadi full-screen di viewport kecil, dengan padding `safe-area-inset-bottom` dan padding desktop tetap.
+- Aksi card/list/topbar memakai target sentuh minimal 44px di mobile lalu kembali ringkas di `sm`.
+- Board tetap memakai scroll horizontal yang disengaja dan filter bar sticky; navigasi mobile tetap memakai sheet dengan fokus terkelola.
+- `error.tsx` melaporkan error ke Sentry dan memindahkan fokus ke heading; `global-error.tsx` dan `not-found.tsx` tetap menjadi fallback terakhir.
+- Test axe memastikan tidak ada pelanggaran critical pada app shell dan form profil. Skip link, label form, `aria-current`, dan focus ring dipertahankan.
+
+Verifikasi:
+
+```bash
+pnpm --filter @kad/api exec vitest run tests/user.service.test.ts tests/user.integration.test.ts
+pnpm --filter @kad/web exec vitest run tests/settings.test.tsx tests/app-shell.test.tsx
+```
+
 ## Search dan Filter
 
 Pencarian memakai PostgreSQL full-text search, bukan `LIKE`:

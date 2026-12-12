@@ -26,7 +26,7 @@ function Topbar({ collapsed, mobileNavOpen, onToggleSidebar, onOpenMobileNav }: 
       <Button
         variant="ghost"
         size="icon"
-        className="lg:hidden"
+        className="size-11 lg:hidden"
         aria-label={t("openNav")}
         aria-haspopup="dialog"
         aria-expanded={mobileNavOpen}
@@ -38,7 +38,7 @@ function Topbar({ collapsed, mobileNavOpen, onToggleSidebar, onOpenMobileNav }: 
       <Button
         variant="ghost"
         size="icon"
-        className="hidden lg:inline-flex"
+        className="hidden size-11 lg:inline-flex"
         aria-label={collapsed ? t("expandSidebar") : t("collapseSidebar")}
         aria-expanded={!collapsed}
         aria-controls="app-sidebar"

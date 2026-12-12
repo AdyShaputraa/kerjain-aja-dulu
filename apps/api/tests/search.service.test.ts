@@ -70,12 +70,13 @@ describe("search service", () => {
     expect(page.nextCursor).not.toBeNull();
     expect(decodeSearchCursor(page.nextCursor ?? undefined)).toEqual({
       rank: 0.9,
+      updatedAt,
       id: row().id,
     });
   });
 
   it("round-trips a cursor and rejects malformed values", async () => {
-    const cursor = { rank: 0.25, id: row().id };
+    const cursor = { rank: 0.25, updatedAt, id: row().id };
 
     expect(decodeSearchCursor(encodeSearchCursor(cursor))).toEqual(cursor);
     expect(() => decodeSearchCursor("not-a-cursor")).toThrow();

@@ -163,11 +163,11 @@ export function CardDetailDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-h-[92dvh] w-[calc(100vw-2rem)] max-w-5xl overflow-y-auto p-0">
+        <DialogContent className="h-[100dvh] w-screen max-w-none overflow-y-auto rounded-none p-0 sm:h-auto sm:max-h-[92dvh] sm:w-[calc(100vw-2rem)] sm:max-w-5xl sm:rounded-lg">
           <DialogTitle className="sr-only">{t("dialogTitle")}</DialogTitle>
           <DialogDescription className="sr-only">{t("dialogDescription")}</DialogDescription>
 
-          <div className="p-5 sm:p-6">
+          <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
             {detail.isLoading ? (
               <LoadingState label={t("loading")} rows={6} />
             ) : detail.isError ? (

@@ -12,6 +12,7 @@ function publicOrganization(organization: Organization) {
     slug: organization.slug,
     allowedEmailDomains: organization.allowedEmailDomains,
     defaultRole: organization.defaultRole,
+    timezone: organization.timezone,
     createdAt: organization.createdAt,
     updatedAt: organization.updatedAt,
   };

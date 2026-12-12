@@ -307,6 +307,8 @@ export const workspaceKeys = {
     ["workspace", "notifications", "list", filter] as const,
   notificationUnreadCount: () => ["workspace", "notifications", "unread-count"] as const,
   notificationPreferences: () => ["workspace", "notifications", "preferences"] as const,
+  userProfile: () => ["workspace", "user-profile"] as const,
+  organization: () => ["workspace", "organization"] as const,
 };
 
 const unauthorizedError = (): ApiError =>

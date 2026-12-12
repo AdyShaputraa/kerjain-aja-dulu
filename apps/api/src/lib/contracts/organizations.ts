@@ -26,6 +26,7 @@ export const organizationSchema = z.object({
   slug: z.string(),
   allowedEmailDomains: z.array(z.string()),
   defaultRole: z.enum(ORGANIZATION_ROLE_VALUES),
+  timezone: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

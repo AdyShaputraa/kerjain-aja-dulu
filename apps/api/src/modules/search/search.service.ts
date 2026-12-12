@@ -27,7 +27,9 @@ function invalidCursor(): AppError {
 }
 
 export function encodeSearchCursor(cursor: SearchCursor): string {
-  return Buffer.from(`${cursor.rank}|${cursor.id}`).toString("base64url");
+  return Buffer.from(`${cursor.rank}|${cursor.updatedAt.toISOString()}|${cursor.id}`).toString(
+    "base64url",
+  );
 }
 
 export function decodeSearchCursor(value: string | undefined): SearchCursor | undefined {
@@ -37,20 +39,26 @@ export function decodeSearchCursor(value: string | undefined): SearchCursor | un
 
   try {
     const decoded = Buffer.from(value, "base64url").toString("utf8");
-    const separator = decoded.lastIndexOf("|");
+    const parts = decoded.split("|");
 
-    if (separator <= 0) {
+    if (parts.length !== 3) {
       throw invalidCursor();
     }
 
-    const rank = Number(decoded.slice(0, separator));
-    const id = decoded.slice(separator + 1);
+    const [rawRank, rawUpdatedAt, id] = parts;
+    const rank = Number(rawRank);
+    const updatedAt = new Date(rawUpdatedAt ?? "");
 
-    if (!Number.isFinite(rank) || !UUID_PATTERN.test(id)) {
+    if (
+      !Number.isFinite(rank) ||
+      Number.isNaN(updatedAt.getTime()) ||
+      typeof id !== "string" ||
+      !UUID_PATTERN.test(id)
+    ) {
       throw invalidCursor();
     }
 
-    return { rank, id };
+    return { rank, updatedAt, id };
   } catch (error) {
     if (error instanceof AppError) {
       throw error;
@@ -86,7 +94,11 @@ export function createSearchService(deps: SearchServiceDeps): SearchService {
         })),
         nextCursor:
           hasMore && last !== undefined
-            ? encodeSearchCursor({ rank: last.rank, id: last.id })
+            ? encodeSearchCursor({
+                rank: last.rank,
+                updatedAt: last.updatedAt,
+                id: last.id,
+              })
             : null,
       };
     },

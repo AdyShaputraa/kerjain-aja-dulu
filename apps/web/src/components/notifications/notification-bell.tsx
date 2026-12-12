@@ -75,7 +75,7 @@ function NotificationBell() {
       <Button
         variant="ghost"
         size="icon"
-        className="relative"
+        className="relative size-11 sm:size-10"
         aria-label={t("open", { count: unread.unreadCount })}
         aria-haspopup="dialog"
         aria-expanded={open}

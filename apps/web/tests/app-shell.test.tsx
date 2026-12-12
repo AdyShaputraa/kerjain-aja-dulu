@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,6 +84,13 @@ function renderShell(locale: "id" | "en" = "id") {
 }
 
 describe("AppShell", () => {
+  it("has no critical accessibility violations", async () => {
+    const { container } = renderShell();
+    const result = await axe.run(container);
+
+    expect(result.violations.filter((violation) => violation.impact === "critical")).toEqual([]);
+  });
+
   beforeEach(() => {
     window.localStorage.clear();
     replace.mockClear();
@@ -113,14 +121,15 @@ describe("AppShell", () => {
     );
   });
 
-  it("renders upcoming destinations as disabled entries", () => {
+  it("links to the settings workspace", () => {
     renderShell();
 
     const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
-    const soonItem = within(sidebar).getByTitle("Pengaturan segera hadir");
 
-    expect(soonItem).toHaveAttribute("aria-disabled", "true");
-    expect(within(soonItem).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(sidebar).getByRole("link", { name: "Pengaturan" })).toHaveAttribute(
+      "href",
+      "/settings/profile",
+    );
   });
 
   it("translates the shell for the English locale", () => {
@@ -133,9 +142,9 @@ describe("AppShell", () => {
       "href",
       "/dashboard",
     );
-    expect(within(sidebar).getByTitle("Settings coming soon")).toHaveAttribute(
-      "aria-disabled",
-      "true",
+    expect(within(sidebar).getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/settings/profile",
     );
     expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "User menu" })).toBeInTheDocument();

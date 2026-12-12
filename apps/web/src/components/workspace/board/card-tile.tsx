@@ -88,7 +88,7 @@ function CardTile({ card, canEdit, tabbable, mutations, onFocusCard, onOpenCard 
               type="button"
               variant="ghost"
               size="icon"
-              className="size-7 text-muted-foreground opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+              className="size-11 text-muted-foreground opacity-100 focus-visible:opacity-100 sm:size-7 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
               aria-label={t("openCard", { title: card.title })}
               onPointerDown={(event) => event.stopPropagation()}
               onKeyDown={(event) => event.stopPropagation()}
@@ -106,7 +106,7 @@ function CardTile({ card, canEdit, tabbable, mutations, onFocusCard, onOpenCard 
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-7 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    className="size-11 shrink-0 text-muted-foreground opacity-100 focus-visible:opacity-100 sm:size-7 sm:opacity-0 sm:group-hover:opacity-100"
                     aria-label={t("cardActions", { title: card.title })}
                     onPointerDown={(event) => event.stopPropagation()}
                     onKeyDown={(event) => event.stopPropagation()}

@@ -41,6 +41,12 @@ enum NotificationType {
   due_date
 }
 
+enum ThemePreference {
+  light
+  dark
+  system
+}
+
 model Organization {
   id                  String         @id @default(uuid()) @db.Uuid
   name                String
@@ -110,6 +116,7 @@ model User {
   activities              Activity[]               @relation("ActivityActor")
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
+  preference              UserPreference?
 
   @@map("users")
 }
@@ -526,6 +533,19 @@ model Notification {
   @@index([userId, readAt, createdAt])
   @@index([userId, createdAt, id])
   @@map("notifications")
+}
+
+model UserPreference {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId    String          @unique @map("user_id") @db.Uuid
+  theme     ThemePreference @default(system)
+  locale    String          @default("id")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
 }
 
 model NotificationPreference {
