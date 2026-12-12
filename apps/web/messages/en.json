@@ -93,5 +93,118 @@
     "title": "Page not found",
     "description": "This address is unavailable or has moved.",
     "backHome": "Back to home"
+  },
+  "Auth": {
+    "tagline": "Sign in to continue your team's work.",
+    "common": {
+      "email": "Email",
+      "password": "Password",
+      "confirmPassword": "Confirm password",
+      "name": "Name",
+      "optional": "Optional",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "backHome": "Back to home",
+      "mismatch": "The passwords do not match."
+    },
+    "login": {
+      "title": "Sign in to the workspace",
+      "subtitle": "Use your account email and password.",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "forgot": "Forgot password?",
+      "noAccount": "No account yet?",
+      "register": "Create one",
+      "or": "or continue with",
+      "google": "Google",
+      "github": "GitHub"
+    },
+    "register": {
+      "title": "Create an account",
+      "subtitle": "Use an email domain allowed by your organization.",
+      "submit": "Create account",
+      "submitting": "Creating account…",
+      "hasAccount": "Already have an account?",
+      "login": "Sign in",
+      "successTitle": "Check your email",
+      "successDescription": "We sent a verification link to {email}. The link is valid for 24 hours.",
+      "resend": "Resend email",
+      "resendSuccess": "The verification email was sent again.",
+      "passwordHint": "At least 12 characters with a mix of letters, numbers, and symbols."
+    },
+    "forgot": {
+      "title": "Forgot password",
+      "subtitle": "Enter your email and we will send a reset link.",
+      "submit": "Send reset link",
+      "submitting": "Sending…",
+      "successTitle": "Check your email",
+      "successDescription": "If the email is registered, a reset link is on its way. The link is valid for 30 minutes.",
+      "backToLogin": "Back to sign in"
+    },
+    "reset": {
+      "title": "Set a new password",
+      "subtitle": "Choose a new password for your account.",
+      "submit": "Save password",
+      "submitting": "Saving…",
+      "successTitle": "Password updated",
+      "successDescription": "All old sessions were revoked. Sign in with your new password.",
+      "backToLogin": "Sign in",
+      "missingToken": "This reset link is invalid or has expired."
+    },
+    "verify": {
+      "title": "Verify email",
+      "verifying": "Verifying your link…",
+      "successTitle": "Email verified",
+      "successDescription": "Your account is active. Sign in to the workspace.",
+      "errorTitle": "Verification failed",
+      "errorDescription": "The link is invalid or expired. Request a new verification email.",
+      "emailLabel": "Email",
+      "resend": "Resend verification",
+      "resending": "Sending…",
+      "resendSuccess": "If the account is unverified, a new email was sent.",
+      "missingToken": "The verification token is missing from the link.",
+      "login": "Go to sign in"
+    },
+    "callback": {
+      "title": "Completing sign in",
+      "description": "Hold on while we prepare your session.",
+      "errorTitle": "Sign in failed",
+      "errorDescription": "The OAuth session could not be completed. Try again.",
+      "login": "Back to sign in"
+    },
+    "passwordStrength": {
+      "label": "Password strength",
+      "weak": "Weak",
+      "fair": "Fair",
+      "good": "Good",
+      "strong": "Strong"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "network": "The server is unreachable. Check your connection and try again.",
+      "VALIDATION_ERROR": "Please check the information you entered.",
+      "INVALID_CREDENTIALS": "The email or password is incorrect.",
+      "EMAIL_NOT_VERIFIED": "Verify your email before signing in.",
+      "EMAIL_DOMAIN_NOT_ALLOWED": "This email domain is not allowed.",
+      "EMAIL_ALREADY_REGISTERED": "This email is already registered. Sign in or reset your password.",
+      "EMAIL_DELIVERY_FAILED": "The verification email could not be sent. Try again.",
+      "INVALID_VERIFICATION_TOKEN": "The verification link is invalid or expired.",
+      "INVALID_RESET_TOKEN": "The reset link is invalid or expired.",
+      "PASSWORD_NOT_SET": "This account does not use a password. Use the reset flow.",
+      "INVALID_CURRENT_PASSWORD": "The current password is incorrect.",
+      "RATE_LIMITED": "Too many attempts. Wait a moment and try again.",
+      "INVALID_CSRF_TOKEN": "The security session is invalid. Reload the page.",
+      "UNAUTHENTICATED": "You need to sign in first.",
+      "OAUTH_NOT_CONFIGURED": "This sign-in provider is not configured.",
+      "INVALID_OAUTH_STATE": "The OAuth session is invalid. Try again."
+    },
+    "meta": {
+      "login": "Sign in",
+      "register": "Create account",
+      "forgot": "Forgot password",
+      "reset": "Reset password",
+      "verify": "Verify email",
+      "callback": "Completing sign in"
+    }
   }
 }

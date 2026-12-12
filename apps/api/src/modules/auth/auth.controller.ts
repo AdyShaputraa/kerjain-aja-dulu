@@ -49,6 +49,7 @@ export interface AuthController {
 
 export interface AuthControllerOptions {
   secureCookies?: boolean;
+  cookieDomain?: string;
   oauthClients?: OAuthClients;
   webUrl?: string;
   apiPublicUrl?: string;
@@ -77,12 +78,14 @@ export function createAuthController(
     secure: options.secureCookies ?? process.env["NODE_ENV"] === "production",
     sameSite: "lax",
     path: "/",
+    ...(options.cookieDomain ? { domain: options.cookieDomain } : {}),
   };
   const clearCookieOptions: CookieOptions = {
     httpOnly: cookieOptions.httpOnly,
     secure: cookieOptions.secure,
     sameSite: cookieOptions.sameSite,
     path: cookieOptions.path,
+    ...(cookieOptions.domain ? { domain: cookieOptions.domain } : {}),
   };
   const csrfCookieOptions: CookieOptions = {
     ...cookieOptions,
@@ -111,11 +114,15 @@ export function createAuthController(
     response.clearCookie(OAUTH_VERIFIER_COOKIE, oauthCookieBase);
   }
 
-  function setCsrfCookie(response: Response): void {
-    response.cookie(CSRF_COOKIE_NAME, createOpaqueToken(), {
+  function setCsrfCookie(response: Response): string {
+    const token = createOpaqueToken();
+
+    response.cookie(CSRF_COOKIE_NAME, token, {
       ...csrfCookieOptions,
       maxAge: REFRESH_TOKEN_TTL_MS,
     });
+
+    return token;
   }
 
   function clearCsrfCookie(response: Response): void {
@@ -152,11 +159,13 @@ export function createAuthController(
         ...cookieOptions,
         maxAge: REFRESH_TOKEN_TTL_MS,
       });
-      setCsrfCookie(response);
+      const csrfToken = setCsrfCookie(response);
+
       response.status(200).json({
         accessToken: result.accessToken,
         tokenType: "Bearer",
         expiresIn: result.expiresIn,
+        csrfToken,
         user: result.user,
       });
     },
@@ -186,11 +195,13 @@ export function createAuthController(
           ...cookieOptions,
           maxAge: REFRESH_TOKEN_TTL_MS,
         });
-        setCsrfCookie(response);
+        const csrfToken = setCsrfCookie(response);
+
         response.status(200).json({
           accessToken: result.accessToken,
           tokenType: "Bearer",
           expiresIn: result.expiresIn,
+          csrfToken,
         });
       } catch (error) {
         response.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);

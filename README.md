@@ -194,6 +194,33 @@ Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan 
 - Login sukses menyetel cookie refresh dan mengarahkan ke `${APP_URL}/auth/callback?status=ok`; halaman web memanggil `/api/v1/auth/refresh` untuk mendapatkan access token.
 - Penolakan kebijakan mengarah ke `${APP_URL}/login?error=<code>` dengan kode seperti `domain_not_allowed`, `email_not_verified`, atau `membership_suspended`. State tidak valid mengembalikan 400 tanpa membuat sesi.
 
+### Halaman Auth (Web)
+
+Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN:
+
+| Route                       | Isi                                                         |
+| --------------------------- | ----------------------------------------------------------- |
+| `/login`                    | Login email/password, tombol Google/GitHub, link reset.     |
+| `/register`                 | Registrasi, indikator kekuatan password, notice verifikasi. |
+| `/forgot-password`          | Permintaan tautan reset dengan respons generik.             |
+| `/reset-password?token=...` | Password baru dan konfirmasi.                               |
+| `/verify-email?token=...`   | Verifikasi otomatis, state sukses/gagal, kirim ulang.       |
+| `/auth/callback`            | Menyelesaikan sesi OAuth lalu redirect ke dashboard.        |
+
+- Access token disimpan di memori (bukan localStorage); refresh memakai cookie httpOnly dan otomatis dicoba saat halaman auth dibuka.
+- `kad_csrf` dibaca dari cookie atau dari respons login/refresh lalu dikirim sebagai `X-CSRF-Token`.
+- Pengguna yang sudah login dan membuka halaman login/register diarahkan ke `/dashboard`.
+- Form mencegah submit ganda, menampilkan error problem+json dalam bahasa aktif, dan memakai `aria-live` untuk error/status.
+- Password dapat ditampilkan/disembunyikan; registrasi menampilkan indikator kekuatan password.
+- Jika web dan API berada di subdomain berbeda, set `COOKIE_DOMAIN` (misalnya `.example.com`) agar cookie `kad_csrf` dapat dibaca web.
+- Tombol keluar di menu pengguna memanggil `/logout` lalu kembali ke halaman login.
+
+Test web mencakup login, validasi dan submit ganda, kekuatan password, registrasi + resend, verifikasi, reset tanpa token, dan callback OAuth:
+
+```bash
+pnpm --filter @kad/web test
+```
+
 ### Rate Limit, CSRF, dan Security Headers
 
 Rate limit memakai Redis dengan fixed window dan dihitung per IP serta per email (email di-hash sebelum dijadikan key):
