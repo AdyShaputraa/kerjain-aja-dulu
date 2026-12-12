@@ -80,7 +80,7 @@ describe.skipIf(!hasDatabase)("project role override integration", () => {
     const tenantA = await createTenant("a");
     const tenantB = await createTenant("b");
     const project = await prisma.project.create({
-      data: { organizationId: tenantA.organizationId, name: "Project A" },
+      data: { organizationId: tenantA.organizationId, name: "Project A", key: "PRJA" },
     });
     const { createRbacService } = await import("../src/modules/rbac/rbac.service");
     const { projectRbacRepository } = await import("../src/modules/rbac/rbac.repository");

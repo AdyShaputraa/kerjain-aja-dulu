@@ -189,7 +189,7 @@ describe.skipIf(!hasDatabase)("cross-tenant and authorization matrix", () => {
     const tenantA = await createTenant("project-a");
     const tenantB = await createTenant("project-b");
     const project = await prisma.project.create({
-      data: { organizationId: tenantA.organizationId, name: "Isolation Project" },
+      data: { organizationId: tenantA.organizationId, name: "Isolation Project", key: "ISOA" },
     });
     const { createRbacService } = await import("../src/modules/rbac/rbac.service");
     const { projectRbacRepository } = await import("../src/modules/rbac/rbac.repository");

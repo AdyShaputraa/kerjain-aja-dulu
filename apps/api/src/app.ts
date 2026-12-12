@@ -12,6 +12,7 @@ import { createHealthRouter } from "./modules/health/health.routes.js";
 import { createInvitationRouter } from "./modules/invitations/invitation.routes.js";
 import { createMembershipRouter } from "./modules/memberships/membership.routes.js";
 import { createOrganizationRouter } from "./modules/organizations/organization.routes.js";
+import { createProjectRouter } from "./modules/projects/project.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 
 import type { Mailer } from "./lib/mailer.js";
@@ -83,6 +84,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1/organizations", createOrganizationRouter());
   app.use("/api/v1/organizations", createMembershipRouter());
   app.use("/api/v1", createInvitationRouter({ mailer: options.mailer, logger }));
+  app.use("/api/v1/projects", createProjectRouter());
   app.use(notFoundHandler);
   app.use(errorHandler);
 

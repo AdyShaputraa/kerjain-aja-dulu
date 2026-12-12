@@ -47,6 +47,10 @@ describe("OpenAPI documentation", () => {
         "/api/v1/organizations/current/invitations/{invitationId}",
         "/api/v1/invitations/{token}",
         "/api/v1/invitations/{token}/accept",
+        "/api/v1/projects",
+        "/api/v1/projects/{projectId}",
+        "/api/v1/projects/{projectId}/archive",
+        "/api/v1/projects/{projectId}/favorite",
       ]),
     );
   });
@@ -96,6 +100,14 @@ describe("OpenAPI documentation", () => {
         "InvitationDetails",
         "AcceptInvitationRequest",
         "AcceptInvitationResponse",
+        "Project",
+        "ProjectResponse",
+        "ProjectListResponse",
+        "CreateProjectRequest",
+        "UpdateProjectRequest",
+        "ArchiveProjectRequest",
+        "FavoriteProjectRequest",
+        "ListProjectsQuery",
       ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({

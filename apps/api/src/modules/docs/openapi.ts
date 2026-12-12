@@ -34,6 +34,16 @@ import {
   updateMemberRoleResponseSchema,
   updateOrganizationRequestSchema,
 } from "../../lib/contracts/organizations.js";
+import {
+  archiveProjectRequestSchema,
+  createProjectRequestSchema,
+  favoriteProjectRequestSchema,
+  listProjectsQuerySchema,
+  projectListResponseSchema,
+  projectResponseSchema,
+  projectSchema,
+  updateProjectRequestSchema,
+} from "../../lib/contracts/projects.js";
 import { z } from "../../lib/zod.js";
 
 import {
@@ -126,6 +136,20 @@ const acceptInvitationResponse = registry.register(
   "AcceptInvitationResponse",
   acceptInvitationResponseSchema,
 );
+registry.register("Project", projectSchema);
+const projectResponse = registry.register("ProjectResponse", projectResponseSchema);
+const projectListResponse = registry.register("ProjectListResponse", projectListResponseSchema);
+const createProjectRequest = registry.register("CreateProjectRequest", createProjectRequestSchema);
+const updateProjectRequest = registry.register("UpdateProjectRequest", updateProjectRequestSchema);
+const archiveProjectRequest = registry.register(
+  "ArchiveProjectRequest",
+  archiveProjectRequestSchema,
+);
+const favoriteProjectRequest = registry.register(
+  "FavoriteProjectRequest",
+  favoriteProjectRequestSchema,
+);
+const listProjectsQuery = registry.register("ListProjectsQuery", listProjectsQuerySchema);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -1016,6 +1040,304 @@ registry.registerPath({
     },
     410: {
       description: "The invitation was already accepted, revoked, or has expired.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects",
+  tags: ["Projects"],
+  summary: "List projects",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Lists non-deleted projects in the active organization. Archived projects are hidden by default; use archived=all to include them. Favorites are returned per caller.",
+  request: {
+    query: listProjectsQuery,
+  },
+  responses: {
+    200: {
+      description: "Projects ordered by newest first.",
+      content: {
+        "application/json": { schema: projectListResponse },
+      },
+    },
+    400: {
+      description: "The query failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/projects",
+  tags: ["Projects"],
+  summary: "Create a project",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above can create projects. Keys are normalized to uppercase and must be unique within the organization.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: createProjectRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The project was created.",
+      content: {
+        "application/json": { schema: projectResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot create projects.",
+      content: problemContent,
+    },
+    409: {
+      description: "The project key is already in use in this organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}",
+  tags: ["Projects"],
+  summary: "Read a project",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The project with the caller's favorite state.",
+      content: {
+        "application/json": { schema: projectResponse },
+      },
+    },
+    400: {
+      description: "The project id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/projects/{projectId}",
+  tags: ["Projects"],
+  summary: "Update a project",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above can update the name, key, or description. Archived projects remain editable.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: updateProjectRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The project was updated.",
+      content: {
+        "application/json": { schema: projectResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update projects.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    409: {
+      description: "The project key is already in use in this organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/projects/{projectId}",
+  tags: ["Projects"],
+  summary: "Delete a project",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Owners and admins soft-delete a project. Archive is the normal way to hide work; deletion is reserved for cleanup and privacy workflows.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The project was deleted.",
+    },
+    400: {
+      description: "The project id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot delete projects.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/projects/{projectId}/archive",
+  tags: ["Projects"],
+  summary: "Archive or restore a project",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Archiving hides the project from the default list without deleting its data. Send archived=false to restore it.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+    body: {
+      required: false,
+      content: {
+        "application/json": {
+          schema: archiveProjectRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The project archive state was updated.",
+      content: {
+        "application/json": { schema: projectResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot archive projects.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/projects/{projectId}/favorite",
+  tags: ["Projects"],
+  summary: "Favorite or unfavorite a project",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Stores the favorite state per user. Every active member, including viewers, can favorite a project.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: favoriteProjectRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The favorite state was updated.",
+      content: {
+        "application/json": { schema: projectResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
       content: problemContent,
     },
     500: {
