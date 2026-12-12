@@ -243,6 +243,31 @@
     "canvasErrorDescription": "Isi board tidak bisa dimuat. Header board tetap tersedia; coba lagi tanpa kehilangan konteks.",
     "listCreated": "List {name} dibuat."
   },
+  "Notifications": {
+    "open": "Notifikasi, {count} belum dibaca",
+    "unreadAnnouncement": "{count, plural, =0 {Tidak ada notifikasi belum dibaca} one {# notifikasi belum dibaca} other {# notifikasi belum dibaca}}",
+    "close": "Tutup notifikasi",
+    "title": "Notifikasi",
+    "description": "Mention, penugasan, komentar, dan tenggat untuk Anda.",
+    "filtersLabel": "Filter notifikasi",
+    "filters": {
+      "all": "Semua",
+      "unread": "Belum dibaca"
+    },
+    "markAllRead": "Tandai semua dibaca",
+    "loading": "Memuat notifikasi",
+    "errorTitle": "Gagal memuat notifikasi",
+    "errorDescription": "Notifikasi tidak dapat dimuat. Coba lagi.",
+    "retry": "Coba lagi",
+    "emptyTitle": "Belum ada notifikasi",
+    "emptyDescription": "Mention, penugasan, komentar, dan tenggat akan muncul di sini.",
+    "emptyUnreadTitle": "Semua sudah dibaca",
+    "emptyUnreadDescription": "Tidak ada notifikasi yang belum dibaca.",
+    "unread": "Belum dibaca",
+    "targetMissing": "Board atau card ini sudah tidak tersedia.",
+    "loadMore": "Muat lebih banyak",
+    "loadingMore": "Memuat…"
+  },
   "Realtime": {
     "presenceLabel": "Pengguna yang melihat board ini",
     "presenceCount": "{count, plural, =0 {Belum ada pengguna lain} one {# pengguna sedang melihat} other {# pengguna sedang melihat}}",

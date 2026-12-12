@@ -26,6 +26,7 @@ function organization(overrides: Partial<Organization> = {}): Organization {
     slug: "acme",
     allowedEmailDomains: ["example.com"],
     defaultRole: "member",
+    timezone: "UTC",
     createdAt: new Date("2026-01-01T00:00:00Z"),
     updatedAt: new Date("2026-01-01T00:00:00Z"),
     deletedAt: null,

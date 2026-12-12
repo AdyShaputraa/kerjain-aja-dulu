@@ -6,6 +6,7 @@ import { getAccessToken } from "@/lib/auth/session";
 
 export type WorkspaceRole = "owner" | "admin" | "member" | "viewer";
 export type BoardBackgroundPreset = "ocean" | "sunset" | "forest" | "plum" | "slate" | "sand";
+export type NotificationFilter = "all" | "unread";
 
 export interface WorkspaceProject {
   id: string;
@@ -295,6 +296,10 @@ export const workspaceKeys = {
   cardComments: (cardId: string) => ["workspace", "card", cardId, "comments"] as const,
   cardAttachments: (cardId: string) => ["workspace", "card", cardId, "attachments"] as const,
   cardActivities: (cardId: string) => ["workspace", "card", cardId, "activities"] as const,
+  notifications: (filter: NotificationFilter) =>
+    ["workspace", "notifications", "list", filter] as const,
+  notificationUnreadCount: () => ["workspace", "notifications", "unread-count"] as const,
+  notificationPreferences: () => ["workspace", "notifications", "preferences"] as const,
 };
 
 const unauthorizedError = (): ApiError =>
@@ -308,7 +313,7 @@ const unauthorizedError = (): ApiError =>
     code: "UNAUTHENTICATED",
   });
 
-async function authenticatedRequest<T>(
+export async function authenticatedRequest<T>(
   organizationId: string,
   path: string,
   options: ApiRequestOptions = {},

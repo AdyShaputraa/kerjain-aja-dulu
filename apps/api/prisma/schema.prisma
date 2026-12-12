@@ -34,12 +34,20 @@ enum BoardBackgroundPreset {
   sand
 }
 
+enum NotificationType {
+  mention
+  assignment
+  comment
+  due_date
+}
+
 model Organization {
   id                  String         @id @default(uuid()) @db.Uuid
   name                String
   slug                String         @unique
   allowedEmailDomains String[]       @default([]) @map("allowed_email_domains")
   defaultRole         MembershipRole @default(member) @map("default_role")
+  timezone            String         @default("UTC")
   createdAt           DateTime       @default(now()) @map("created_at")
   updatedAt           DateTime       @updatedAt @map("updated_at")
   deletedAt           DateTime?      @map("deleted_at")
@@ -57,6 +65,7 @@ model Organization {
   comments       Comment[]
   attachments    Attachment[]
   activities     Activity[]
+  notifications  Notification[]
 
   @@map("organizations")
 }
@@ -99,6 +108,8 @@ model User {
   comments                Comment[]                @relation("CommentAuthor")
   attachments             Attachment[]             @relation("AttachmentUploader")
   activities              Activity[]               @relation("ActivityActor")
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@map("users")
 }
@@ -494,4 +505,41 @@ model Activity {
   @@index([cardId, createdAt, id])
   @@index([actorId])
   @@map("activities")
+}
+
+model Notification {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  type           NotificationType
+  title          String
+  body           String
+  data           Json             @default("{}")
+  dedupeKey      String           @unique @map("dedupe_key")
+  readAt         DateTime?        @map("read_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, userId, createdAt])
+  @@index([userId, readAt, createdAt])
+  @@index([userId, createdAt, id])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  inApp     Boolean          @default(true) @map("in_app")
+  email     Boolean          @default(true)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@index([userId])
+  @@map("notification_preferences")
 }

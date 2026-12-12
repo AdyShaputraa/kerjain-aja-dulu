@@ -30,6 +30,34 @@ vi.mock("next-themes", () => ({
   }),
 }));
 
+vi.mock("@/lib/workspace/use-workspace", () => ({
+  useWorkspaceSession: () => ({ data: undefined, isLoading: false }),
+}));
+
+vi.mock("@/lib/notifications/use-notifications", () => ({
+  useUnreadNotificationCount: () => ({
+    unreadCount: 0,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useNotifications: () => ({
+    notifications: [],
+    unreadCount: 0,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
+  }),
+  useNotificationMutations: () => ({
+    markRead: { mutate: vi.fn(), isPending: false },
+    markAllRead: { mutate: vi.fn(), isPending: false },
+  }),
+}));
+
 import { AppShell } from "@/components/app-shell/app-shell";
 
 import { renderWithIntl } from "./test-utils";

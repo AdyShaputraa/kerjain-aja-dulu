@@ -23,7 +23,11 @@ const METADATA_KEYS = [
   "color",
 ] as const;
 
-const SKIPPED_EVENTS: ReadonlySet<string> = new Set(["board.favorited", "project.favorited"]);
+const SKIPPED_EVENTS: ReadonlySet<string> = new Set([
+  "board.favorited",
+  "project.favorited",
+  "card.due_soon",
+]);
 
 function payloadString(payload: DomainEventPayload, key: string): string | null {
   const value = payload[key];
