@@ -418,12 +418,22 @@ describe.skipIf(!hasDatabase)("notification integration", () => {
         events: bus,
         now: () => new Date("2026-12-13T08:00:00.000Z"),
       });
-      await new Promise((resolve) => setTimeout(resolve, 100));
 
-      const rows = await prisma.notification.findMany({
-        where: { userId: fixture.first.userId, type: "due_date" },
-      });
-      const dueRows = rows.filter((row) => (row.data as { cardId?: string }).cardId === dueCard.id);
+      let dueRows: Awaited<ReturnType<typeof prisma.notification.findMany>> = [];
+
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const rows = await prisma.notification.findMany({
+          where: { userId: fixture.first.userId, type: "due_date" },
+        });
+
+        dueRows = rows.filter((row) => (row.data as { cardId?: string }).cardId === dueCard.id);
+
+        if (dueRows.length > 0) {
+          break;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
 
       expect(dueRows).toHaveLength(1);
       expect(dueRows[0]?.title).toContain("Ship release");
@@ -433,7 +443,7 @@ describe.skipIf(!hasDatabase)("notification integration", () => {
         events: bus,
         now: () => new Date("2026-12-13T08:00:00.000Z"),
       });
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 250));
 
       await expect(
         prisma.notification.count({

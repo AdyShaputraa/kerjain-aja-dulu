@@ -83,6 +83,7 @@ describe("OpenAPI documentation", () => {
         "/api/v1/notifications/read-all",
         "/api/v1/notifications/{notificationId}/read",
         "/api/v1/notification-preferences",
+        "/api/v1/search",
       ]),
     );
   });
@@ -197,6 +198,9 @@ describe("OpenAPI documentation", () => {
         "NotificationPreferencesResponse",
         "UpdateNotificationPreferencesRequest",
         "MarkAllReadResponse",
+        "SearchResult",
+        "SearchResponse",
+        "SearchQuery",
       ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({

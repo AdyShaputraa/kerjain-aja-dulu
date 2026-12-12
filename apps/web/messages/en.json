@@ -243,6 +243,53 @@
     "canvasErrorDescription": "The board content could not be loaded. The board header is still available; retry without losing context.",
     "listCreated": "List {name} created."
   },
+  "BoardFilters": {
+    "label": "Board filters",
+    "assignee": "Assignee",
+    "allAssignees": "All assignees",
+    "labelFilter": "Label",
+    "allLabels": "All labels",
+    "due": "Due date",
+    "anyDue": "Any due date",
+    "dueOptions": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "week": "Next 7 days",
+      "none": "No due date"
+    },
+    "clearAll": "Clear filters",
+    "filtering": "Filtering...",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove filter {name}",
+    "assigneeChip": "Assignee: {name}",
+    "labelChip": "Label: {name}",
+    "dueChip": "Due: {name}",
+    "emptyTitle": "No cards match these filters",
+    "emptyDescription": "Try removing a filter or clear them all to see every card."
+  },
+  "Search": {
+    "open": "Search workspace",
+    "title": "Search",
+    "description": "Find projects, boards, and cards in this organization.",
+    "placeholder": "Search projects, boards, and cards",
+    "inputLabel": "Search query",
+    "shortcut": "Ctrl/Cmd K",
+    "minCharacters": "Type at least 2 characters to search.",
+    "loading": "Searching",
+    "errorTitle": "Search failed",
+    "errorDescription": "The search request failed. Try again without closing the palette.",
+    "retry": "Try again",
+    "emptyTitle": "No results",
+    "emptyDescription": "Nothing matched \"{query}\". Try another keyword.",
+    "resultsLabel": "Search results",
+    "types": {
+      "project": "Projects",
+      "board": "Boards",
+      "card": "Cards"
+    },
+    "keyboardHint": "Up/Down to move, Enter to open, Esc to close",
+    "resultCount": "{count, plural, one {# result} other {# results}}"
+  },
   "Notifications": {
     "open": "Notifications, {count} unread",
     "unreadAnnouncement": "{count, plural, =0 {No unread notifications} one {# unread notification} other {# unread notifications}}",

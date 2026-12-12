@@ -34,6 +34,17 @@ vi.mock("@/lib/workspace/use-workspace", () => ({
   useWorkspaceSession: () => ({ data: undefined, isLoading: false }),
 }));
 
+vi.mock("@/lib/search/use-search", () => ({
+  useGlobalSearch: () => ({
+    results: [],
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}));
+
 vi.mock("@/lib/notifications/use-notifications", () => ({
   useUnreadNotificationCount: () => ({
     unreadCount: 0,

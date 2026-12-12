@@ -1,6 +1,9 @@
+import { AppError } from "../../lib/app-error.js";
+import { addLocalDays, startOfLocalDay } from "../../lib/timezone.js";
 import { requireTenantResource } from "../tenancy/tenant-context.js";
 
 import type {
+  BoardSnapshotQuery,
   CreateBoardRequest,
   FavoriteBoardRequest,
   UpdateBoardRequest,
@@ -15,6 +18,7 @@ import type {
   BoardSnapshotContent,
   BoardWithFavoriteRecord,
   CreateBoardRecordInput,
+  SnapshotCardFilters,
   SnapshotCardRecord,
   SnapshotListRecord,
   UpdateBoardRecordInput,
@@ -56,7 +60,11 @@ export interface BoardService {
     filters: BoardListFilters,
   ): Promise<BoardWithFavoriteRecord[]>;
   get(context: AuthContext, boardId: string): Promise<BoardWithFavoriteRecord>;
-  snapshot(context: AuthContext, boardId: string): Promise<BoardSnapshot>;
+  snapshot(
+    context: AuthContext,
+    boardId: string,
+    query?: BoardSnapshotQuery,
+  ): Promise<BoardSnapshot>;
   create(
     context: AuthContext,
     projectId: string,
@@ -83,6 +91,62 @@ export interface BoardService {
 export function createBoardService(deps: BoardServiceDeps): BoardService {
   const events = deps.events;
   const now = deps.now ?? (() => new Date());
+
+  async function resolveSnapshotFilters(
+    context: AuthContext,
+    boardId: string,
+    query: BoardSnapshotQuery | undefined,
+  ): Promise<SnapshotCardFilters> {
+    if (query === undefined) {
+      return { assigneeIds: [], labelIds: [] };
+    }
+
+    const assigneeIds = [...new Set(query.assignee ?? [])];
+    const labelIds = [...new Set(query.label ?? [])];
+    const activeMembers = await deps.repository.findActiveMemberIds(context.tenant, assigneeIds);
+
+    if (activeMembers.length !== assigneeIds.length) {
+      throw new AppError(400, "Validation Error", "An assignee filter is invalid.", {
+        code: "FILTER_ASSIGNEE_NOT_FOUND",
+        errors: [
+          { path: "assignee", message: "Every assignee must be an active organization member." },
+        ],
+      });
+    }
+
+    const boardLabels = await deps.repository.findBoardLabelIds(context.tenant, boardId, labelIds);
+
+    if (boardLabels.length !== labelIds.length) {
+      throw new AppError(400, "Validation Error", "A label filter is invalid.", {
+        code: "FILTER_LABEL_NOT_FOUND",
+        errors: [{ path: "label", message: "Every label must belong to this board." }],
+      });
+    }
+
+    if (query.due === undefined) {
+      return { assigneeIds, labelIds };
+    }
+
+    if (query.due === "none") {
+      return { assigneeIds, labelIds, due: { none: true } };
+    }
+
+    const timezone = await deps.repository.findOrganizationTimezone(context.tenant);
+    const start = startOfLocalDay(now(), timezone);
+
+    if (query.due === "overdue") {
+      return { assigneeIds, labelIds, due: { from: new Date(0), to: start } };
+    }
+
+    return {
+      assigneeIds,
+      labelIds,
+      due: {
+        from: start,
+        to: addLocalDays(start, query.due === "today" ? 1 : 7, timezone),
+      },
+    };
+  }
 
   async function loadBoard(
     context: AuthContext,
@@ -132,20 +196,26 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
       return board;
     },
 
-    async snapshot(context, boardId) {
+    async snapshot(context, boardId, query) {
       const board = await loadBoard(context, boardId);
 
       await deps.authorizer.authorize(context, board.projectId, "content:read");
 
-      const content = await deps.repository.snapshotContent(context.tenant, boardId);
+      const filters = await resolveSnapshotFilters(context, boardId, query);
+      const content = await deps.repository.snapshotContent(context.tenant, boardId, filters);
       const version = snapshotVersion(board, content);
+      const filterKey = [
+        [...filters.assigneeIds].sort().join(","),
+        [...filters.labelIds].sort().join(","),
+        filters.due === undefined ? "" : "none" in filters.due ? "none" : "window",
+      ].join("|");
 
       return {
         board,
         lists: content.lists,
         cards: content.cards,
         version: version.toISOString(),
-        etag: `"${board.id}-${version.getTime()}-${content.lists.length}-${content.cards.length}"`,
+        etag: `"${board.id}-${version.getTime()}-${content.lists.length}-${content.cards.length}-${filterKey}"`,
       };
     },
 

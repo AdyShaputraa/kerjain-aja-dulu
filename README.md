@@ -683,6 +683,32 @@ Readiness hanya melaporkan `up`/`down`; connection string dan pesan error tidak 
 
 Sentry aktif bila `SENTRY_DSN` diisi. `SENTRY_RELEASE` opsional untuk metadata release. Error 5xx dikirim ke Sentry dengan tag `requestId`. Bila `SENTRY_DSN` kosong, API tetap berjalan dan mencatat warning saat startup.
 
+## Search dan Filter
+
+Pencarian memakai PostgreSQL full-text search, bukan `LIKE`:
+
+- Kolom generated `search_vector` pada `projects`, `boards`, dan `cards` memakai konfigurasi `simple` agar cocok untuk campuran Bahasa Indonesia dan Inggris.
+- Bobot judul/nama `A` dan deskripsi `B`; setiap kolom memiliki index GIN. Vector diperbarui otomatis oleh PostgreSQL saat insert/update.
+- `GET /api/v1/search?q=&type=&limit=&cursor=` memvalidasi query 2-100 karakter, mendukung filter tipe `project`/`board`/`card`, dan selalu di-scope ke organisasi aktif.
+- Hasil diurutkan berdasarkan `ts_rank` (dibulatkan 6 desimal), lalu `updated_at` dan id. Cursor opaque berisi rank+id sehingga halaman berikutnya tidak duplikat.
+- Command palette web (`Ctrl/Cmd+K`) memakai debounce 250ms, grouped results, highlight kata kunci, navigasi panah/Enter, dan state loading/empty/error dengan retry.
+
+Filter board:
+
+- `GET /api/v1/boards/:boardId/snapshot?assignee=&label=&due=` menerima kombinasi assignee, label, dan due date.
+- Assignee harus anggota aktif organisasi; label harus milik board yang sama. ID asing/invalid menghasilkan 400 problem+json.
+- `due` mendukung `overdue`, `today`, `week`, dan `none`. Batas hari dihitung memakai timezone organisasi.
+- Filter diterapkan sebelum snapshot dibentuk; ETag berubah ketika filter berubah.
+- UI menyimpan filter di URL (`?assignee=&label=&due=`), menampilkan chip aktif dan clear-all, mempertahankan data lama saat query berjalan, serta menampilkan empty state dengan aksi clear saat tidak ada card yang cocok.
+
+Verifikasi:
+
+```bash
+pnpm --filter @kad/api exec vitest run tests/search.service.test.ts tests/search.integration.test.ts
+pnpm --filter @kad/api exec vitest run tests/board-filters.integration.test.ts
+pnpm --filter @kad/web exec vitest run tests/command-palette.test.tsx tests/board-filter-bar.test.tsx tests/board-filters.test.ts
+```
+
 ## Notifications
 
 Notifikasi in-app dan email dibuat dari event domain, bukan dipanggil manual di setiap endpoint.

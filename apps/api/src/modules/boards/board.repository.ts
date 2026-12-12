@@ -40,6 +40,12 @@ export interface SnapshotCardRecord {
   updatedAt: Date;
 }
 
+export interface SnapshotCardFilters {
+  assigneeIds: string[];
+  labelIds: string[];
+  due?: { from: Date; to: Date } | { none: true };
+}
+
 export interface BoardSnapshotContent {
   lists: SnapshotListRecord[];
   cards: SnapshotCardRecord[];
@@ -100,7 +106,14 @@ export interface BoardServiceRepository {
     favorite: boolean,
   ): Promise<void>;
   softDelete(tenant: TenantContext, boardId: string): Promise<boolean>;
-  snapshotContent(tenant: TenantContext, boardId: string): Promise<BoardSnapshotContent>;
+  snapshotContent(
+    tenant: TenantContext,
+    boardId: string,
+    filters: SnapshotCardFilters,
+  ): Promise<BoardSnapshotContent>;
+  findActiveMemberIds(tenant: TenantContext, userIds: string[]): Promise<string[]>;
+  findBoardLabelIds(tenant: TenantContext, boardId: string, labelIds: string[]): Promise<string[]>;
+  findOrganizationTimezone(tenant: TenantContext): Promise<string>;
 }
 
 const boardSelect = {
@@ -114,6 +127,31 @@ const boardSelect = {
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.BoardSelect;
+
+function snapshotCardWhere(
+  tenant: TenantContext,
+  boardId: string,
+  filters: SnapshotCardFilters,
+): Prisma.CardWhereInput {
+  return {
+    ...tenantWhere(tenant),
+    boardId,
+    parentCardId: null,
+    deletedAt: null,
+    list: { archivedAt: null, board: { deletedAt: null } },
+    ...(filters.assigneeIds.length > 0
+      ? { assignees: { some: { userId: { in: filters.assigneeIds } } } }
+      : {}),
+    ...(filters.labelIds.length > 0
+      ? { labels: { some: { labelId: { in: filters.labelIds } } } }
+      : {}),
+    ...(filters.due === undefined
+      ? {}
+      : "none" in filters.due
+        ? { dueDate: null }
+        : { dueDate: { gte: filters.due.from, lt: filters.due.to } }),
+  };
+}
 
 function archivedFilter(archived: boolean | "all"): Prisma.BoardWhereInput {
   if (archived === "all") {
@@ -276,7 +314,9 @@ export const boardServiceRepository: BoardServiceRepository = {
     return result.count > 0;
   },
 
-  snapshotContent(tenant, boardId) {
+  snapshotContent(tenant, boardId, filters) {
+    const cardWhere = snapshotCardWhere(tenant, boardId, filters);
+
     return prisma
       .$transaction([
         prisma.list.findMany({
@@ -296,13 +336,7 @@ export const boardServiceRepository: BoardServiceRepository = {
           },
         }),
         prisma.card.findMany({
-          where: {
-            ...tenantWhere(tenant),
-            boardId,
-            parentCardId: null,
-            deletedAt: null,
-            list: { archivedAt: null, board: { deletedAt: null } },
-          },
+          where: cardWhere,
           orderBy: [{ listId: "asc" }, { position: "asc" }],
           select: {
             id: true,
@@ -320,7 +354,7 @@ export const boardServiceRepository: BoardServiceRepository = {
           _max: { updatedAt: true },
         }),
         prisma.card.aggregate({
-          where: { ...tenantWhere(tenant), boardId },
+          where: cardWhere,
           _max: { updatedAt: true },
         }),
       ])
@@ -334,5 +368,49 @@ export const boardServiceRepository: BoardServiceRepository = {
           ),
         ),
       }));
+  },
+
+  async findActiveMemberIds(tenant, userIds) {
+    if (userIds.length === 0) {
+      return [];
+    }
+
+    const memberships = await prisma.membership.findMany({
+      where: {
+        ...tenantWhere(tenant),
+        userId: { in: userIds },
+        status: "active",
+        user: { deletedAt: null },
+      },
+      select: { userId: true },
+    });
+
+    return memberships.map((membership) => membership.userId);
+  },
+
+  async findBoardLabelIds(tenant, boardId, labelIds) {
+    if (labelIds.length === 0) {
+      return [];
+    }
+
+    const labels = await prisma.label.findMany({
+      where: {
+        ...tenantWhere(tenant),
+        boardId,
+        id: { in: labelIds },
+      },
+      select: { id: true },
+    });
+
+    return labels.map((label) => label.id);
+  },
+
+  async findOrganizationTimezone(tenant) {
+    const organization = await prisma.organization.findFirst({
+      where: { id: tenant.organizationId, deletedAt: null },
+      select: { timezone: true },
+    });
+
+    return organization?.timezone ?? "UTC";
   },
 };

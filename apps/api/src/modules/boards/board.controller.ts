@@ -1,6 +1,7 @@
 import {
   archiveBoardRequestSchema,
   boardParamsSchema,
+  boardSnapshotQuerySchema,
   createBoardRequestSchema,
   favoriteBoardRequestSchema,
   listBoardsQuerySchema,
@@ -111,7 +112,8 @@ export function createBoardController(service: BoardService): BoardController {
 
     async snapshot(context, request, response) {
       const { boardId } = boardParamsSchema.parse(request.params);
-      const snapshot = await service.snapshot(context, boardId);
+      const query = boardSnapshotQuerySchema.parse(request.query);
+      const snapshot = await service.snapshot(context, boardId, query);
 
       response.setHeader("ETag", snapshot.etag);
       response.setHeader("Cache-Control", "private, max-age=0, must-revalidate");

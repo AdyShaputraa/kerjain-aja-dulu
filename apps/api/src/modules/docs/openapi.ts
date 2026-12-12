@@ -37,6 +37,7 @@ import {
   boardListResponseSchema,
   boardResponseSchema,
   boardSchema,
+  boardSnapshotQuerySchema,
   boardSnapshotResponseSchema,
   createBoardRequestSchema,
   favoriteBoardRequestSchema,
@@ -128,6 +129,11 @@ import {
   updateProjectRequestSchema,
 } from "../../lib/contracts/projects.js";
 import { presenceMemberSchema, presenceResponseSchema } from "../../lib/contracts/realtime.js";
+import {
+  searchQuerySchema,
+  searchResponseSchema,
+  searchResultSchema,
+} from "../../lib/contracts/search.js";
 import {
   createSubtaskRequestSchema,
   updateSubtaskRequestSchema,
@@ -356,6 +362,9 @@ const activityListResponse = registry.register("ActivityListResponse", activityL
 const activityQuery = registry.register("ActivityQuery", activityQuerySchema);
 registry.register("PresenceMember", presenceMemberSchema);
 const presenceResponse = registry.register("PresenceResponse", presenceResponseSchema);
+registry.register("SearchResult", searchResultSchema);
+const searchResponse = registry.register("SearchResponse", searchResponseSchema);
+const searchQuery = registry.register("SearchQuery", searchQuerySchema);
 registry.register("Notification", notificationSchema);
 const notificationListResponse = registry.register(
   "NotificationListResponse",
@@ -2004,9 +2013,10 @@ registry.registerPath({
   summary: "Read a minimal board snapshot",
   security: [{ bearerAuth: [] }],
   description:
-    "Returns the board, its active lists, and its active cards ordered by fractional position in two batched queries. Designed for boards with up to 500 cards.",
+    "Returns the board, its active lists, and its active cards ordered by fractional position in two batched queries. Designed for boards with up to 500 cards. Optional assignee, label, and due filters can be combined; filters are applied before the snapshot is assembled.",
   request: {
     params: z.object({ boardId: z.uuid() }),
+    query: boardSnapshotQuerySchema,
   },
   responses: {
     200: {
@@ -3889,6 +3899,39 @@ registry.registerPath({
     },
     400: {
       description: "A type or channel is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/search",
+  tags: ["Search"],
+  summary: "Search projects, boards, and cards",
+  security: [{ bearerAuth: [] }],
+  description:
+    "PostgreSQL full-text search with a simple configuration for mixed Indonesian and English content. Name/title is weighted above description, results are ranked with ts_rank and ordered by update time, and every result is scoped to the active organization.",
+  request: {
+    query: searchQuery,
+  },
+  responses: {
+    200: {
+      description: "A ranked page of search results.",
+      content: {
+        "application/json": { schema: searchResponse },
+      },
+    },
+    400: {
+      description: "The query, type, limit, or cursor is invalid.",
       content: problemContent,
     },
     401: {

@@ -45,6 +45,16 @@ vi.mock("@/lib/workspace/use-workspace", () => ({
   },
 }));
 
+vi.mock("@/lib/board/use-card-details", () => ({
+  useBoardLabels: () => ({
+    labels: [],
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}));
+
 vi.mock("@/lib/board/use-board", () => ({
   useBoardSnapshot,
   useBoardMutations,

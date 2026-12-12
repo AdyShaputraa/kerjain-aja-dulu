@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { CommandPalette } from "@/components/search/command-palette";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
@@ -54,6 +55,7 @@ function Topbar({ collapsed, mobileNavOpen, onToggleSidebar, onOpenMobileNav }: 
       </div>
 
       <div className="ml-auto flex items-center gap-1">
+        <CommandPalette />
         <NotificationBell />
         <LanguageSwitcher />
         <ThemeToggle />

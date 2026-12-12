@@ -3,6 +3,11 @@ import { apiRequest, ApiError } from "./client";
 import type { ApiRequestOptions } from "./client";
 
 import { getAccessToken } from "@/lib/auth/session";
+import {
+  boardFilterKey,
+  EMPTY_BOARD_FILTERS,
+  type BoardSnapshotFilters,
+} from "@/lib/board/filters";
 
 export type WorkspaceRole = "owner" | "admin" | "member" | "viewer";
 export type BoardBackgroundPreset = "ocean" | "sunset" | "forest" | "plum" | "slate" | "sand";
@@ -290,7 +295,9 @@ export const workspaceKeys = {
   projectBoards: (projectId: string, archived: boolean) =>
     ["workspace", "project-boards", projectId, archived] as const,
   board: (boardId: string) => ["workspace", "board", boardId] as const,
-  boardSnapshot: (boardId: string) => ["workspace", "board", boardId, "snapshot"] as const,
+  boardSnapshotPrefix: (boardId: string) => ["workspace", "board", boardId, "snapshot"] as const,
+  boardSnapshot: (boardId: string, filterKey = boardFilterKey(EMPTY_BOARD_FILTERS)) =>
+    ["workspace", "board", boardId, "snapshot", filterKey] as const,
   boardLabels: (boardId: string) => ["workspace", "board", boardId, "labels"] as const,
   cardDetail: (cardId: string) => ["workspace", "card", cardId, "detail"] as const,
   cardComments: (cardId: string) => ["workspace", "card", cardId, "comments"] as const,
@@ -467,11 +474,32 @@ export function fetchBoard(organizationId: string, boardId: string): Promise<Wor
 export function fetchBoardSnapshot(
   organizationId: string,
   boardId: string,
+  filters: BoardSnapshotFilters = { assignee: [], label: [] },
 ): Promise<BoardSnapshot> {
+  const params = new URLSearchParams();
+
+  if (filters.assignee.length > 0) {
+    params.set("assignee", filters.assignee.join(","));
+  }
+
+  if (filters.label.length > 0) {
+    params.set("label", filters.label.join(","));
+  }
+
+  if (filters.due !== undefined) {
+    params.set("due", filters.due);
+  }
+
+  const query = params.toString();
+
   return authenticatedRequest<{ snapshot: BoardSnapshot }>(
     organizationId,
-    `/api/v1/boards/${boardId}/snapshot`,
+    `/api/v1/boards/${boardId}/snapshot${query ? `?${query}` : ""}`,
   ).then((response) => response.snapshot);
+}
+
+export function boardSnapshotQueryKey(boardId: string, filters: BoardSnapshotFilters) {
+  return workspaceKeys.boardSnapshot(boardId, boardFilterKey(filters));
 }
 
 export function fetchBoardPresence(
