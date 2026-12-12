@@ -27,6 +27,7 @@ export const serverEnvSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   APP_URL: z.url(),
   API_PUBLIC_URL: z.url().default("http://localhost:4000"),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   CORS_ORIGIN: corsOrigin,
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),

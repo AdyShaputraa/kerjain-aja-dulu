@@ -1,17 +1,22 @@
-import { Router, type Router as ExpressRouter } from "express";
+import { Router } from "express";
 
 import { logger as defaultLogger } from "../../lib/logger.js";
+import { createRedisRateLimiter } from "../../lib/rate-limit.js";
+import { requireCsrf } from "../../middleware/csrf.js";
 
 import { createAuthController } from "./auth.controller.js";
 import { createAccessTokenService } from "./auth.jwt.js";
 import { createOAuthClients } from "./auth.oauth.js";
+import { createAuthRateLimiters } from "./auth.rate-limits.js";
 import { authRepository } from "./auth.repository.js";
 import { createAuthService } from "./auth.service.js";
 
 import type { Mailer } from "../../lib/mailer.js";
 import type { AuthController } from "./auth.controller.js";
 import type { OAuthClients } from "./auth.oauth.js";
+import type { AuthRateLimiters } from "./auth.rate-limits.js";
 import type { AuthService } from "./auth.service.js";
+import type { RequestHandler, Router as ExpressRouter } from "express";
 import type { Logger } from "pino";
 
 export interface AuthRouterOptions {
@@ -19,10 +24,47 @@ export interface AuthRouterOptions {
   mailer?: Mailer;
   logger?: Logger;
   oauthClients?: OAuthClients;
+  rateLimiters?: AuthRateLimiters | false;
 }
 
 export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter {
   let controllerPromise: Promise<AuthController> | undefined;
+  let rateLimitersPromise: Promise<AuthRateLimiters | null> | undefined;
+
+  function getRateLimiters(): Promise<AuthRateLimiters | null> {
+    if (options.rateLimiters === false) {
+      return Promise.resolve(null);
+    }
+
+    if (options.rateLimiters) {
+      return Promise.resolve(options.rateLimiters);
+    }
+
+    rateLimitersPromise ??= import("../../lib/redis.js").then(({ redis }) =>
+      createAuthRateLimiters((config) =>
+        createRedisRateLimiter({
+          client: redis,
+          ...config,
+        }),
+      ),
+    );
+
+    return rateLimitersPromise;
+  }
+
+  function rateLimit(bucket: keyof AuthRateLimiters): RequestHandler {
+    return async (request, response, next) => {
+      const limiters = await getRateLimiters();
+
+      if (!limiters) {
+        next();
+
+        return;
+      }
+
+      await limiters[bucket](request, response, next);
+    };
+  }
 
   async function buildController(): Promise<AuthController> {
     if (options.service) {
@@ -72,7 +114,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
 
   const router = Router();
 
-  router.post("/register", async (request, response) => {
+  router.post("/register", rateLimit("register"), async (request, response) => {
     const controller = await getController();
 
     await controller.register(request, response);
@@ -90,13 +132,13 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
     await controller.resendVerification(request, response);
   });
 
-  router.post("/login", async (request, response) => {
+  router.post("/login", rateLimit("login"), async (request, response) => {
     const controller = await getController();
 
     await controller.login(request, response);
   });
 
-  router.post("/logout", async (request, response) => {
+  router.post("/logout", requireCsrf, async (request, response) => {
     const controller = await getController();
 
     await controller.logout(request, response);
@@ -108,19 +150,19 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
     await controller.me(request, response);
   });
 
-  router.post("/refresh", async (request, response) => {
+  router.post("/refresh", rateLimit("refresh"), requireCsrf, async (request, response) => {
     const controller = await getController();
 
     await controller.refresh(request, response);
   });
 
-  router.post("/forgot-password", async (request, response) => {
+  router.post("/forgot-password", rateLimit("forgot"), async (request, response) => {
     const controller = await getController();
 
     await controller.forgotPassword(request, response);
   });
 
-  router.post("/reset-password", async (request, response) => {
+  router.post("/reset-password", rateLimit("reset"), async (request, response) => {
     const controller = await getController();
 
     await controller.resetPassword(request, response);

@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 
 import { AppError } from "../../lib/app-error.js";
 import {
+  CSRF_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
   REFRESH_TOKEN_TTL_MS,
   changePasswordRequestSchema,
@@ -20,6 +21,7 @@ import {
   isOAuthProvider,
 } from "./auth.oauth.js";
 import { OAuthFlowError } from "./auth.service.js";
+import { createOpaqueToken } from "./auth.tokens.js";
 
 import type { OAuthClients } from "./auth.oauth.js";
 import type { AuthService } from "./auth.service.js";
@@ -82,6 +84,14 @@ export function createAuthController(
     sameSite: cookieOptions.sameSite,
     path: cookieOptions.path,
   };
+  const csrfCookieOptions: CookieOptions = {
+    ...cookieOptions,
+    httpOnly: false,
+  };
+  const clearCsrfCookieOptions: CookieOptions = {
+    ...clearCookieOptions,
+    httpOnly: false,
+  };
   const oauthClients = options.oauthClients ?? {};
   const webUrl = (options.webUrl ?? "http://localhost:3000").replace(/\/+$/, "");
   const apiPublicUrl = (options.apiPublicUrl ?? "http://localhost:4000").replace(/\/+$/, "");
@@ -99,6 +109,17 @@ export function createAuthController(
   function clearOAuthCookies(response: Response): void {
     response.clearCookie(OAUTH_STATE_COOKIE, oauthCookieBase);
     response.clearCookie(OAUTH_VERIFIER_COOKIE, oauthCookieBase);
+  }
+
+  function setCsrfCookie(response: Response): void {
+    response.cookie(CSRF_COOKIE_NAME, createOpaqueToken(), {
+      ...csrfCookieOptions,
+      maxAge: REFRESH_TOKEN_TTL_MS,
+    });
+  }
+
+  function clearCsrfCookie(response: Response): void {
+    response.clearCookie(CSRF_COOKIE_NAME, clearCsrfCookieOptions);
   }
 
   return {
@@ -131,6 +152,7 @@ export function createAuthController(
         ...cookieOptions,
         maxAge: REFRESH_TOKEN_TTL_MS,
       });
+      setCsrfCookie(response);
       response.status(200).json({
         accessToken: result.accessToken,
         tokenType: "Bearer",
@@ -144,6 +166,7 @@ export function createAuthController(
 
       await service.logout(refreshToken);
       response.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+      clearCsrfCookie(response);
       response.status(204).send();
     },
 
@@ -163,6 +186,7 @@ export function createAuthController(
           ...cookieOptions,
           maxAge: REFRESH_TOKEN_TTL_MS,
         });
+        setCsrfCookie(response);
         response.status(200).json({
           accessToken: result.accessToken,
           tokenType: "Bearer",
@@ -170,6 +194,7 @@ export function createAuthController(
         });
       } catch (error) {
         response.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+        clearCsrfCookie(response);
 
         throw error;
       }
@@ -287,6 +312,7 @@ export function createAuthController(
           ...cookieOptions,
           maxAge: REFRESH_TOKEN_TTL_MS,
         });
+        setCsrfCookie(response);
         response.redirect(`${webUrl}/auth/callback?status=ok`);
       } catch (error) {
         if (error instanceof OAuthFlowError) {

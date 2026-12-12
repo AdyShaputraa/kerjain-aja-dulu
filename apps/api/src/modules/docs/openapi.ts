@@ -85,6 +85,17 @@ const problemContent = {
   },
 };
 
+const rateLimitedResponse = {
+  description: "Too many attempts. Try again after the Retry-After delay.",
+  headers: {
+    "Retry-After": {
+      description: "Seconds to wait before retrying.",
+      schema: { type: "string" },
+    },
+  },
+  content: problemContent,
+} as const;
+
 registry.registerPath({
   method: "get",
   path: "/health",
@@ -188,6 +199,7 @@ registry.registerPath({
       description: "The verification email could not be delivered.",
       content: problemContent,
     },
+    429: rateLimitedResponse,
     500: {
       description: "An unexpected error occurred.",
       content: problemContent,
@@ -303,6 +315,7 @@ registry.registerPath({
       description: "The email address has not been verified.",
       content: problemContent,
     },
+    429: rateLimitedResponse,
     500: {
       description: "An unexpected error occurred.",
       content: problemContent,
@@ -334,6 +347,11 @@ registry.registerPath({
       description: "The refresh token is missing, invalid, expired, or reused.",
       content: problemContent,
     },
+    403: {
+      description: "The CSRF token is missing or invalid.",
+      content: problemContent,
+    },
+    429: rateLimitedResponse,
     500: {
       description: "An unexpected error occurred.",
       content: problemContent,
@@ -351,6 +369,10 @@ registry.registerPath({
   responses: {
     204: {
       description: "The session was cleared.",
+    },
+    403: {
+      description: "The CSRF token is missing or invalid.",
+      content: problemContent,
     },
     500: {
       description: "An unexpected error occurred.",
@@ -410,6 +432,7 @@ registry.registerPath({
       description: "The request failed validation.",
       content: problemContent,
     },
+    429: rateLimitedResponse,
     500: {
       description: "An unexpected error occurred.",
       content: problemContent,
@@ -444,6 +467,7 @@ registry.registerPath({
       description: "The token is invalid, expired, or already used.",
       content: problemContent,
     },
+    429: rateLimitedResponse,
     500: {
       description: "An unexpected error occurred.",
       content: problemContent,

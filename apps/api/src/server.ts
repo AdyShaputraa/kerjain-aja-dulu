@@ -20,6 +20,7 @@ export function startServer(): Server {
 
   const app = createApp({
     logger,
+    trustProxyHops: env.TRUST_PROXY_HOPS,
     corsOrigins: env.CORS_ORIGIN.split(",")
       .map((origin) => origin.trim())
       .filter((origin) => origin.length > 0),

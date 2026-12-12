@@ -1,6 +1,7 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
+import helmet from "helmet";
 
 import { createLogger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
@@ -12,6 +13,7 @@ import { systemRouter } from "./modules/system/system.routes.js";
 
 import type { Mailer } from "./lib/mailer.js";
 import type { OAuthClients } from "./modules/auth/auth.oauth.js";
+import type { AuthRateLimiters } from "./modules/auth/auth.rate-limits.js";
 import type { ReadinessChecks } from "./modules/health/health.service.js";
 import type { Logger } from "pino";
 
@@ -21,6 +23,8 @@ export interface CreateAppOptions {
   corsOrigins?: string[];
   mailer?: Mailer;
   oauthClients?: OAuthClients;
+  rateLimiters?: AuthRateLimiters | false;
+  trustProxyHops?: number;
 }
 
 export function createApp(options: CreateAppOptions = {}): express.Express {
@@ -28,6 +32,18 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   const logger = options.logger ?? createLogger();
 
   app.disable("x-powered-by");
+
+  if (options.trustProxyHops && options.trustProxyHops > 0) {
+    app.set("trust proxy", options.trustProxyHops);
+  }
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    }),
+  );
   app.use(createRequestLogger(logger));
   app.use(cookieParser());
 
@@ -52,6 +68,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       mailer: options.mailer,
       logger,
       oauthClients: options.oauthClients,
+      rateLimiters: options.rateLimiters,
     }),
   );
   app.use(notFoundHandler);

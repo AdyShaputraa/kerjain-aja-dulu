@@ -194,6 +194,30 @@ Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan 
 - Login sukses menyetel cookie refresh dan mengarahkan ke `${APP_URL}/auth/callback?status=ok`; halaman web memanggil `/api/v1/auth/refresh` untuk mendapatkan access token.
 - Penolakan kebijakan mengarah ke `${APP_URL}/login?error=<code>` dengan kode seperti `domain_not_allowed`, `email_not_verified`, atau `membership_suspended`. State tidak valid mengembalikan 400 tanpa membuat sesi.
 
+### Rate Limit, CSRF, dan Security Headers
+
+Rate limit memakai Redis dengan fixed window dan dihitung per IP serta per email (email di-hash sebelum dijadikan key):
+
+| Aksi            | Batas per IP | Batas per email |
+| --------------- | ------------ | --------------- |
+| Register        | 10/menit     | 3/jam           |
+| Login           | 20/menit     | 10/menit        |
+| Forgot password | 10/menit     | 5/15 menit      |
+| Reset password  | 10/menit     | —               |
+| Refresh token   | 60/menit     | —               |
+
+Respons 429 memakai problem+json dengan `code: "RATE_LIMITED"` dan header `Retry-After`. Jika API berada di belakang reverse proxy, set `TRUST_PROXY_HOPS` sesuai jumlah hop agar IP klien terbaca benar.
+
+CSRF memakai pola double-submit:
+
+- Login, refresh, dan callback OAuth menyetel cookie `kad_csrf` yang dapat dibaca JavaScript (bukan httpOnly).
+- `POST /refresh` dan `POST /logout` wajib mengirim header `X-CSRF-Token` yang nilainya sama dengan cookie tersebut selama cookie refresh ada.
+- Token hilang/tidak cocok → 403 `INVALID_CSRF_TOKEN`. Logout tanpa cookie refresh tetap 204.
+
+Helmet memasang header keamanan dasar (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, dan lainnya). CSP dimatikan agar halaman Scalar tetap berfungsi; `Cross-Origin-Resource-Policy` diset `cross-origin` untuk API lintas origin. CORS tetap memakai allowlist `CORS_ORIGIN` dengan credentials.
+
+Log aplikasi meredaksi header `authorization`/`cookie` serta field password/token; rate limit key email disimpan sebagai hash.
+
 Agar registrasi lokal bisa dipakai, isi domain pada organisasi melalui seed:
 
 ```bash
