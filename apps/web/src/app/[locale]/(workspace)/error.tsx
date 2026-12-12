@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 
 import { ErrorState } from "@/components/states";
@@ -11,6 +12,8 @@ export default function WorkspaceError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useTranslations("ErrorPage");
+
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -18,8 +21,9 @@ export default function WorkspaceError({
   return (
     <div className="mx-auto w-full max-w-xl py-10">
       <ErrorState
-        title="Gagal memuat halaman"
-        description="Terjadi kesalahan saat mengambil data. Coba lagi tanpa meninggalkan halaman ini."
+        title={t("title")}
+        description={t("description")}
+        retryLabel={t("retry")}
         onRetry={reset}
       />
     </div>

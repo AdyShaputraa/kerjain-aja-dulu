@@ -1,0 +1,84 @@
+{
+  "Metadata": {
+    "title": "Kerjain Aja Dulu",
+    "description": "Manajemen proyek dan tugas open-source untuk tim internal."
+  },
+  "AppShell": {
+    "skipToContent": "Lewati ke konten",
+    "brand": "Kerjain Aja Dulu",
+    "nav": {
+      "dashboard": "Dashboard",
+      "projects": "Proyek",
+      "team": "Tim",
+      "settings": "Pengaturan"
+    },
+    "navLabel": "Navigasi utama",
+    "navLabelMobile": "Navigasi utama mobile",
+    "sidebarLabel": "Sidebar",
+    "sidebarLabelMobile": "Sidebar mobile",
+    "organization": "Organisasi",
+    "organizationName": "Ruang kerja internal",
+    "organizationInitials": "RI",
+    "soon": "Soon",
+    "soonTitle": "{label} segera hadir",
+    "openNav": "Buka navigasi",
+    "collapseSidebar": "Ciutkan sidebar",
+    "expandSidebar": "Perluas sidebar",
+    "workspaceLabel": "Ruang kerja",
+    "workspaceName": "Kerjain Aja Dulu",
+    "mobileNavTitle": "Navigasi",
+    "mobileNavDescription": "Menu utama aplikasi untuk layar kecil.",
+    "closeNav": "Tutup navigasi",
+    "userMenuLabel": "Menu pengguna",
+    "accountLabel": "Akun saya",
+    "profile": "Profil",
+    "settings": "Pengaturan",
+    "logout": "Keluar",
+    "userName": "Admin",
+    "userEmail": "admin@kerjain.local",
+    "themeLabel": "Ubah tema",
+    "themeTitle": "Tema",
+    "themeLight": "Terang",
+    "themeDark": "Gelap",
+    "themeSystem": "Sistem",
+    "languageLabel": "Ubah bahasa",
+    "languageTitle": "Bahasa",
+    "languageId": "Bahasa Indonesia",
+    "languageEn": "English"
+  },
+  "Home": {
+    "eyebrow": "Fondasi workspace",
+    "title": "Kerjain Aja Dulu",
+    "openWorkspace": "Buka workspace",
+    "viewDesignSystem": "Lihat design system",
+    "body": "Next.js App Router, Tailwind CSS, design token, dan dark mode sudah aktif. Board, autentikasi, dan fitur produk menyusul pada epic berikutnya.",
+    "description": "Manajemen proyek dan tugas open-source untuk tim internal."
+  },
+  "Dashboard": {
+    "eyebrow": "Dashboard",
+    "title": "Ringkasan pekerjaan",
+    "description": "Pantau proyek, tugas, dan anggota tim dari satu tempat. Data akan terisi setelah proyek pertama dibuat.",
+    "stats": {
+      "projects": "Proyek aktif",
+      "tasks": "Tugas terbuka",
+      "members": "Anggota tim"
+    },
+    "projectsHeading": "Proyek",
+    "emptyTitle": "Belum ada proyek",
+    "emptyDescription": "Buat proyek pertama untuk mulai membagi pekerjaan tim.",
+    "newProject": "Proyek baru",
+    "newProjectFirst": "Buat proyek pertama",
+    "newProjectSoon": "Form proyek menyusul di epic berikutnya",
+    "loading": "Memuat dashboard"
+  },
+  "ErrorPage": {
+    "title": "Gagal memuat halaman",
+    "description": "Terjadi kesalahan saat mengambil data. Coba lagi tanpa meninggalkan halaman ini.",
+    "retry": "Coba lagi"
+  },
+  "NotFound": {
+    "title": "Halaman tidak ditemukan",
+    "description": "Alamat yang dibuka tidak tersedia atau sudah dipindahkan.",
+    "backHome": "Kembali ke beranda"
+  }
+}

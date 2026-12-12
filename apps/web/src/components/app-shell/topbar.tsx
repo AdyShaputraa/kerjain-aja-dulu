@@ -1,7 +1,9 @@
 "use client";
 
 import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useTranslations } from "next-intl";
 
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
@@ -15,13 +17,15 @@ interface TopbarProps {
 }
 
 function Topbar({ collapsed, mobileNavOpen, onToggleSidebar, onOpenMobileNav }: TopbarProps) {
+  const t = useTranslations("AppShell");
+
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-background/80 px-4 backdrop-blur sm:px-6">
       <Button
         variant="ghost"
         size="icon"
         className="lg:hidden"
-        aria-label="Buka navigasi"
+        aria-label={t("openNav")}
         aria-haspopup="dialog"
         aria-expanded={mobileNavOpen}
         aria-controls="mobile-navigation"
@@ -33,7 +37,7 @@ function Topbar({ collapsed, mobileNavOpen, onToggleSidebar, onOpenMobileNav }: 
         variant="ghost"
         size="icon"
         className="hidden lg:inline-flex"
-        aria-label={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+        aria-label={collapsed ? t("expandSidebar") : t("collapseSidebar")}
         aria-expanded={!collapsed}
         aria-controls="app-sidebar"
         onClick={onToggleSidebar}
@@ -43,12 +47,13 @@ function Topbar({ collapsed, mobileNavOpen, onToggleSidebar, onOpenMobileNav }: 
 
       <div className="ml-1 min-w-0">
         <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-          Ruang kerja
+          {t("workspaceLabel")}
         </p>
-        <p className="truncate text-sm font-semibold">Kerjain Aja Dulu</p>
+        <p className="truncate text-sm font-semibold">{t("workspaceName")}</p>
       </div>
 
       <div className="ml-auto flex items-center gap-1">
+        <LanguageSwitcher />
         <ThemeToggle />
         <UserMenu />
       </div>

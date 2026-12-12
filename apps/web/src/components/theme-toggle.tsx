@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
@@ -15,12 +16,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 const themes = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
+  { value: "light", key: "themeLight", icon: Sun },
+  { value: "dark", key: "themeDark", icon: Moon },
+  { value: "system", key: "themeSystem", icon: Monitor },
 ] as const;
 
 function ThemeToggle() {
+  const t = useTranslations("AppShell");
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -30,7 +32,7 @@ function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon" aria-label="Change theme" disabled>
+      <Button variant="ghost" size="icon" aria-label={t("themeLabel")} disabled>
         <Sun aria-hidden="true" />
       </Button>
     );
@@ -41,12 +43,12 @@ function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Change theme">
+        <Button variant="ghost" size="icon" aria-label={t("themeLabel")}>
           {isDark ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Theme</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("themeTitle")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {themes.map((option) => {
           const Icon = option.icon;
@@ -59,7 +61,7 @@ function ThemeToggle() {
               role="menuitemradio"
             >
               <Icon aria-hidden="true" />
-              {option.label}
+              {t(option.key)}
               {theme === option.value ? (
                 <Check className="ml-auto size-4" aria-hidden="true" />
               ) : null}

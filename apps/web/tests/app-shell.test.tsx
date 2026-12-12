@@ -1,21 +1,21 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/dashboard",
-}));
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 
-vi.mock("next/link", () => ({
-  default: ({
+vi.mock("@/i18n/navigation", () => ({
+  usePathname: () => "/dashboard",
+  useRouter: () => ({ replace, push: vi.fn(), prefetch: vi.fn() }),
+  Link: ({
     href,
     children,
     ...props
-  }: AnchorHTMLAttributes<HTMLAnchorElement> & {
+  }: {
     href: string;
     children: ReactNode;
-  }) => (
+  } & AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a href={href} {...props}>
       {children}
     </a>
@@ -32,17 +32,21 @@ vi.mock("next-themes", () => ({
 
 import { AppShell } from "@/components/app-shell/app-shell";
 
-function renderShell() {
-  return render(
+import { renderWithIntl } from "./test-utils";
+
+function renderShell(locale: "id" | "en" = "id") {
+  return renderWithIntl(
     <AppShell>
       <h1>Konten halaman</h1>
     </AppShell>,
+    { locale },
   );
 }
 
 describe("AppShell", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    replace.mockClear();
   });
 
   it("offers a skip link to the main content", () => {
@@ -78,6 +82,25 @@ describe("AppShell", () => {
 
     expect(soonItem).toHaveAttribute("aria-disabled", "true");
     expect(within(soonItem).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("translates the shell for the English locale", () => {
+    renderShell("en");
+
+    const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
+
+    expect(screen.getByRole("link", { name: "Skip to content" })).toBeInTheDocument();
+    expect(within(sidebar).getByRole("link", { name: "Dashboard" })).toHaveAttribute(
+      "href",
+      "/dashboard",
+    );
+    expect(within(sidebar).getByTitle("Projects coming soon")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "User menu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change language" })).toBeInTheDocument();
   });
 
   it("collapses and expands the sidebar from the topbar", async () => {
@@ -136,5 +159,23 @@ describe("AppShell", () => {
 
     expect(await screen.findByRole("menuitem", { name: "Profil" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Keluar" })).toBeInTheDocument();
+  });
+
+  it("switches locale through the language menu", async () => {
+    const user = userEvent.setup();
+
+    renderShell();
+
+    await user.click(screen.getByRole("button", { name: "Ubah bahasa" }));
+
+    const indonesian = await screen.findByRole("menuitemradio", { name: /Bahasa Indonesia/ });
+    const english = screen.getByRole("menuitemradio", { name: /English/ });
+
+    expect(indonesian).toHaveAttribute("aria-checked", "true");
+    expect(english).toHaveAttribute("aria-checked", "false");
+
+    await user.click(english);
+
+    expect(replace).toHaveBeenCalledWith("/dashboard", { locale: "en" });
   });
 });

@@ -173,7 +173,7 @@ API berjalan di `http://localhost:4000` dan menyediakan `GET /api/v1/ping` sebag
 pnpm --filter @kad/web dev
 ```
 
-Web berjalan di `http://localhost:3000`. Pratinjau design system tersedia di `http://localhost:3000/design-system`.
+Web berjalan di `http://localhost:3000` (Bahasa Indonesia) dan `http://localhost:3000/en` (English). Pratinjau design system tersedia di `http://localhost:3000/design-system`.
 
 ## Design System
 
@@ -217,7 +217,7 @@ Test mencakup varian Button, Input, Dialog (termasuk Esc), Dropdown, ThemeToggle
 
 ## App Shell
 
-Halaman produk memakai route group `apps/web/src/app/(workspace)` dengan `AppShell` yang terdiri dari sidebar, topbar, dan navigasi mobile.
+Halaman produk memakai route group `apps/web/src/app/[locale]/(workspace)` dengan `AppShell` yang terdiri dari sidebar, topbar, dan navigasi mobile.
 
 - Sidebar desktop dapat diciutkan lewat tombol di topbar. Pilihan disimpan di `localStorage` (`sidebar-collapsed`) sehingga tetap sama setelah reload.
 - Di bawah breakpoint `lg`, sidebar diganti tombol menu yang membuka sheet dari kiri. Fokus masuk ke sheet, Esc menutupnya, dan memilih tautan menutup sheet otomatis.
@@ -233,6 +233,36 @@ pnpm --filter @kad/web test
 ```
 
 Test app shell mencakup skip link, rute aktif, entri disabled, collapse yang tersimpan, sheet mobile dengan Esc, dan menu pengguna.
+
+## Internationalization
+
+Web memakai `next-intl` dengan dua locale: `id` (default) dan `en`.
+
+- Routing locale memakai `localePrefix: "as-needed"`. Locale default tidak memakai prefix, sedangkan locale lain memakai prefix: `/dashboard` untuk Indonesia dan `/en/dashboard` untuk Inggris.
+- Pilihan locale disimpan di cookie `KAD_LOCALE` selama satu tahun. Kunjungan pertama memakai `Accept-Language`, lalu jatuh ke `id`.
+- `src/proxy.ts` menjalankan middleware `next-intl`; `src/i18n/routing.ts` menyimpan konfigurasi locale; `src/i18n/request.ts` memuat pesan; `src/i18n/navigation.ts` menyediakan `Link`, `usePathname`, dan `useRouter` yang sadar locale.
+- Pesan berada di `apps/web/messages/id.json` dan `apps/web/messages/en.json`. Kedua file wajib punya kunci yang sama; test `messages.test.ts` memeriksa hal ini.
+- Bahasa dapat diganti lewat tombol globe di topbar dan header beranda. Pilihan langsung berpindah tanpa kehilangan halaman aktif.
+- Server Component memakai `getTranslations` dari `next-intl/server`; Client Component memakai `useTranslations`.
+- Halaman 404 juga diterjemahkan: `app/[locale]/not-found.tsx` untuk rute yang dikenal, dengan catch-all `app/[locale]/[...rest]/page.tsx` yang memanggil `notFound()`.
+
+Menambah teks baru:
+
+```json
+{
+  "Dashboard": {
+    "newKey": "Teks Indonesia"
+  }
+}
+```
+
+Tambahkan kunci yang sama di `en.json`, lalu pakai `const t = await getTranslations("Dashboard")` atau `useTranslations("Dashboard")`.
+
+Test web mencakup terjemahan app shell pada locale `id` dan `en`, menu bahasa, serta sinkronisasi kunci pesan:
+
+```bash
+pnpm --filter @kad/web test
+```
 
 ## Container Images
 
