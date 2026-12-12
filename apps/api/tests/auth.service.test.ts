@@ -43,6 +43,7 @@ function createRepository(overrides: Partial<AuthRepository> = {}): AuthReposito
     createRefreshToken: async () => undefined,
     findRefreshToken: async () => null,
     revokeRefreshTokenFamily: async () => undefined,
+    rotateRefreshToken: async () => ({ status: "not_found" }),
     findMe: async () => null,
     ...overrides,
   };
@@ -82,6 +83,7 @@ function createService(
   mailer: Mailer,
   logger: Pick<Logger, "info" | "warn">,
   accessTokens: AccessTokenService = createAccessTokens(),
+  generateToken: () => string = () => token,
 ) {
   return createAuthService({
     repository,
@@ -90,7 +92,7 @@ function createService(
     accessTokens,
     appUrl: "http://localhost:3000",
     now: () => now,
-    generateToken: () => token,
+    generateToken,
   });
 }
 
@@ -551,6 +553,106 @@ describe("AuthService me", () => {
       code: "UNAUTHENTICATED",
     });
   });
+});
+
+describe("AuthService refresh", () => {
+  it("rotates the refresh token and returns a new access token", async () => {
+    const rotateRefreshToken = vi.fn(async () => ({
+      status: "rotated" as const,
+      userId: user.id,
+      familyId: "11111111-1111-4111-8111-111111111111",
+    }));
+    const repository = createRepository({ rotateRefreshToken });
+    const accessTokens = createAccessTokens({
+      sign: async () => "rotated-access-token",
+    });
+    const logger = createLogger();
+    const service = createService(
+      repository,
+      createMailer().mailer,
+      logger,
+      accessTokens,
+      () => "rotated-refresh-token",
+    );
+
+    const result = await service.refresh(token);
+
+    expect(result).toEqual({
+      accessToken: "rotated-access-token",
+      refreshToken: "rotated-refresh-token",
+      expiresIn: 900,
+    });
+    expect(rotateRefreshToken).toHaveBeenCalledWith({
+      tokenHash: hashToken(token),
+      nextTokenHash: hashToken("rotated-refresh-token"),
+      nextExpiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+      now,
+    });
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.token.rotated", userId: user.id }),
+      "Auth event",
+    );
+  });
+
+  it("rejects a missing refresh token without touching the repository", async () => {
+    const rotateRefreshToken = vi.fn();
+    const repository = createRepository({ rotateRefreshToken });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(service.refresh(undefined)).rejects.toMatchObject({
+      status: 401,
+      code: "INVALID_REFRESH_TOKEN",
+    });
+    expect(rotateRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it("logs reuse detection and rejects the token", async () => {
+    const logger = createLogger();
+    const repository = createRepository({
+      rotateRefreshToken: async () => ({
+        status: "reuse",
+        userId: user.id,
+        familyId: "11111111-1111-4111-8111-111111111111",
+      }),
+    });
+    const service = createService(repository, createMailer().mailer, logger);
+
+    await expect(service.refresh(token)).rejects.toMatchObject({
+      status: 401,
+      code: "INVALID_REFRESH_TOKEN",
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "auth.token.reuse_detected",
+        userId: user.id,
+        familyId: "11111111-1111-4111-8111-111111111111",
+      }),
+      "Auth event",
+    );
+  });
+
+  it.each(["expired", "revoked", "user_invalid", "not_found"] as const)(
+    "rejects a %s refresh token",
+    async (status) => {
+      const repository = createRepository({
+        rotateRefreshToken: async () =>
+          status === "not_found"
+            ? { status }
+            : { status, userId: user.id, familyId: "11111111-1111-4111-8111-111111111111" },
+      });
+      const logger = createLogger();
+      const service = createService(repository, createMailer().mailer, logger);
+
+      await expect(service.refresh(token)).rejects.toMatchObject({
+        status: 401,
+        code: "INVALID_REFRESH_TOKEN",
+      });
+      expect(logger.warn).not.toHaveBeenCalledWith(
+        expect.objectContaining({ event: "auth.token.reuse_detected" }),
+        expect.any(String),
+      );
+    },
+  );
 });
 
 describe("AuthService logout", () => {
