@@ -4,6 +4,8 @@ export const locales = ["id", "en"] as const;
 
 export type Locale = (typeof locales)[number];
 
+export const APP_TIME_ZONE = "Asia/Jakarta";
+
 export const routing = defineRouting({
   locales,
   defaultLocale: "id",

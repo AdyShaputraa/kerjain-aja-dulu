@@ -71,6 +71,19 @@
     "newProjectSoon": "Project form arrives in a later epic",
     "loading": "Loading dashboard"
   },
+  "ApiStatus": {
+    "label": "API status",
+    "loading": "Checking the API connection",
+    "connected": "API connected",
+    "checkedAt": "Checked at {time}",
+    "errorTitle": "The API is unreachable",
+    "errorDescription": "The request failed. Check your connection and try again.",
+    "errorStatus": "The request failed with status {status}.",
+    "requestId": "Request ID: {requestId}",
+    "retry": "Try again",
+    "retrying": "Retrying…",
+    "refresh": "Check again"
+  },
   "ErrorPage": {
     "title": "Failed to load page",
     "description": "Something went wrong while fetching data. Try again without leaving this page.",

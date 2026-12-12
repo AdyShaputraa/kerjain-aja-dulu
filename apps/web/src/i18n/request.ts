@@ -6,7 +6,7 @@ import { getRequestConfig } from "next-intl/server";
 import enMessages from "../../messages/en.json";
 import idMessages from "../../messages/id.json";
 
-import { routing } from "./routing";
+import { routing, APP_TIME_ZONE } from "./routing";
 
 const messages = {
   id: idMessages,
@@ -27,5 +27,6 @@ export default getRequestConfig(async ({ locale }) => {
   return {
     locale: resolvedLocale,
     messages: messages[resolvedLocale],
+    timeZone: APP_TIME_ZONE,
   };
 });

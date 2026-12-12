@@ -18,7 +18,12 @@ export function startServer(): Server {
     logger,
   );
 
-  const app = createApp({ logger });
+  const app = createApp({
+    logger,
+    corsOrigins: env.CORS_ORIGIN.split(",")
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0),
+  });
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, "API listening");
   });

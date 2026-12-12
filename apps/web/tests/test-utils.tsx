@@ -2,6 +2,8 @@ import { render, type RenderOptions, type RenderResult } from "@testing-library/
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement, ReactNode } from "react";
 
+import { APP_TIME_ZONE } from "@/i18n/routing";
+
 import enMessages from "../messages/en.json";
 import idMessages from "../messages/id.json";
 
@@ -22,7 +24,7 @@ export function renderWithIntl(
 ): RenderResult {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <NextIntlClientProvider locale={locale} messages={messages[locale]}>
+      <NextIntlClientProvider locale={locale} messages={messages[locale]} timeZone={APP_TIME_ZONE}>
         {children}
       </NextIntlClientProvider>
     );
