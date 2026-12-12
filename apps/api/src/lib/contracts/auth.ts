@@ -5,6 +5,8 @@ export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const REFRESH_COOKIE_NAME = "kad_refresh";
+export const CSRF_COOKIE_NAME = "kad_csrf";
+export const CSRF_HEADER_NAME = "x-csrf-token";
 
 export const passwordSchema = z
   .string()

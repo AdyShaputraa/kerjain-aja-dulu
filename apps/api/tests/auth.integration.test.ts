@@ -57,6 +57,22 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
       .set("Cookie", cookies);
   }
 
+  function sessionCookies(response: { headers: Record<string, unknown> }): {
+    cookieHeader: string;
+    csrfToken: string;
+  } {
+    const setCookies = (response.headers["set-cookie"] as unknown as string[]) ?? [];
+    const refresh = setCookies.find((cookie) => cookie.startsWith("kad_refresh=")) ?? "";
+    const csrf = setCookies.find((cookie) => cookie.startsWith("kad_csrf=")) ?? "";
+    const cookieHeader = [refresh, csrf]
+      .map((cookie) => cookie.split(";")[0] ?? cookie)
+      .filter((cookie) => cookie.includes("="))
+      .join("; ");
+    const csrfToken = decodeURIComponent(csrf.split(";")[0]?.split("=")[1] ?? "");
+
+    return { cookieHeader, csrfToken };
+  }
+
   beforeAll(async () => {
     const [{ createApp }, { prisma: client }] = await Promise.all([
       import("../src/app"),
@@ -74,6 +90,7 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     app = createApp({
       mailer: mailer.mailer,
       oauthClients: { google: oauthClient },
+      rateLimiters: false,
     });
 
     const organization = await prisma.organization.create({
@@ -291,6 +308,12 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     expect(cookies[0]).toContain("SameSite=Lax");
     expect(cookies[0]).toContain("Path=/");
 
+    const csrfCookie = cookies.find((cookie) => cookie.startsWith("kad_csrf="));
+
+    expect(csrfCookie).toBeDefined();
+    expect(csrfCookie).not.toContain("HttpOnly");
+    expect(csrfCookie).toContain("SameSite=Lax");
+
     const me = await request(app)
       .get("/api/v1/auth/me")
       .set("Authorization", `Bearer ${login.body.accessToken}`);
@@ -352,14 +375,21 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     await registerAndVerify(email);
 
     const login = await request(app).post("/api/v1/auth/login").send({ email, password });
-    const cookie = (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+    const session = sessionCookies(login);
 
-    expect(cookie).toContain("kad_refresh=");
+    expect(session.cookieHeader).toContain("kad_refresh=");
 
-    const logout = await request(app).post("/api/v1/auth/logout").set("Cookie", cookie);
+    const logout = await request(app)
+      .post("/api/v1/auth/logout")
+      .set("Cookie", session.cookieHeader)
+      .set("X-CSRF-Token", session.csrfToken);
 
     expect(logout.status).toBe(204);
-    expect((logout.headers["set-cookie"] as unknown as string[])[0]).toContain("kad_refresh=;");
+
+    const cleared = logout.headers["set-cookie"] as unknown as string[];
+
+    expect(cleared.some((cookie) => cookie.startsWith("kad_refresh=;"))).toBe(true);
+    expect(cleared.some((cookie) => cookie.startsWith("kad_csrf=;"))).toBe(true);
 
     const tokens = await prisma.refreshToken.findMany({
       where: { user: { email } },
@@ -379,21 +409,22 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     await registerAndVerify(email);
 
     const login = await request(app).post("/api/v1/auth/login").send({ email, password });
-    const firstCookie =
-      (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+    const firstSession = sessionCookies(login);
 
-    const rotated = await request(app).post("/api/v1/auth/refresh").set("Cookie", firstCookie);
+    const rotated = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Cookie", firstSession.cookieHeader)
+      .set("X-CSRF-Token", firstSession.csrfToken);
 
     expect(rotated.status).toBe(200);
     expect(rotated.body.tokenType).toBe("Bearer");
     expect(rotated.body.expiresIn).toBe(900);
     expect(typeof rotated.body.accessToken).toBe("string");
 
-    const secondCookie =
-      (rotated.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+    const secondSession = sessionCookies(rotated);
 
-    expect(secondCookie).toContain("kad_refresh=");
-    expect(secondCookie).not.toBe(firstCookie);
+    expect(secondSession.cookieHeader).toContain("kad_refresh=");
+    expect(secondSession.cookieHeader).not.toBe(firstSession.cookieHeader);
 
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     const tokens = await prisma.refreshToken.findMany({
@@ -407,7 +438,10 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     expect(tokens[1]?.revokedAt).toBeNull();
     expect(tokens[0]?.familyId).toBe(tokens[1]?.familyId);
 
-    const reuse = await request(app).post("/api/v1/auth/refresh").set("Cookie", firstCookie);
+    const reuse = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Cookie", firstSession.cookieHeader)
+      .set("X-CSRF-Token", firstSession.csrfToken);
 
     expect(reuse.status).toBe(401);
     expect(reuse.body.code).toBe("INVALID_REFRESH_TOKEN");
@@ -426,7 +460,7 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     await registerAndVerify(email);
 
     const login = await request(app).post("/api/v1/auth/login").send({ email, password });
-    const cookie = (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+    const session = sessionCookies(login);
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
 
     await prisma.refreshToken.updateMany({
@@ -434,7 +468,10 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
 
-    const response = await request(app).post("/api/v1/auth/refresh").set("Cookie", cookie);
+    const response = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Cookie", session.cookieHeader)
+      .set("X-CSRF-Token", session.csrfToken);
 
     expect(response.status).toBe(401);
     expect(response.body.code).toBe("INVALID_REFRESH_TOKEN");
@@ -448,17 +485,91 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     expect(response.body.code).toBe("INVALID_REFRESH_TOKEN");
   });
 
+  it("rejects cookie-based refresh and logout without a CSRF token", async () => {
+    const email = nextEmail();
+
+    await registerAndVerify(email);
+
+    const login = await request(app).post("/api/v1/auth/login").send({ email, password });
+    const session = sessionCookies(login);
+
+    const refresh = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Cookie", session.cookieHeader);
+    const logout = await request(app)
+      .post("/api/v1/auth/logout")
+      .set("Cookie", session.cookieHeader);
+
+    expect(refresh.status).toBe(403);
+    expect(refresh.body.code).toBe("INVALID_CSRF_TOKEN");
+    expect(logout.status).toBe(403);
+    expect(logout.body.code).toBe("INVALID_CSRF_TOKEN");
+  });
+
+  it("rate limits repeated login attempts and sets Retry-After", async () => {
+    const [{ createApp }, { createMemoryRateLimiter }, { createRateLimitMiddleware }] =
+      await Promise.all([
+        import("../src/app"),
+        import("../src/lib/rate-limit"),
+        import("../src/middleware/rate-limit"),
+      ]);
+    const limiter = createMemoryRateLimiter({ limit: 2, windowSeconds: 60 });
+    const middleware = createRateLimitMiddleware([{ limiter, key: () => "rate-limit-test" }]);
+    const limitedApp = createApp({
+      mailer: mailer.mailer,
+      oauthClients: { google: oauthClient },
+      rateLimiters: {
+        login: middleware,
+        register: middleware,
+        forgot: middleware,
+        reset: middleware,
+        refresh: middleware,
+      },
+    });
+    const email = nextEmail();
+
+    const first = await request(limitedApp)
+      .post("/api/v1/auth/login")
+      .send({ email, password: "wrong password" });
+    const second = await request(limitedApp)
+      .post("/api/v1/auth/login")
+      .send({ email, password: "wrong password" });
+    const third = await request(limitedApp)
+      .post("/api/v1/auth/login")
+      .send({ email, password: "wrong password" });
+
+    expect(first.status).toBe(401);
+    expect(second.status).toBe(401);
+    expect(third.status).toBe(429);
+    expect(third.body.code).toBe("RATE_LIMITED");
+    expect(Number(third.headers["retry-after"])).toBeGreaterThan(0);
+  });
+
+  it("sets baseline security headers", async () => {
+    const response = await request(app).get("/health");
+
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers["x-frame-options"]).toBeDefined();
+    expect(response.headers["referrer-policy"]).toBeDefined();
+  });
+
   it("serializes concurrent refreshes with the same token", async () => {
     const email = nextEmail();
 
     await registerAndVerify(email);
 
     const login = await request(app).post("/api/v1/auth/login").send({ email, password });
-    const cookie = (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+    const session = sessionCookies(login);
 
     const responses = await Promise.all([
-      request(app).post("/api/v1/auth/refresh").set("Cookie", cookie),
-      request(app).post("/api/v1/auth/refresh").set("Cookie", cookie),
+      request(app)
+        .post("/api/v1/auth/refresh")
+        .set("Cookie", session.cookieHeader)
+        .set("X-CSRF-Token", session.csrfToken),
+      request(app)
+        .post("/api/v1/auth/refresh")
+        .set("Cookie", session.cookieHeader)
+        .set("X-CSRF-Token", session.csrfToken),
     ]);
     const statuses = responses.map((response) => response.status).sort();
 
@@ -562,7 +673,7 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
 
     const login = await request(app).post("/api/v1/auth/login").send({ email, password });
     const accessToken = login.body.accessToken as string;
-    const cookie = (login.headers["set-cookie"] as unknown as string[])[0]?.split(";")[0] ?? "";
+    const session = sessionCookies(login);
 
     const wrongCurrent = await request(app)
       .post("/api/v1/auth/change-password")
@@ -590,7 +701,10 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
 
     expect(newPasswordLogin.status).toBe(200);
 
-    const refresh = await request(app).post("/api/v1/auth/refresh").set("Cookie", cookie);
+    const refresh = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Cookie", session.cookieHeader)
+      .set("X-CSRF-Token", session.csrfToken);
 
     expect(refresh.status).toBe(401);
   });
@@ -621,13 +735,12 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
 
     const callback = await completeOAuth(state, cookies);
     const location = callback.headers["location"] as string;
-    const refreshCookie = (callback.headers["set-cookie"] as unknown as string[]).find((cookie) =>
-      cookie.startsWith("kad_refresh="),
-    );
+    const oauthSession = sessionCookies(callback);
 
     expect(callback.status).toBe(302);
     expect(location).toBe("http://localhost:3000/auth/callback?status=ok");
-    expect(refreshCookie).toBeDefined();
+    expect(oauthSession.cookieHeader).toContain("kad_refresh=");
+    expect(oauthSession.csrfToken).not.toBe("");
 
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     const account = await prisma.account.findUniqueOrThrow({
@@ -646,7 +759,8 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
 
     const refresh = await request(app)
       .post("/api/v1/auth/refresh")
-      .set("Cookie", (refreshCookie ?? "").split(";")[0] ?? "");
+      .set("Cookie", oauthSession.cookieHeader)
+      .set("X-CSRF-Token", oauthSession.csrfToken);
 
     expect(refresh.status).toBe(200);
 
@@ -752,5 +866,41 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     expect(callback.headers["location"]).toBe(
       "http://localhost:3000/login?error=email_not_verified",
     );
+  });
+});
+
+const hasRedis = Boolean(process.env["REDIS_URL"]);
+
+describe.skipIf(!hasDatabase || !hasRedis)("redis rate limiter", () => {
+  it("shares counters between instances", async () => {
+    const [{ redis }, { createRedisRateLimiter }] = await Promise.all([
+      import("../src/lib/redis"),
+      import("../src/lib/rate-limit"),
+    ]);
+    const client = redis.duplicate();
+    const prefix = `test:rate-limit:${Date.now()}`;
+    const first = createRedisRateLimiter({
+      client,
+      limit: 2,
+      windowSeconds: 60,
+      prefix,
+    });
+    const second = createRedisRateLimiter({
+      client,
+      limit: 2,
+      windowSeconds: 60,
+      prefix,
+    });
+
+    await expect(first.consume("shared")).resolves.toMatchObject({ allowed: true });
+    await expect(second.consume("shared")).resolves.toMatchObject({ allowed: true });
+
+    const blocked = await first.consume("shared");
+
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
+
+    await client.del(`${prefix}:shared`);
+    await client.quit();
   });
 });
