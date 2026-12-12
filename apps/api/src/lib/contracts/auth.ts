@@ -81,6 +81,36 @@ export const refreshResponseSchema = z.object({
   expiresIn: z.number().int(),
 });
 
+export const forgotPasswordRequestSchema = z.object({
+  email: z.email("Enter a valid email address.").max(320),
+});
+
+export const forgotPasswordResponseSchema = z.object({
+  status: z.literal("accepted"),
+});
+
+export const resetPasswordRequestSchema = z.object({
+  token: z.string().min(20).max(512),
+  password: passwordSchema,
+});
+
+export const resetPasswordResponseSchema = z.object({
+  status: z.literal("password_reset"),
+});
+
+export const changePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password.").max(128),
+  newPassword: passwordSchema,
+});
+
+export const changePasswordResponseSchema = z.object({
+  status: z.literal("password_changed"),
+});
+
+export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
 export type ResendVerificationRequest = z.infer<typeof resendVerificationRequestSchema>;

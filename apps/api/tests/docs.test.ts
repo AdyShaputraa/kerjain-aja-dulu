@@ -35,6 +35,9 @@ describe("OpenAPI documentation", () => {
         "/api/v1/auth/logout",
         "/api/v1/auth/me",
         "/api/v1/auth/refresh",
+        "/api/v1/auth/forgot-password",
+        "/api/v1/auth/reset-password",
+        "/api/v1/auth/change-password",
       ]),
     );
   });
@@ -64,6 +67,12 @@ describe("OpenAPI documentation", () => {
         "LoginResponse",
         "MeResponse",
         "RefreshResponse",
+        "ForgotPasswordRequest",
+        "ForgotPasswordResponse",
+        "ResetPasswordRequest",
+        "ResetPasswordResponse",
+        "ChangePasswordRequest",
+        "ChangePasswordResponse",
       ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({

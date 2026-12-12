@@ -1,6 +1,10 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 
 import {
+  changePasswordRequestSchema,
+  changePasswordResponseSchema,
+  forgotPasswordRequestSchema,
+  forgotPasswordResponseSchema,
   loginRequestSchema,
   loginResponseSchema,
   meResponseSchema,
@@ -9,6 +13,8 @@ import {
   registerResponseSchema,
   resendVerificationRequestSchema,
   resendVerificationResponseSchema,
+  resetPasswordRequestSchema,
+  resetPasswordResponseSchema,
   verifyEmailRequestSchema,
   verifyEmailResponseSchema,
 } from "../../lib/contracts/auth.js";
@@ -44,6 +50,27 @@ const loginRequest = registry.register("LoginRequest", loginRequestSchema);
 const loginResponse = registry.register("LoginResponse", loginResponseSchema);
 const meResponse = registry.register("MeResponse", meResponseSchema);
 const refreshResponse = registry.register("RefreshResponse", refreshResponseSchema);
+const forgotPasswordRequest = registry.register(
+  "ForgotPasswordRequest",
+  forgotPasswordRequestSchema,
+);
+const forgotPasswordResponse = registry.register(
+  "ForgotPasswordResponse",
+  forgotPasswordResponseSchema,
+);
+const resetPasswordRequest = registry.register("ResetPasswordRequest", resetPasswordRequestSchema);
+const resetPasswordResponse = registry.register(
+  "ResetPasswordResponse",
+  resetPasswordResponseSchema,
+);
+const changePasswordRequest = registry.register(
+  "ChangePasswordRequest",
+  changePasswordRequestSchema,
+);
+const changePasswordResponse = registry.register(
+  "ChangePasswordResponse",
+  changePasswordResponseSchema,
+);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -343,6 +370,113 @@ registry.registerPath({
       content: {
         "application/json": { schema: meResponse },
       },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/forgot-password",
+  tags: ["Auth"],
+  summary: "Request a password reset email",
+  description:
+    "Always responds with 202 to avoid exposing whether an account exists. Valid accounts receive a single-use reset link valid for 30 minutes.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: forgotPasswordRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    202: {
+      description: "The reset request was accepted.",
+      content: {
+        "application/json": { schema: forgotPasswordResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/reset-password",
+  tags: ["Auth"],
+  summary: "Reset a password with a single-use token",
+  description:
+    "Consumes the reset token, updates the password hash, and revokes every refresh token for the user.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: resetPasswordRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The password was reset and all sessions were revoked.",
+      content: {
+        "application/json": { schema: resetPasswordResponse },
+      },
+    },
+    400: {
+      description: "The token is invalid, expired, or already used.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/change-password",
+  tags: ["Auth"],
+  summary: "Change the current user's password",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Requires the current password, updates the password hash, and revokes every refresh token for the user.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: changePasswordRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The password was changed and all sessions were revoked.",
+      content: {
+        "application/json": { schema: changePasswordResponse },
+      },
+    },
+    400: {
+      description: "The current password is incorrect or the new password is invalid.",
+      content: problemContent,
     },
     401: {
       description: "The access token is missing or invalid.",

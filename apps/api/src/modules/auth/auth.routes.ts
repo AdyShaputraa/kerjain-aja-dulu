@@ -95,5 +95,23 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
     await controller.refresh(request, response);
   });
 
+  router.post("/forgot-password", async (request, response) => {
+    const controller = await getController();
+
+    await controller.forgotPassword(request, response);
+  });
+
+  router.post("/reset-password", async (request, response) => {
+    const controller = await getController();
+
+    await controller.resetPassword(request, response);
+  });
+
+  router.post("/change-password", async (request, response) => {
+    const controller = await getController();
+
+    await controller.changePassword(request, response);
+  });
+
   return router;
 }

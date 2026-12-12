@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { AppError } from "../src/lib/app-error";
-import { EMAIL_VERIFICATION_TTL_MS, REFRESH_TOKEN_TTL_MS } from "../src/lib/contracts/auth";
+import {
+  EMAIL_VERIFICATION_TTL_MS,
+  PASSWORD_RESET_TTL_MS,
+  REFRESH_TOKEN_TTL_MS,
+} from "../src/lib/contracts/auth";
 import { createAuthService } from "../src/modules/auth/auth.service";
 import { hashToken } from "../src/modules/auth/auth.tokens";
 import { DUMMY_PASSWORD_HASH } from "../src/modules/auth/password.service";
@@ -44,6 +48,12 @@ function createRepository(overrides: Partial<AuthRepository> = {}): AuthReposito
     findRefreshToken: async () => null,
     revokeRefreshTokenFamily: async () => undefined,
     rotateRefreshToken: async () => ({ status: "not_found" }),
+    createPasswordResetToken: async () => undefined,
+    invalidatePasswordResetTokens: async () => undefined,
+    findPasswordResetToken: async () => null,
+    consumePasswordResetToken: async () => true,
+    findUserPasswordById: async () => null,
+    updatePasswordAndRevokeSessions: async () => undefined,
     findMe: async () => null,
     ...overrides,
   };
@@ -653,6 +663,226 @@ describe("AuthService refresh", () => {
       );
     },
   );
+});
+
+describe("AuthService password reset", () => {
+  it("responds generically for unknown emails without sending mail", async () => {
+    const { mailer, messages } = createMailer();
+    const service = createService(createRepository(), mailer, createLogger());
+
+    await expect(service.forgotPassword({ email: "ghost@example.com" })).resolves.toEqual({
+      status: "accepted",
+    });
+    expect(messages).toHaveLength(0);
+  });
+
+  it("stores a hashed reset token and emails a 30 minute link", async () => {
+    const invalidatePasswordResetTokens = vi.fn(async () => undefined);
+    const createPasswordResetToken = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findAuthUserByEmail: async () => user,
+      invalidatePasswordResetTokens,
+      createPasswordResetToken,
+    });
+    const { mailer, messages } = createMailer();
+    const logger = createLogger();
+    const service = createService(repository, mailer, logger);
+
+    await expect(service.forgotPassword({ email: user.email })).resolves.toEqual({
+      status: "accepted",
+    });
+
+    expect(invalidatePasswordResetTokens).toHaveBeenCalledWith(user.id, now);
+    expect(createPasswordResetToken).toHaveBeenCalledWith({
+      userId: user.id,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(now.getTime() + PASSWORD_RESET_TTL_MS),
+    });
+    expect(messages[0]?.text).toContain(`/reset-password?token=${token}`);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.password.reset_requested", userId: user.id }),
+      "Auth event",
+    );
+  });
+
+  it("still responds 202 when the reset email fails", async () => {
+    const logger = createLogger();
+    const repository = createRepository({
+      findAuthUserByEmail: async () => user,
+    });
+    const mailer: Mailer = {
+      send: async () => {
+        throw new Error("smtp down");
+      },
+    };
+    const service = createService(repository, mailer, logger);
+
+    await expect(service.forgotPassword({ email: user.email })).resolves.toEqual({
+      status: "accepted",
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.password.reset_email_failed" }),
+      "Password reset email could not be sent",
+    );
+  });
+
+  function resetTokenRecord(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "reset-1",
+      userId: user.id,
+      expiresAt: new Date(now.getTime() + PASSWORD_RESET_TTL_MS),
+      usedAt: null,
+      user: { deletedAt: null },
+      ...overrides,
+    };
+  }
+
+  it("consumes a valid reset token and revokes all sessions", async () => {
+    const consumePasswordResetToken = vi.fn(async () => true);
+    const repository = createRepository({
+      findPasswordResetToken: async () =>
+        resetTokenRecord() as Awaited<ReturnType<AuthRepository["findPasswordResetToken"]>>,
+      consumePasswordResetToken,
+    });
+    const logger = createLogger();
+    const service = createService(repository, createMailer().mailer, logger);
+
+    await expect(service.resetPassword({ token, password: loginPassword })).resolves.toEqual({
+      status: "password_reset",
+    });
+
+    expect(consumePasswordResetToken).toHaveBeenCalledWith(
+      "reset-1",
+      user.id,
+      expect.stringMatching(/^\$argon2id\$/),
+      now,
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.password.reset", userId: user.id }),
+      "Auth event",
+    );
+  });
+
+  it.each([
+    ["unknown", null],
+    ["used", resetTokenRecord({ usedAt: now })],
+    ["expired", resetTokenRecord({ expiresAt: new Date(now.getTime() - 1) })],
+    ["deleted user", resetTokenRecord({ user: { deletedAt: now } })],
+  ])("rejects a %s reset token", async (_label, record) => {
+    const consumePasswordResetToken = vi.fn(async () => true);
+    const repository = createRepository({
+      findPasswordResetToken: async () =>
+        record as Awaited<ReturnType<AuthRepository["findPasswordResetToken"]>>,
+      consumePasswordResetToken,
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(service.resetPassword({ token, password: loginPassword })).rejects.toMatchObject({
+      status: 400,
+      code: "INVALID_RESET_TOKEN",
+    });
+    expect(consumePasswordResetToken).not.toHaveBeenCalled();
+  });
+
+  it("rejects the token when a concurrent request consumed it", async () => {
+    const repository = createRepository({
+      findPasswordResetToken: async () =>
+        resetTokenRecord() as Awaited<ReturnType<AuthRepository["findPasswordResetToken"]>>,
+      consumePasswordResetToken: async () => false,
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(service.resetPassword({ token, password: loginPassword })).rejects.toMatchObject({
+      status: 400,
+      code: "INVALID_RESET_TOKEN",
+    });
+  });
+});
+
+describe("AuthService change password", () => {
+  function passwordUser(overrides: Record<string, unknown> = {}) {
+    return {
+      id: user.id,
+      passwordHash: DUMMY_PASSWORD_HASH,
+      deletedAt: null,
+      emailVerifiedAt: now,
+      ...overrides,
+    };
+  }
+
+  it("updates the password hash and revokes sessions when the current password matches", async () => {
+    const updatePasswordAndRevokeSessions = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findUserPasswordById: async () =>
+        passwordUser() as Awaited<ReturnType<AuthRepository["findUserPasswordById"]>>,
+      updatePasswordAndRevokeSessions,
+    });
+    const logger = createLogger();
+    const service = createService(repository, createMailer().mailer, logger);
+
+    await expect(
+      service.changePassword("valid-access-token", {
+        currentPassword: loginPassword,
+        newPassword: "a new correct horse battery",
+      }),
+    ).resolves.toEqual({ status: "password_changed" });
+
+    expect(updatePasswordAndRevokeSessions).toHaveBeenCalledWith(
+      user.id,
+      expect.stringMatching(/^\$argon2id\$/),
+      now,
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "auth.password.changed", userId: user.id }),
+      "Auth event",
+    );
+  });
+
+  it("rejects an invalid access token", async () => {
+    const service = createService(createRepository(), createMailer().mailer, createLogger());
+
+    await expect(
+      service.changePassword("invalid-access-token", {
+        currentPassword: loginPassword,
+        newPassword: "a new correct horse battery",
+      }),
+    ).rejects.toMatchObject({ status: 401, code: "UNAUTHENTICATED" });
+  });
+
+  it("rejects a wrong current password without updating", async () => {
+    const updatePasswordAndRevokeSessions = vi.fn(async () => undefined);
+    const repository = createRepository({
+      findUserPasswordById: async () =>
+        passwordUser() as Awaited<ReturnType<AuthRepository["findUserPasswordById"]>>,
+      updatePasswordAndRevokeSessions,
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(
+      service.changePassword("valid-access-token", {
+        currentPassword: "wrong password",
+        newPassword: "a new correct horse battery",
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "INVALID_CURRENT_PASSWORD" });
+    expect(updatePasswordAndRevokeSessions).not.toHaveBeenCalled();
+  });
+
+  it("rejects accounts without a password", async () => {
+    const repository = createRepository({
+      findUserPasswordById: async () =>
+        passwordUser({ passwordHash: null }) as Awaited<
+          ReturnType<AuthRepository["findUserPasswordById"]>
+        >,
+    });
+    const service = createService(repository, createMailer().mailer, createLogger());
+
+    await expect(
+      service.changePassword("valid-access-token", {
+        currentPassword: loginPassword,
+        newPassword: "a new correct horse battery",
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "PASSWORD_NOT_SET" });
+  });
 });
 
 describe("AuthService logout", () => {
