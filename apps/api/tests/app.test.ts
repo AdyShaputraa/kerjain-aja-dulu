@@ -160,11 +160,12 @@ describe("CORS", () => {
       .options("/api/v1/ping")
       .set("Origin", "http://localhost:3000")
       .set("Access-Control-Request-Method", "POST")
-      .set("Access-Control-Request-Headers", "content-type,x-request-id");
+      .set("Access-Control-Request-Headers", "content-type,x-request-id,x-organization-id");
 
     expect(response.status).toBe(204);
     expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
     expect(response.headers["access-control-allow-headers"]).toContain("X-Request-Id");
+    expect(response.headers["access-control-allow-headers"]).toContain("X-Organization-Id");
   });
 
   it("skips CORS entirely when no origins are configured", async () => {

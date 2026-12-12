@@ -212,6 +212,11 @@ Endpoint tenant-scoped memakai `Authorization: Bearer <accessToken>`. Organisasi
 - Admin hanya bisa mengundang Member/Viewer; Owner bisa mengundang semua peran. Penerimaan undangan untuk akun baru membuat user terverifikasi dan membership aktif dalam satu transaksi.
 - Halaman `/invitations/accept?token=...` menangani penerimaan untuk akun baru maupun yang sudah ada.
 - Override peran project disimpan di `project_memberships` lewat service `rbac`. Override hanya bisa menurunkan Member/Viewer, tidak pernah menaikkan di atas peran organisasi; Owner/Admin selalu bypass. Project selalu di-scope ke `organization_id` pemiliknya.
+- Halaman `/team` menyediakan tabel anggota, dialog undangan, perubahan peran dengan konfirmasi, serta daftar undangan yang bisa dicabut.
+
+![Halaman anggota tim](docs/screenshots/team-members.png)
+
+![Dialog undangan anggota](docs/screenshots/team-invite-dialog.png)
 
 ![Halaman penerimaan undangan](docs/screenshots/invitation-accept.png)
 
@@ -239,6 +244,7 @@ Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN
 | `/verify-email?token=...`       | Verifikasi otomatis, state sukses/gagal, kirim ulang.       |
 | `/auth/callback`                | Menyelesaikan sesi OAuth lalu redirect ke dashboard.        |
 | `/invitations/accept?token=...` | Detail undangan dan penerimaan untuk akun baru/lama.        |
+| `/team`                         | Manajemen anggota dan undangan (owner/admin).               |
 
 - Access token disimpan di memori (bukan localStorage); refresh memakai cookie httpOnly dan otomatis dicoba saat halaman auth dibuka.
 - `kad_csrf` dibaca dari cookie atau dari respons login/refresh lalu dikirim sebagai `X-CSRF-Token`.
