@@ -243,6 +243,15 @@
     "canvasErrorDescription": "The board content could not be loaded. The board header is still available; retry without losing context.",
     "listCreated": "List {name} created."
   },
+  "Realtime": {
+    "presenceLabel": "People viewing this board",
+    "presenceCount": "{count, plural, =0 {No one else is viewing} one {# person is viewing} other {# people are viewing}}",
+    "presenceMore": "{count} more viewers",
+    "connecting": "Connecting live updates…",
+    "reconnecting": "Connection lost. Reconnecting…",
+    "polling": "Live updates are unavailable. The board refreshes every 12 seconds.",
+    "retry": "Reconnect"
+  },
   "Settings": {
     "save": "Save changes",
     "saving": "Saving…",

@@ -77,6 +77,7 @@ describe("OpenAPI documentation", () => {
         "/api/v1/attachments/{attachmentId}",
         "/api/v1/cards/{cardId}/activities",
         "/api/v1/boards/{boardId}/activities",
+        "/api/v1/boards/{boardId}/presence",
       ]),
     );
   });
@@ -180,6 +181,8 @@ describe("OpenAPI documentation", () => {
         "Activity",
         "ActivityListResponse",
         "ActivityQuery",
+        "PresenceMember",
+        "PresenceResponse",
       ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({

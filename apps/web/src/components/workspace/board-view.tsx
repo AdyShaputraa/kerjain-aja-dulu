@@ -6,10 +6,13 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
+import { PresenceAvatars } from "@/components/realtime/presence-avatars";
+import { RealtimeStatusBanner } from "@/components/realtime/realtime-status-banner";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/client";
 import { useBoardMutations, useBoardSnapshot } from "@/lib/board/use-board";
+import { useBoardRealtime } from "@/lib/realtime/use-board-realtime";
 import {
   BOARD_BACKGROUND_CLASSES,
   useBoard,
@@ -27,12 +30,17 @@ import { workspaceErrorMessage } from "./workspace-errors";
 
 function BoardView({ boardId }: { boardId: string }) {
   const t = useTranslations("BoardPage");
-  const { membership, board, isLoading, isError, error, refetch } = useBoard(boardId);
+  const { membership, session, board, isLoading, isError, error, refetch } = useBoard(boardId);
   const projectQuery = useProject(board?.projectId ?? "");
   const accessQuery = useProjectAccess(board?.projectId ?? "");
   const snapshotQuery = useBoardSnapshot(boardId);
   const mutations = useWorkspaceMutations(membership?.organizationId);
   const boardMutations = useBoardMutations(membership?.organizationId, boardId);
+  const realtime = useBoardRealtime({
+    boardId,
+    organizationId: membership?.organizationId,
+    enabled: Boolean(membership?.organizationId),
+  });
   const [announcement, setAnnouncement] = useState("");
 
   if (isLoading) {
@@ -153,6 +161,7 @@ function BoardView({ boardId }: { boardId: string }) {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <PresenceAvatars users={realtime.presence} currentUserId={session?.user.id} />
             <FavoriteToggle
               favorite={board.isFavorite}
               label={favoriteLabel}
@@ -174,6 +183,8 @@ function BoardView({ boardId }: { boardId: string }) {
           </div>
         </div>
       </header>
+
+      <RealtimeStatusBanner state={realtime.state} onRetry={realtime.retry} />
 
       {snapshotQuery.isLoading ? (
         <BoardSkeleton label={t("canvasLoading")} />

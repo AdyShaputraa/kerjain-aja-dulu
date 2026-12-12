@@ -50,6 +50,14 @@ vi.mock("@/lib/board/use-board", () => ({
   useBoardMutations,
 }));
 
+vi.mock("@/lib/realtime/use-board-realtime", () => ({
+  useBoardRealtime: () => ({
+    presence: [],
+    state: "connected",
+    retry: vi.fn(),
+  }),
+}));
+
 vi.mock("sonner", () => ({
   toast: { success: toastSuccess, error: vi.fn() },
 }));

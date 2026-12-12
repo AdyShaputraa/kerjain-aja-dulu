@@ -683,6 +683,38 @@ Readiness hanya melaporkan `up`/`down`; connection string dan pesan error tidak 
 
 Sentry aktif bila `SENTRY_DSN` diisi. `SENTRY_RELEASE` opsional untuk metadata release. Error 5xx dikirim ke Sentry dengan tag `requestId`. Bila `SENTRY_DSN` kosong, API tetap berjalan dan mencatat warning saat startup.
 
+## Real-time
+
+Board changes are pushed over Socket.IO on the same HTTP server at path `/socket.io`.
+
+- Handshake memakai access token dan `organizationId`. Token diverifikasi ulang oleh tenant service; token invalid atau kedaluwarsa ditolak dengan `connect_error` `UNAUTHENTICATED`.
+- `board.join` memeriksa keanggotaan organisasi dan izin `content:read` pada project board. Board organisasi lain menghasilkan ack `{ ok: false, status: 404 }` tanpa event apa pun.
+- Broadcast event memakai envelope `{ id, type, boardId, entityId, version, payload }` untuk `list.*` dan `card.*`. Envelope tidak membawa isi entity, jadi client hanya menerima data dari room yang diikuti.
+- Presence disimpan di Redis hash dengan TTL dan heartbeat 20 detik; member yang tidak heartbeat selama 60 detik dibersihkan. Saat Redis tidak tersedia, gateway memakai fallback in-memory per instance dan pulih otomatis.
+- `GET /api/v1/boards/{boardId}/presence` mengembalikan daftar penonton untuk polling fallback.
+- Redis adapter (`@socket.io/redis-adapter`) menyebarkan event antar instance API. Saat shutdown, Socket.IO dan koneksi adapter ditutup lebih dulu.
+- Web memakai `useBoardRealtime`: reconnect dengan exponential backoff, resync snapshot, deduplikasi event berdasarkan id dan versi, presence avatars, serta banner status. Bila koneksi tidak pulih dalam 10 detik, snapshot di-polling setiap 12 detik.
+- `auth.expired` dipancarkan tepat saat access token kedaluwarsa; client me-refresh sesi lalu reconnect dengan token baru.
+
+Test multi-client dan smoke 100 koneksi berjalan bersama integration test lain saat PostgreSQL tersedia:
+
+```bash
+pnpm --filter @kad/api exec vitest run tests/realtime.integration.test.ts
+pnpm --filter @kad/api exec vitest run tests/realtime.smoke.integration.test.ts
+```
+
+Untuk menjalankan smoke test terhadap API yang sedang berjalan:
+
+```bash
+REALTIME_SMOKE_API_URL=http://localhost:4000 \
+REALTIME_SMOKE_TOKEN=<access-token> \
+REALTIME_SMOKE_ORGANIZATION_ID=<organization-id> \
+REALTIME_SMOKE_BOARD_ID=<board-id> \
+pnpm --filter @kad/api smoke:realtime
+```
+
+Script mencetak jumlah koneksi/join, koneksi gagal, latensi minimum/rata-rata/p95/maksimum, durasi, dan heap usage. Exit code bukan nol bila ada koneksi yang gagal.
+
 ## CI
 
 Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push ke `main`:

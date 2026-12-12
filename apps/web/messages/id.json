@@ -243,6 +243,15 @@
     "canvasErrorDescription": "Isi board tidak bisa dimuat. Header board tetap tersedia; coba lagi tanpa kehilangan konteks.",
     "listCreated": "List {name} dibuat."
   },
+  "Realtime": {
+    "presenceLabel": "Pengguna yang melihat board ini",
+    "presenceCount": "{count, plural, =0 {Belum ada pengguna lain} one {# pengguna sedang melihat} other {# pengguna sedang melihat}}",
+    "presenceMore": "{count} pengguna lain",
+    "connecting": "Menghubungkan pembaruan langsung…",
+    "reconnecting": "Koneksi terputus. Menyambungkan ulang…",
+    "polling": "Pembaruan langsung tidak tersedia. Board dimuat ulang setiap 12 detik.",
+    "retry": "Sambungkan ulang"
+  },
   "Settings": {
     "save": "Simpan perubahan",
     "saving": "Menyimpan…",
