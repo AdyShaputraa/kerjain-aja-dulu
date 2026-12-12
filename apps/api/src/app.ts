@@ -7,6 +7,7 @@ import { createLogger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { createRequestLogger } from "./middleware/request-logger.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
+import { createBoardRouter } from "./modules/boards/board.routes.js";
 import { docsRouter } from "./modules/docs/docs.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import { createInvitationRouter } from "./modules/invitations/invitation.routes.js";
@@ -84,6 +85,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1/organizations", createOrganizationRouter());
   app.use("/api/v1/organizations", createMembershipRouter());
   app.use("/api/v1", createInvitationRouter({ mailer: options.mailer, logger }));
+  app.use("/api/v1", createBoardRouter());
   app.use("/api/v1/projects", createProjectRouter());
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -19,6 +19,16 @@ import {
   verifyEmailResponseSchema,
 } from "../../lib/contracts/auth.js";
 import {
+  archiveBoardRequestSchema,
+  boardListResponseSchema,
+  boardResponseSchema,
+  boardSchema,
+  createBoardRequestSchema,
+  favoriteBoardRequestSchema,
+  listBoardsQuerySchema,
+  updateBoardRequestSchema,
+} from "../../lib/contracts/boards.js";
+import {
   acceptInvitationRequestSchema,
   acceptInvitationResponseSchema,
   createInvitationRequestSchema,
@@ -150,6 +160,14 @@ const favoriteProjectRequest = registry.register(
   favoriteProjectRequestSchema,
 );
 const listProjectsQuery = registry.register("ListProjectsQuery", listProjectsQuerySchema);
+registry.register("Board", boardSchema);
+const boardResponse = registry.register("BoardResponse", boardResponseSchema);
+const boardListResponse = registry.register("BoardListResponse", boardListResponseSchema);
+const createBoardRequest = registry.register("CreateBoardRequest", createBoardRequestSchema);
+const updateBoardRequest = registry.register("UpdateBoardRequest", updateBoardRequestSchema);
+const archiveBoardRequest = registry.register("ArchiveBoardRequest", archiveBoardRequestSchema);
+const favoriteBoardRequest = registry.register("FavoriteBoardRequest", favoriteBoardRequestSchema);
+const listBoardsQuery = registry.register("ListBoardsQuery", listBoardsQuerySchema);
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
   type: "http",
@@ -1338,6 +1356,306 @@ registry.registerPath({
     },
     404: {
       description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/boards",
+  tags: ["Boards"],
+  summary: "List boards in a project",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Lists non-deleted boards in a project. Archived boards are hidden by default; use archived=all to include them. Favorites are returned per caller.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+    query: listBoardsQuery,
+  },
+  responses: {
+    200: {
+      description: "Boards ordered by newest first.",
+      content: {
+        "application/json": { schema: boardListResponse },
+      },
+    },
+    400: {
+      description: "The project id or query failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/projects/{projectId}/boards",
+  tags: ["Boards"],
+  summary: "Create a board",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above can create boards. The board inherits the project's organization and accepts one of the available background presets.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: createBoardRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The board was created.",
+      content: {
+        "application/json": { schema: boardResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot create boards.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/boards/{boardId}",
+  tags: ["Boards"],
+  summary: "Read a board",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The board with the caller's favorite state.",
+      content: {
+        "application/json": { schema: boardResponse },
+      },
+    },
+    400: {
+      description: "The board id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/boards/{boardId}",
+  tags: ["Boards"],
+  summary: "Update a board",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above can update the name, description, or background preset. Archived boards remain editable.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: updateBoardRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The board was updated.",
+      content: {
+        "application/json": { schema: boardResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update boards.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/boards/{boardId}",
+  tags: ["Boards"],
+  summary: "Delete a board",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above soft-delete a board. Archive is the normal way to hide work; deletion is reserved for cleanup and privacy workflows.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The board was deleted.",
+    },
+    400: {
+      description: "The board id is not a valid UUID.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot delete boards.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/boards/{boardId}/archive",
+  tags: ["Boards"],
+  summary: "Archive or restore a board",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Archiving hides the board from the default list without deleting its data. Send archived=false to restore it.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+    body: {
+      required: false,
+      content: {
+        "application/json": {
+          schema: archiveBoardRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The board archive state was updated.",
+      content: {
+        "application/json": { schema: boardResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot archive boards.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/boards/{boardId}/favorite",
+  tags: ["Boards"],
+  summary: "Favorite or unfavorite a board",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Stores the favorite state per user. Every active member, including viewers, can favorite a board.",
+  request: {
+    params: z.object({ boardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: favoriteBoardRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The favorite state was updated.",
+      content: {
+        "application/json": { schema: boardResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The board was not found in the active organization.",
       content: problemContent,
     },
     500: {

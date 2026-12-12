@@ -51,6 +51,10 @@ describe("OpenAPI documentation", () => {
         "/api/v1/projects/{projectId}",
         "/api/v1/projects/{projectId}/archive",
         "/api/v1/projects/{projectId}/favorite",
+        "/api/v1/projects/{projectId}/boards",
+        "/api/v1/boards/{boardId}",
+        "/api/v1/boards/{boardId}/archive",
+        "/api/v1/boards/{boardId}/favorite",
       ]),
     );
   });
@@ -108,6 +112,14 @@ describe("OpenAPI documentation", () => {
         "ArchiveProjectRequest",
         "FavoriteProjectRequest",
         "ListProjectsQuery",
+        "Board",
+        "BoardResponse",
+        "BoardListResponse",
+        "CreateBoardRequest",
+        "UpdateBoardRequest",
+        "ArchiveBoardRequest",
+        "FavoriteBoardRequest",
+        "ListBoardsQuery",
       ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({

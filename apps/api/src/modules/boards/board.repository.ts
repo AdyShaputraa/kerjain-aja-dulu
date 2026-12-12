@@ -1,0 +1,263 @@
+import { prisma } from "../../lib/prisma.js";
+import { tenantWhere } from "../tenancy/tenant-context.js";
+
+import type { TenantContext } from "../tenancy/tenant-context.js";
+import type { BoardBackgroundPreset, Prisma } from "@prisma/client";
+
+export interface BoardRecord {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string | null;
+  backgroundPreset: BoardBackgroundPreset;
+  archivedAt: Date | null;
+  createdById: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface BoardWithFavoriteRecord extends BoardRecord {
+  isFavorite: boolean;
+}
+
+export interface BoardListFilters {
+  archived: boolean | "all";
+  favorite?: boolean;
+}
+
+export interface CreateBoardRecordInput {
+  name: string;
+  description: string | null;
+  backgroundPreset: BoardBackgroundPreset;
+}
+
+export interface UpdateBoardRecordInput {
+  name?: string;
+  description?: string | null;
+  backgroundPreset?: BoardBackgroundPreset;
+}
+
+export interface BoardServiceRepository {
+  findProject(tenant: TenantContext, projectId: string): Promise<{ id: string } | null>;
+  list(
+    tenant: TenantContext,
+    projectId: string,
+    userId: string,
+    filters: BoardListFilters,
+  ): Promise<BoardWithFavoriteRecord[]>;
+  findById(
+    tenant: TenantContext,
+    boardId: string,
+    userId: string,
+  ): Promise<BoardWithFavoriteRecord | null>;
+  create(
+    tenant: TenantContext,
+    projectId: string,
+    userId: string,
+    input: CreateBoardRecordInput,
+  ): Promise<BoardRecord>;
+  update(
+    tenant: TenantContext,
+    boardId: string,
+    userId: string,
+    input: UpdateBoardRecordInput,
+  ): Promise<BoardWithFavoriteRecord | null>;
+  setArchived(
+    tenant: TenantContext,
+    boardId: string,
+    userId: string,
+    archivedAt: Date | null,
+  ): Promise<BoardWithFavoriteRecord | null>;
+  setFavorite(
+    tenant: TenantContext,
+    boardId: string,
+    userId: string,
+    favorite: boolean,
+  ): Promise<void>;
+  softDelete(tenant: TenantContext, boardId: string): Promise<boolean>;
+}
+
+const boardSelect = {
+  id: true,
+  projectId: true,
+  name: true,
+  description: true,
+  backgroundPreset: true,
+  archivedAt: true,
+  createdById: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.BoardSelect;
+
+function archivedFilter(archived: boolean | "all"): Prisma.BoardWhereInput {
+  if (archived === "all") {
+    return {};
+  }
+
+  return { archivedAt: archived ? { not: null } : null };
+}
+
+async function findVisibleBoard(
+  tenant: TenantContext,
+  boardId: string,
+  userId: string,
+): Promise<BoardWithFavoriteRecord | null> {
+  const board = await prisma.board.findFirst({
+    where: {
+      id: boardId,
+      ...tenantWhere(tenant),
+      deletedAt: null,
+    },
+    select: {
+      ...boardSelect,
+      favorites: {
+        where: { userId },
+        select: { userId: true },
+      },
+    },
+  });
+
+  if (!board) {
+    return null;
+  }
+
+  const { favorites, ...record } = board;
+
+  return { ...record, isFavorite: favorites.length > 0 };
+}
+
+export const boardServiceRepository: BoardServiceRepository = {
+  async findProject(tenant, projectId) {
+    return prisma.project.findFirst({
+      where: {
+        id: projectId,
+        ...tenantWhere(tenant),
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+  },
+
+  async list(tenant, projectId, userId, filters) {
+    const boards = await prisma.board.findMany({
+      where: {
+        ...tenantWhere(tenant),
+        projectId,
+        deletedAt: null,
+        ...archivedFilter(filters.archived),
+        ...(filters.favorite === undefined
+          ? {}
+          : {
+              favorites: filters.favorite ? { some: { userId } } : { none: { userId } },
+            }),
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        ...boardSelect,
+        favorites: {
+          where: { userId },
+          select: { userId: true },
+        },
+      },
+    });
+
+    return boards.map(({ favorites, ...board }) => ({
+      ...board,
+      isFavorite: favorites.length > 0,
+    }));
+  },
+
+  findById(tenant, boardId, userId) {
+    return findVisibleBoard(tenant, boardId, userId);
+  },
+
+  async create(tenant, projectId, userId, input) {
+    return prisma.board.create({
+      data: {
+        ...tenantWhere(tenant),
+        projectId,
+        name: input.name,
+        description: input.description,
+        backgroundPreset: input.backgroundPreset,
+        createdById: userId,
+      },
+      select: boardSelect,
+    });
+  },
+
+  async update(tenant, boardId, userId, input) {
+    const result = await prisma.board.updateMany({
+      where: {
+        id: boardId,
+        ...tenantWhere(tenant),
+        deletedAt: null,
+      },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.backgroundPreset !== undefined
+          ? { backgroundPreset: input.backgroundPreset }
+          : {}),
+      },
+    });
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    return findVisibleBoard(tenant, boardId, userId);
+  },
+
+  async setArchived(tenant, boardId, userId, archivedAt) {
+    const result = await prisma.board.updateMany({
+      where: {
+        id: boardId,
+        ...tenantWhere(tenant),
+        deletedAt: null,
+      },
+      data: { archivedAt },
+    });
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    return findVisibleBoard(tenant, boardId, userId);
+  },
+
+  async setFavorite(tenant, boardId, userId, favorite) {
+    if (favorite) {
+      await prisma.boardFavorite.upsert({
+        where: { boardId_userId: { boardId, userId } },
+        update: {},
+        create: {
+          boardId,
+          userId,
+        },
+      });
+
+      return;
+    }
+
+    await prisma.boardFavorite.deleteMany({
+      where: {
+        boardId,
+        userId,
+        board: tenantWhere(tenant),
+      },
+    });
+  },
+
+  async softDelete(tenant, boardId) {
+    const result = await prisma.board.updateMany({
+      where: {
+        id: boardId,
+        ...tenantWhere(tenant),
+        deletedAt: null,
+      },
+      data: { deletedAt: new Date() },
+    });
+
+    return result.count > 0;
+  },
+};
