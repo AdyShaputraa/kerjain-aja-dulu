@@ -40,6 +40,13 @@ describe("OpenAPI documentation", () => {
         "/api/v1/auth/change-password",
         "/api/v1/auth/oauth/{provider}",
         "/api/v1/auth/oauth/{provider}/callback",
+        "/api/v1/organizations/current",
+        "/api/v1/organizations/current/members",
+        "/api/v1/organizations/current/members/{membershipId}",
+        "/api/v1/organizations/current/invitations",
+        "/api/v1/organizations/current/invitations/{invitationId}",
+        "/api/v1/invitations/{token}",
+        "/api/v1/invitations/{token}/accept",
       ]),
     );
   });
@@ -75,6 +82,20 @@ describe("OpenAPI documentation", () => {
         "ResetPasswordResponse",
         "ChangePasswordRequest",
         "ChangePasswordResponse",
+        "Organization",
+        "OrganizationResponse",
+        "UpdateOrganizationRequest",
+        "OrganizationMember",
+        "MemberListResponse",
+        "UpdateMemberRoleRequest",
+        "UpdateMemberRoleResponse",
+        "Invitation",
+        "InvitationListResponse",
+        "CreateInvitationRequest",
+        "CreateInvitationResponse",
+        "InvitationDetails",
+        "AcceptInvitationRequest",
+        "AcceptInvitationResponse",
       ]),
     );
     expect(components.securitySchemes["bearerAuth"]).toEqual({
@@ -94,6 +115,10 @@ describe("OpenAPI documentation", () => {
     expect(ping.responses["500"].content).toHaveProperty("application/problem+json");
     expect(register.responses["403"].content).toHaveProperty("application/problem+json");
     expect(register.responses["409"].content).toHaveProperty("application/problem+json");
+    expect(
+      response.body.paths["/api/v1/organizations/current/invitations"].post.responses["409"]
+        .content,
+    ).toHaveProperty("application/problem+json");
     expect(problem.properties.code).toEqual({ type: "string" });
   });
 

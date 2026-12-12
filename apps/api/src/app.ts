@@ -9,6 +9,9 @@ import { createRequestLogger } from "./middleware/request-logger.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { docsRouter } from "./modules/docs/docs.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
+import { createInvitationRouter } from "./modules/invitations/invitation.routes.js";
+import { createMembershipRouter } from "./modules/memberships/membership.routes.js";
+import { createOrganizationRouter } from "./modules/organizations/organization.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 
 import type { Mailer } from "./lib/mailer.js";
@@ -71,6 +74,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       rateLimiters: options.rateLimiters,
     }),
   );
+  app.use("/api/v1/organizations", createOrganizationRouter());
+  app.use("/api/v1/organizations", createMembershipRouter());
+  app.use("/api/v1", createInvitationRouter({ mailer: options.mailer, logger }));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

@@ -152,20 +152,30 @@ Registrasi email/password memakai modul `auth` dan hanya menerima domain email y
 
 Endpoint yang tersedia:
 
-| Method | Path                                    | Keterangan                                             |
-| ------ | --------------------------------------- | ------------------------------------------------------ |
-| POST   | `/api/v1/auth/register`                 | Buat akun dan kirim email verifikasi.                  |
-| POST   | `/api/v1/auth/verify-email`             | Verifikasi email dengan token sekali pakai.            |
-| POST   | `/api/v1/auth/resend-verification`      | Kirim ulang email verifikasi; respons selalu 202.      |
-| POST   | `/api/v1/auth/login`                    | Login email/password, terbitkan access token + cookie. |
-| POST   | `/api/v1/auth/refresh`                  | Rotasi refresh cookie dan terbitkan access token baru. |
-| POST   | `/api/v1/auth/forgot-password`          | Kirim tautan reset password (selalu 202).              |
-| POST   | `/api/v1/auth/reset-password`           | Reset password dengan token sekali pakai.              |
-| POST   | `/api/v1/auth/change-password`          | Ganti password dengan password lama yang valid.        |
-| POST   | `/api/v1/auth/logout`                   | Cabut refresh token family dan bersihkan cookie.       |
-| GET    | `/api/v1/auth/oauth/:provider`          | Mulai login Google/GitHub dengan state dan PKCE.       |
-| GET    | `/api/v1/auth/oauth/:provider/callback` | Proses callback, tautkan akun, dan set cookie.         |
-| GET    | `/api/v1/auth/me`                       | Profil user dan membership aktif dari access token.    |
+| Method | Path                                            | Keterangan                                             |
+| ------ | ----------------------------------------------- | ------------------------------------------------------ |
+| POST   | `/api/v1/auth/register`                         | Buat akun dan kirim email verifikasi.                  |
+| POST   | `/api/v1/auth/verify-email`                     | Verifikasi email dengan token sekali pakai.            |
+| POST   | `/api/v1/auth/resend-verification`              | Kirim ulang email verifikasi; respons selalu 202.      |
+| POST   | `/api/v1/auth/login`                            | Login email/password, terbitkan access token + cookie. |
+| POST   | `/api/v1/auth/refresh`                          | Rotasi refresh cookie dan terbitkan access token baru. |
+| POST   | `/api/v1/auth/forgot-password`                  | Kirim tautan reset password (selalu 202).              |
+| POST   | `/api/v1/auth/reset-password`                   | Reset password dengan token sekali pakai.              |
+| POST   | `/api/v1/auth/change-password`                  | Ganti password dengan password lama yang valid.        |
+| POST   | `/api/v1/auth/logout`                           | Cabut refresh token family dan bersihkan cookie.       |
+| GET    | `/api/v1/auth/oauth/:provider`                  | Mulai login Google/GitHub dengan state dan PKCE.       |
+| GET    | `/api/v1/auth/oauth/:provider/callback`         | Proses callback, tautkan akun, dan set cookie.         |
+| GET    | `/api/v1/auth/me`                               | Profil user dan membership aktif dari access token.    |
+| GET    | `/api/v1/organizations/current`                 | Baca settings organisasi aktif.                        |
+| PATCH  | `/api/v1/organizations/current`                 | Ubah nama, slug, domain, dan default role (owner).     |
+| GET    | `/api/v1/organizations/current/members`         | Daftar anggota aktif organisasi.                       |
+| PATCH  | `/api/v1/organizations/current/members/:id`     | Ubah peran anggota.                                    |
+| DELETE | `/api/v1/organizations/current/members/:id`     | Hapus anggota dari organisasi.                         |
+| GET    | `/api/v1/organizations/current/invitations`     | Daftar undangan yang masih menunggu.                   |
+| POST   | `/api/v1/organizations/current/invitations`     | Buat undangan dan kirim email.                         |
+| DELETE | `/api/v1/organizations/current/invitations/:id` | Cabut undangan.                                        |
+| GET    | `/api/v1/invitations/:token`                    | Detail undangan publik untuk halaman acceptance.       |
+| POST   | `/api/v1/invitations/:token/accept`             | Terima undangan sekali pakai.                          |
 
 Catatan keamanan:
 
@@ -183,6 +193,26 @@ Catatan keamanan:
 - Change password membutuhkan access token dan password lama yang valid, lalu mencabut seluruh refresh token user.
 - Logout dan refresh yang gagal selalu membersihkan cookie. `GET /me` membutuhkan header `Authorization: Bearer <accessToken>`.
 
+### Organisasi, Anggota, dan RBAC
+
+Endpoint tenant-scoped memakai `Authorization: Bearer <accessToken>`. Organisasi dipilih dari header `X-Organization-Id`; tanpa header, API memakai membership aktif pertama. User yang tidak punya membership aktif di organisasi tersebut mendapat 404 agar keberadaan tenant lain tidak bocor.
+
+| Aksi                              | Owner | Admin | Member | Viewer |
+| --------------------------------- | :---: | :---: | :----: | :----: |
+| Baca organisasi dan anggota       |  ya   |  ya   |   ya   |   ya   |
+| Ubah settings organisasi          |  ya   | tidak | tidak  | tidak  |
+| Undang, ubah peran, hapus anggota |  ya   |  ya   | tidak  | tidak  |
+| Assign peran owner/admin          |  ya   | tidak | tidak  | tidak  |
+| CRUD konten                       |  ya   |  ya   |   ya   | tidak  |
+| Hapus project                     |  ya   |  ya   | tidak  | tidak  |
+
+- Policy engine berada di `apps/api/src/modules/rbac` dan dipanggil di service layer, bukan hanya di route. Aksi yang tidak terdaftar ditolak dan dicatat sebagai warning.
+- Owner terakhir tidak bisa diturunkan atau dihapus; pengecekan memakai row lock agar dua perubahan bersamaan tidak mengunci organisasi.
+- Undangan memakai token acak 32 byte, database hanya menyimpan hash SHA-256, berlaku 7 hari, dan sekali pakai. Email sudah menjadi anggota atau masih punya undangan aktif menghasilkan 409.
+- Admin hanya bisa mengundang Member/Viewer; Owner bisa mengundang semua peran. Penerimaan undangan untuk akun baru membuat user terverifikasi dan membership aktif dalam satu transaksi.
+- Override peran project disimpan di `project_memberships` lewat service `rbac`. Override hanya bisa menurunkan Member/Viewer, tidak pernah menaikkan di atas peran organisasi; Owner/Admin selalu bypass. Project selalu di-scope ke `organization_id` pemiliknya.
+- Halaman `/team` menyediakan tabel anggota, dialog undangan, perubahan peran dengan konfirmasi, serta daftar undangan yang bisa dicabut. Halaman `/invitations/accept?token=...` menangani akun baru maupun yang sudah ada.
+
 ### OAuth
 
 Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan state cookie berumur 10 menit.
@@ -198,14 +228,16 @@ Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan 
 
 Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN:
 
-| Route                       | Isi                                                         |
-| --------------------------- | ----------------------------------------------------------- |
-| `/login`                    | Login email/password, tombol Google/GitHub, link reset.     |
-| `/register`                 | Registrasi, indikator kekuatan password, notice verifikasi. |
-| `/forgot-password`          | Permintaan tautan reset dengan respons generik.             |
-| `/reset-password?token=...` | Password baru dan konfirmasi.                               |
-| `/verify-email?token=...`   | Verifikasi otomatis, state sukses/gagal, kirim ulang.       |
-| `/auth/callback`            | Menyelesaikan sesi OAuth lalu redirect ke dashboard.        |
+| Route                           | Isi                                                         |
+| ------------------------------- | ----------------------------------------------------------- |
+| `/login`                        | Login email/password, tombol Google/GitHub, link reset.     |
+| `/register`                     | Registrasi, indikator kekuatan password, notice verifikasi. |
+| `/forgot-password`              | Permintaan tautan reset dengan respons generik.             |
+| `/reset-password?token=...`     | Password baru dan konfirmasi.                               |
+| `/verify-email?token=...`       | Verifikasi otomatis, state sukses/gagal, kirim ulang.       |
+| `/auth/callback`                | Menyelesaikan sesi OAuth lalu redirect ke dashboard.        |
+| `/invitations/accept?token=...` | Detail undangan dan penerimaan untuk akun baru/lama.        |
+| `/team`                         | Manajemen anggota dan undangan (owner/admin).               |
 
 - Access token disimpan di memori (bukan localStorage); refresh memakai cookie httpOnly dan otomatis dicoba saat halaman auth dibuka.
 - `kad_csrf` dibaca dari cookie atau dari respons login/refresh lalu dikirim sebagai `X-CSRF-Token`.
@@ -266,11 +298,12 @@ pnpm install
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm --filter @kad/api test:integration
 pnpm build
 pnpm format:check
 ```
 
-Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API membutuhkan `apps/api/.env`; web membutuhkan `apps/web/.env`.
+Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API membutuhkan `apps/api/.env`; web membutuhkan `apps/web/.env`. `test:integration` membutuhkan `DATABASE_URL` yang bisa dijangkau; tanpa itu suite integration otomatis di-skip.
 
 ### Menjalankan API
 

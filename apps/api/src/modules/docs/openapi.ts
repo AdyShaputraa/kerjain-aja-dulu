@@ -18,6 +18,22 @@ import {
   verifyEmailRequestSchema,
   verifyEmailResponseSchema,
 } from "../../lib/contracts/auth.js";
+import {
+  acceptInvitationRequestSchema,
+  acceptInvitationResponseSchema,
+  createInvitationRequestSchema,
+  createInvitationResponseSchema,
+  invitationDetailsSchema,
+  invitationListResponseSchema,
+  invitationSchema,
+  memberListResponseSchema,
+  memberSchema,
+  organizationResponseSchema,
+  organizationSchema,
+  updateMemberRoleRequestSchema,
+  updateMemberRoleResponseSchema,
+  updateOrganizationRequestSchema,
+} from "../../lib/contracts/organizations.js";
 import { z } from "../../lib/zod.js";
 
 import {
@@ -71,6 +87,44 @@ const changePasswordRequest = registry.register(
 const changePasswordResponse = registry.register(
   "ChangePasswordResponse",
   changePasswordResponseSchema,
+);
+registry.register("Organization", organizationSchema);
+const organizationResponse = registry.register("OrganizationResponse", organizationResponseSchema);
+const updateOrganizationRequest = registry.register(
+  "UpdateOrganizationRequest",
+  updateOrganizationRequestSchema,
+);
+registry.register("OrganizationMember", memberSchema);
+const memberListResponse = registry.register("MemberListResponse", memberListResponseSchema);
+const updateMemberRoleRequest = registry.register(
+  "UpdateMemberRoleRequest",
+  updateMemberRoleRequestSchema,
+);
+const updateMemberRoleResponse = registry.register(
+  "UpdateMemberRoleResponse",
+  updateMemberRoleResponseSchema,
+);
+registry.register("Invitation", invitationSchema);
+const invitationListResponse = registry.register(
+  "InvitationListResponse",
+  invitationListResponseSchema,
+);
+const createInvitationRequest = registry.register(
+  "CreateInvitationRequest",
+  createInvitationRequestSchema,
+);
+const createInvitationResponse = registry.register(
+  "CreateInvitationResponse",
+  createInvitationResponseSchema,
+);
+const invitationDetails = registry.register("InvitationDetails", invitationDetailsSchema);
+const acceptInvitationRequest = registry.register(
+  "AcceptInvitationRequest",
+  acceptInvitationRequestSchema,
+);
+const acceptInvitationResponse = registry.register(
+  "AcceptInvitationResponse",
+  acceptInvitationResponseSchema,
 );
 
 registry.registerComponent("securitySchemes", "bearerAuth", {
@@ -571,6 +625,397 @@ registry.registerPath({
     },
     404: {
       description: "The provider is unknown or not configured.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/organizations/current",
+  tags: ["Organizations"],
+  summary: "Read the current organization",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Resolves the organization from X-Organization-Id or the caller's first active membership.",
+  responses: {
+    200: {
+      description: "The current organization settings.",
+      content: {
+        "application/json": { schema: organizationResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The organization was not found or is not visible to the caller.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/organizations/current",
+  tags: ["Organizations"],
+  summary: "Update the current organization",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Only organization owners can update the name, slug, allowed email domains, or default role.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: updateOrganizationRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The organization settings were updated.",
+      content: {
+        "application/json": { schema: organizationResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller is not an organization owner.",
+      content: problemContent,
+    },
+    409: {
+      description: "The slug is already in use.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/organizations/current/members",
+  tags: ["Members"],
+  summary: "List active organization members",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "Active members ordered by role rank.",
+      content: {
+        "application/json": { schema: memberListResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The organization was not found or is not visible to the caller.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/organizations/current/members/{membershipId}",
+  tags: ["Members"],
+  summary: "Change a member's organization role",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Owners can assign every role; admins can assign member and viewer roles. The last active owner cannot be demoted.",
+  request: {
+    params: z.object({ membershipId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: updateMemberRoleRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The member role was updated.",
+      content: {
+        "application/json": { schema: updateMemberRoleResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot change this member's role.",
+      content: problemContent,
+    },
+    404: {
+      description: "The membership was not found in the current organization.",
+      content: problemContent,
+    },
+    409: {
+      description: "The change would remove the last active owner.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/organizations/current/members/{membershipId}",
+  tags: ["Members"],
+  summary: "Remove a member from the organization",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ membershipId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The member was removed.",
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot remove this member.",
+      content: problemContent,
+    },
+    404: {
+      description: "The membership was not found in the current organization.",
+      content: problemContent,
+    },
+    409: {
+      description: "The removal would remove the last active owner.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/organizations/current/invitations",
+  tags: ["Invitations"],
+  summary: "List pending invitations",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "Pending invitations that have not expired.",
+      content: {
+        "application/json": { schema: invitationListResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot view invitations.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/organizations/current/invitations",
+  tags: ["Invitations"],
+  summary: "Invite a member by email",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Creates a single-use invitation valid for 7 days and emails an acceptance link. Owners can invite any role; admins can invite member and viewer roles.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: createInvitationRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The invitation was created and the email was sent.",
+      content: {
+        "application/json": { schema: createInvitationResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot invite that role.",
+      content: problemContent,
+    },
+    409: {
+      description: "The email is already a member or already has a pending invitation.",
+      content: problemContent,
+    },
+    502: {
+      description: "The invitation email could not be delivered.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/organizations/current/invitations/{invitationId}",
+  tags: ["Invitations"],
+  summary: "Revoke a pending invitation",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ invitationId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The invitation was revoked.",
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot revoke invitations.",
+      content: problemContent,
+    },
+    404: {
+      description: "The invitation was not found in the current organization.",
+      content: problemContent,
+    },
+    409: {
+      description: "The invitation was already accepted.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/invitations/{token}",
+  tags: ["Invitations"],
+  summary: "Read an invitation by token",
+  description: "Public endpoint used by the acceptance page. It never returns the token hash.",
+  request: {
+    params: z.object({ token: z.string().min(20).max(512) }),
+  },
+  responses: {
+    200: {
+      description: "The pending invitation summary.",
+      content: {
+        "application/json": { schema: invitationDetails },
+      },
+    },
+    404: {
+      description: "The invitation token is unknown or the organization was deleted.",
+      content: problemContent,
+    },
+    410: {
+      description: "The invitation was already accepted, revoked, or has expired.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/invitations/{token}/accept",
+  tags: ["Invitations"],
+  summary: "Accept an invitation",
+  description:
+    "Signed-in users can accept an invitation for their own email. New users set a password and name to create a verified account and active membership. Tokens are single use.",
+  request: {
+    params: z.object({ token: z.string().min(20).max(512) }),
+    body: {
+      required: false,
+      content: {
+        "application/json": {
+          schema: acceptInvitationRequest,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The invitation was accepted and the membership is active.",
+      content: {
+        "application/json": { schema: acceptInvitationResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation or account setup is required.",
+      content: problemContent,
+    },
+    401: {
+      description: "Sign in is required to accept an invitation for an existing account.",
+      content: problemContent,
+    },
+    403: {
+      description: "The invitation belongs to a different email.",
+      content: problemContent,
+    },
+    404: {
+      description: "The invitation token is unknown.",
+      content: problemContent,
+    },
+    410: {
+      description: "The invitation was already accepted, revoked, or has expired.",
       content: problemContent,
     },
     500: {

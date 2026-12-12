@@ -26,16 +26,18 @@ enum MembershipStatus {
 }
 
 model Organization {
-  id                  String           @id @default(uuid()) @db.Uuid
+  id                  String         @id @default(uuid()) @db.Uuid
   name                String
-  slug                String           @unique
-  allowedEmailDomains String[]         @default([]) @map("allowed_email_domains")
-  defaultRole         MembershipRole   @default(member) @map("default_role")
-  createdAt           DateTime         @default(now()) @map("created_at")
-  updatedAt           DateTime         @updatedAt @map("updated_at")
-  deletedAt           DateTime?        @map("deleted_at")
+  slug                String         @unique
+  allowedEmailDomains String[]       @default([]) @map("allowed_email_domains")
+  defaultRole         MembershipRole @default(member) @map("default_role")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+  deletedAt           DateTime?      @map("deleted_at")
 
   memberships Membership[]
+  invitations Invitation[]
+  projects    Project[]
 
   @@map("organizations")
 }
@@ -67,6 +69,8 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   memberships             Membership[]
+  invitationsSent         Invitation[]             @relation("InvitationInviter")
+  projectMemberships      ProjectMembership[]
 
   @@map("users")
 }
@@ -132,6 +136,57 @@ model EmailVerificationToken {
 
   @@index([userId])
   @@map("email_verification_tokens")
+}
+
+model Invitation {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  email          String
+  role           MembershipRole @default(member)
+  tokenHash      String         @unique @map("token_hash")
+  expiresAt      DateTime       @map("expires_at")
+  acceptedAt     DateTime?      @map("accepted_at")
+  revokedAt      DateTime?      @map("revoked_at")
+  invitedById    String?        @map("invited_by_id") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User?        @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, email])
+  @@index([email])
+  @@map("invitations")
+}
+
+model Project {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships  ProjectMembership[]
+
+  @@index([organizationId])
+  @@map("projects")
+}
+
+model ProjectMembership {
+  id        String         @id @default(uuid()) @db.Uuid
+  projectId String         @map("project_id") @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  role      MembershipRole
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_memberships")
 }
 
 model PasswordResetToken {
