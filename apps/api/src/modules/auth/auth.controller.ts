@@ -1,3 +1,6 @@
+import { timingSafeEqual } from "node:crypto";
+
+import { AppError } from "../../lib/app-error.js";
 import {
   REFRESH_COOKIE_NAME,
   REFRESH_TOKEN_TTL_MS,
@@ -10,8 +13,22 @@ import {
   verifyEmailRequestSchema,
 } from "../../lib/contracts/auth.js";
 
+import {
+  OAuthProviderError,
+  createOAuthState,
+  createPkcePair,
+  isOAuthProvider,
+} from "./auth.oauth.js";
+import { OAuthFlowError } from "./auth.service.js";
+
+import type { OAuthClients } from "./auth.oauth.js";
 import type { AuthService } from "./auth.service.js";
 import type { CookieOptions, Request, Response } from "express";
+
+const OAUTH_STATE_COOKIE = "kad_oauth_state";
+const OAUTH_VERIFIER_COOKIE = "kad_oauth_verifier";
+const OAUTH_COOKIE_PATH = "/api/v1/auth/oauth";
+const OAUTH_FLOW_TTL_MS = 10 * 60 * 1000;
 
 export interface AuthController {
   register(request: Request, response: Response): Promise<void>;
@@ -24,16 +41,29 @@ export interface AuthController {
   forgotPassword(request: Request, response: Response): Promise<void>;
   resetPassword(request: Request, response: Response): Promise<void>;
   changePassword(request: Request, response: Response): Promise<void>;
+  oauthStart(request: Request, response: Response): Promise<void>;
+  oauthCallback(request: Request, response: Response): Promise<void>;
 }
 
 export interface AuthControllerOptions {
   secureCookies?: boolean;
+  oauthClients?: OAuthClients;
+  webUrl?: string;
+  apiPublicUrl?: string;
 }
 
 function readAccessToken(request: Request): string {
   const header = request.headers.authorization;
 
   return header?.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+}
+
+function stateMatches(value: unknown, expected: string): boolean {
+  if (typeof value !== "string" || value.length !== expected.length) {
+    return false;
+  }
+
+  return timingSafeEqual(Buffer.from(value), Buffer.from(expected));
 }
 
 export function createAuthController(
@@ -52,6 +82,24 @@ export function createAuthController(
     sameSite: cookieOptions.sameSite,
     path: cookieOptions.path,
   };
+  const oauthClients = options.oauthClients ?? {};
+  const webUrl = (options.webUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+  const apiPublicUrl = (options.apiPublicUrl ?? "http://localhost:4000").replace(/\/+$/, "");
+  const oauthCookieBase: CookieOptions = {
+    httpOnly: true,
+    secure: cookieOptions.secure,
+    sameSite: "lax",
+    path: OAUTH_COOKIE_PATH,
+  };
+  const oauthCookieOptions: CookieOptions = {
+    ...oauthCookieBase,
+    maxAge: OAUTH_FLOW_TTL_MS,
+  };
+
+  function clearOAuthCookies(response: Response): void {
+    response.clearCookie(OAUTH_STATE_COOKIE, oauthCookieBase);
+    response.clearCookie(OAUTH_VERIFIER_COOKIE, oauthCookieBase);
+  }
 
   return {
     async register(request: Request, response: Response): Promise<void> {
@@ -146,6 +194,115 @@ export function createAuthController(
       const result = await service.changePassword(readAccessToken(request), input);
 
       response.status(200).json(result);
+    },
+
+    async oauthStart(request: Request, response: Response): Promise<void> {
+      const rawProvider = request.params["provider"];
+      const provider = typeof rawProvider === "string" ? rawProvider : "";
+
+      if (!isOAuthProvider(provider)) {
+        throw new AppError(404, "Not Found", "Unknown OAuth provider.", {
+          code: "OAUTH_PROVIDER_NOT_FOUND",
+        });
+      }
+
+      const client = oauthClients[provider];
+
+      if (!client) {
+        throw new AppError(404, "Not Found", "This OAuth provider is not configured.", {
+          code: "OAUTH_NOT_CONFIGURED",
+        });
+      }
+
+      const state = createOAuthState();
+      const pkce = createPkcePair();
+      const redirectUri = `${apiPublicUrl}/api/v1/auth/oauth/${provider}/callback`;
+
+      response.cookie(OAUTH_STATE_COOKIE, `${provider}:${state}`, oauthCookieOptions);
+      response.cookie(OAUTH_VERIFIER_COOKIE, pkce.verifier, oauthCookieOptions);
+      response.redirect(
+        client.createAuthorizationUrl({
+          state,
+          codeChallenge: pkce.challenge,
+          redirectUri,
+        }),
+      );
+    },
+
+    async oauthCallback(request: Request, response: Response): Promise<void> {
+      const rawProvider = request.params["provider"];
+      const provider = typeof rawProvider === "string" ? rawProvider : "";
+
+      if (!isOAuthProvider(provider)) {
+        throw new AppError(404, "Not Found", "Unknown OAuth provider.", {
+          code: "OAUTH_PROVIDER_NOT_FOUND",
+        });
+      }
+
+      const client = oauthClients[provider];
+
+      if (!client) {
+        throw new AppError(404, "Not Found", "This OAuth provider is not configured.", {
+          code: "OAUTH_NOT_CONFIGURED",
+        });
+      }
+
+      const state = typeof request.query["state"] === "string" ? request.query["state"] : "";
+      const code = typeof request.query["code"] === "string" ? request.query["code"] : "";
+      const stateCookie = request.cookies?.[OAUTH_STATE_COOKIE] as string | undefined;
+      const verifier = request.cookies?.[OAUTH_VERIFIER_COOKIE] as string | undefined;
+
+      clearOAuthCookies(response);
+
+      if (
+        !stateMatches(stateCookie, `${provider}:${state}`) ||
+        typeof verifier !== "string" ||
+        verifier.length === 0
+      ) {
+        throw new AppError(400, "Bad Request", "The OAuth state is invalid or has expired.", {
+          code: "INVALID_OAUTH_STATE",
+        });
+      }
+
+      if (request.query["error"] !== undefined) {
+        response.redirect(`${webUrl}/login?error=oauth_denied`);
+
+        return;
+      }
+
+      if (code.length === 0) {
+        throw new AppError(400, "Bad Request", "The OAuth callback is missing a code.", {
+          code: "INVALID_OAUTH_CALLBACK",
+        });
+      }
+
+      try {
+        const result = await service.oauthCallback(provider, {
+          code,
+          codeVerifier: verifier,
+          redirectUri: `${apiPublicUrl}/api/v1/auth/oauth/${provider}/callback`,
+        });
+
+        response.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
+          ...cookieOptions,
+          maxAge: REFRESH_TOKEN_TTL_MS,
+        });
+        response.redirect(`${webUrl}/auth/callback?status=ok`);
+      } catch (error) {
+        if (error instanceof OAuthFlowError) {
+          response.redirect(`${webUrl}/login?error=${error.code}`);
+
+          return;
+        }
+
+        if (error instanceof OAuthProviderError) {
+          response.redirect(`${webUrl}/login?error=oauth_failed`);
+
+          return;
+        }
+
+        throw error;
+      }
     },
   };
 }

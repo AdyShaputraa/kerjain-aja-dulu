@@ -23,8 +23,27 @@ import type {
 } from "../../lib/contracts/auth.js";
 import type { Mailer } from "../../lib/mailer.js";
 import type { AccessTokenService } from "./auth.jwt.js";
+import type { OAuthClients, OAuthProviderName } from "./auth.oauth.js";
 import type { AuthRepository, MembershipSummaryRecord } from "./auth.repository.js";
 import type { Logger } from "pino";
+
+export type OAuthFlowErrorCode =
+  | "email_not_verified"
+  | "domain_not_allowed"
+  | "account_disabled"
+  | "membership_suspended"
+  | "account_conflict"
+  | "oauth_failed";
+
+export class OAuthFlowError extends Error {
+  readonly code: OAuthFlowErrorCode;
+
+  constructor(code: OAuthFlowErrorCode, message: string) {
+    super(message);
+    this.name = "OAuthFlowError";
+    this.code = code;
+  }
+}
 
 export interface AuthServiceDeps {
   repository: AuthRepository;
@@ -32,6 +51,7 @@ export interface AuthServiceDeps {
   logger: Pick<Logger, "info" | "warn">;
   appUrl: string;
   accessTokens: AccessTokenService;
+  oauthClients?: OAuthClients;
   refreshTokenTtlMs?: number;
   now?: () => Date;
   generateToken?: () => string;
@@ -91,6 +111,19 @@ export interface ChangePasswordResult {
   status: "password_changed";
 }
 
+export interface OAuthCallbackInput {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+}
+
+export interface OAuthCallbackResult {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  linked: boolean;
+}
+
 export interface AuthService {
   register(input: RegisterRequest): Promise<RegisterResult>;
   verifyEmail(input: VerifyEmailRequest): Promise<VerifyEmailResult>;
@@ -102,6 +135,10 @@ export interface AuthService {
   forgotPassword(input: ForgotPasswordRequest): Promise<ForgotPasswordResult>;
   resetPassword(input: ResetPasswordRequest): Promise<ResetPasswordResult>;
   changePassword(accessToken: string, input: ChangePasswordRequest): Promise<ChangePasswordResult>;
+  oauthCallback(
+    provider: OAuthProviderName,
+    input: OAuthCallbackInput,
+  ): Promise<OAuthCallbackResult>;
 }
 
 function emailDomain(email: string): string {
@@ -136,10 +173,28 @@ const invalidResetTokenError = () =>
 
 export function createAuthService(deps: AuthServiceDeps): AuthService {
   const { repository, mailer, logger, appUrl, accessTokens } = deps;
+  const oauthClients = deps.oauthClients ?? {};
   const now = deps.now ?? (() => new Date());
   const generateToken = deps.generateToken ?? createOpaqueToken;
   const refreshTokenTtlMs = deps.refreshTokenTtlMs ?? REFRESH_TOKEN_TTL_MS;
   const baseUrl = appUrl.replace(/\/+$/, "");
+
+  async function issueSession(
+    userId: string,
+  ): Promise<{ accessToken: string; refreshToken: string; expiresIn: number }> {
+    const issuedAt = now();
+    const refreshToken = generateToken();
+    const accessToken = await accessTokens.sign(userId);
+
+    await repository.createRefreshToken({
+      userId,
+      familyId: randomUUID(),
+      tokenHash: hashToken(refreshToken),
+      expiresAt: new Date(issuedAt.getTime() + refreshTokenTtlMs),
+    });
+
+    return { accessToken, refreshToken, expiresIn: accessTokens.ttlSeconds };
+  }
 
   async function sendVerificationEmail(input: {
     to: string;
@@ -330,23 +385,12 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         });
       }
 
-      const issuedAt = now();
-      const refreshToken = generateToken();
-      const accessToken = await accessTokens.sign(user.id);
-
-      await repository.createRefreshToken({
-        userId: user.id,
-        familyId: randomUUID(),
-        tokenHash: hashToken(refreshToken),
-        expiresAt: new Date(issuedAt.getTime() + refreshTokenTtlMs),
-      });
+      const session = await issueSession(user.id);
 
       logger.info({ event: "auth.login.succeeded", userId: user.id }, "Auth event");
 
       return {
-        accessToken,
-        refreshToken,
-        expiresIn: accessTokens.ttlSeconds,
+        ...session,
         user: {
           id: user.id,
           email: user.email,
@@ -549,6 +593,142 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       logger.info({ event: "auth.password.changed", userId: user.id }, "Auth event");
 
       return { status: "password_changed" };
+    },
+
+    async oauthCallback(
+      provider: OAuthProviderName,
+      input: OAuthCallbackInput,
+    ): Promise<OAuthCallbackResult> {
+      const client = oauthClients[provider];
+
+      if (!client) {
+        throw new AppError(404, "Not Found", "This OAuth provider is not configured.", {
+          code: "OAUTH_NOT_CONFIGURED",
+        });
+      }
+
+      const profile = await client.exchangeCode(input);
+
+      if (!profile.providerAccountId || !profile.email) {
+        throw new OAuthFlowError("oauth_failed", "The OAuth provider returned an invalid profile.");
+      }
+
+      if (!profile.emailVerified) {
+        throw new OAuthFlowError(
+          "email_not_verified",
+          "The provider did not return a verified email address.",
+        );
+      }
+
+      const email = normalizeEmail(profile.email);
+      const verifiedAt = now();
+
+      async function ensureAccess(userId: string): Promise<void> {
+        const statuses = await repository.listMembershipStatuses(userId);
+
+        if (statuses.includes("active")) {
+          return;
+        }
+
+        if (statuses.includes("invited")) {
+          await repository.activateMemberships(userId);
+
+          return;
+        }
+
+        if (statuses.includes("suspended")) {
+          throw new OAuthFlowError("membership_suspended", "This membership is suspended.");
+        }
+
+        const organization = await repository.findOrganizationByEmailDomain(emailDomain(email));
+
+        if (!organization) {
+          throw new OAuthFlowError("domain_not_allowed", "This email domain is not allowed.");
+        }
+
+        await repository.ensureOAuthMembership(userId, organization.id, organization.defaultRole);
+      }
+
+      const account = await repository.findOAuthAccount(provider, profile.providerAccountId);
+
+      if (account) {
+        const user = await repository.findAuthUserById(account.userId);
+
+        if (!user || user.deletedAt !== null) {
+          throw new OAuthFlowError("account_disabled", "This account is disabled.");
+        }
+
+        if (user.emailVerifiedAt === null) {
+          await repository.markUserEmailVerified(user.id, verifiedAt);
+        }
+
+        await ensureAccess(user.id);
+
+        const session = await issueSession(user.id);
+
+        logger.info({ event: "auth.oauth.login", provider, userId: user.id }, "Auth event");
+
+        return { ...session, linked: false };
+      }
+
+      const existing = await repository.findAuthUserByEmail(email);
+
+      if (existing) {
+        if (existing.deletedAt !== null) {
+          throw new OAuthFlowError("account_disabled", "This account is disabled.");
+        }
+
+        await ensureAccess(existing.id);
+
+        if (existing.emailVerifiedAt === null) {
+          await repository.markUserEmailVerified(existing.id, verifiedAt);
+        }
+
+        await repository.linkOAuthAccount(existing.id, provider, profile.providerAccountId);
+
+        logger.info({ event: "auth.oauth.linked", provider, userId: existing.id }, "Auth event");
+
+        const session = await issueSession(existing.id);
+
+        logger.info({ event: "auth.oauth.login", provider, userId: existing.id }, "Auth event");
+
+        return { ...session, linked: true };
+      }
+
+      const organization = await repository.findOrganizationByEmailDomain(emailDomain(email));
+
+      if (!organization) {
+        throw new OAuthFlowError("domain_not_allowed", "This email domain is not allowed.");
+      }
+
+      let user;
+
+      try {
+        user = await repository.createOAuthUser({
+          email,
+          name: profile.name,
+          provider,
+          providerAccountId: profile.providerAccountId,
+          organizationId: organization.id,
+          role: organization.defaultRole,
+          verifiedAt,
+        });
+      } catch (error) {
+        if (isUniqueConstraintError(error)) {
+          throw new OAuthFlowError(
+            "account_conflict",
+            "This account could not be linked automatically.",
+          );
+        }
+
+        throw error;
+      }
+
+      const session = await issueSession(user.id);
+
+      logger.info({ event: "auth.oauth.login", provider, userId: user.id }, "Auth event");
+
+      return { ...session, linked: false };
     },
   };
 }

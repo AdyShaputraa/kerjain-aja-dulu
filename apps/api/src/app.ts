@@ -11,6 +11,7 @@ import { createHealthRouter } from "./modules/health/health.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 
 import type { Mailer } from "./lib/mailer.js";
+import type { OAuthClients } from "./modules/auth/auth.oauth.js";
 import type { ReadinessChecks } from "./modules/health/health.service.js";
 import type { Logger } from "pino";
 
@@ -19,6 +20,7 @@ export interface CreateAppOptions {
   readinessChecks?: ReadinessChecks;
   corsOrigins?: string[];
   mailer?: Mailer;
+  oauthClients?: OAuthClients;
 }
 
 export function createApp(options: CreateAppOptions = {}): express.Express {
@@ -49,6 +51,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     createAuthRouter({
       mailer: options.mailer,
       logger,
+      oauthClients: options.oauthClients,
     }),
   );
   app.use(notFoundHandler);

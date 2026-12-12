@@ -4,11 +4,13 @@ import { logger as defaultLogger } from "../../lib/logger.js";
 
 import { createAuthController } from "./auth.controller.js";
 import { createAccessTokenService } from "./auth.jwt.js";
+import { createOAuthClients } from "./auth.oauth.js";
 import { authRepository } from "./auth.repository.js";
 import { createAuthService } from "./auth.service.js";
 
 import type { Mailer } from "../../lib/mailer.js";
 import type { AuthController } from "./auth.controller.js";
+import type { OAuthClients } from "./auth.oauth.js";
 import type { AuthService } from "./auth.service.js";
 import type { Logger } from "pino";
 
@@ -16,6 +18,7 @@ export interface AuthRouterOptions {
   service?: AuthService;
   mailer?: Mailer;
   logger?: Logger;
+  oauthClients?: OAuthClients;
 }
 
 export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter {
@@ -28,16 +31,32 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
 
     const { env } = await import("../../env.js");
     const mailer = options.mailer ?? (await import("../../lib/mailer.js")).mailer;
+    const oauthClients =
+      options.oauthClients ??
+      createOAuthClients({
+        google:
+          env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+            ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
+            : undefined,
+        github:
+          env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
+            ? { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET }
+            : undefined,
+      });
     const service = createAuthService({
       repository: authRepository,
       mailer,
       logger: options.logger ?? defaultLogger,
       appUrl: env.APP_URL,
       accessTokens: createAccessTokenService({ secret: env.JWT_ACCESS_SECRET }),
+      oauthClients,
     });
 
     return createAuthController(service, {
       secureCookies: env.NODE_ENV === "production",
+      oauthClients,
+      webUrl: env.APP_URL,
+      apiPublicUrl: env.API_PUBLIC_URL,
     });
   }
 
@@ -111,6 +130,18 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
     const controller = await getController();
 
     await controller.changePassword(request, response);
+  });
+
+  router.get("/oauth/:provider", async (request, response) => {
+    const controller = await getController();
+
+    await controller.oauthStart(request, response);
+  });
+
+  router.get("/oauth/:provider/callback", async (request, response) => {
+    const controller = await getController();
+
+    await controller.oauthCallback(request, response);
   });
 
   return router;
