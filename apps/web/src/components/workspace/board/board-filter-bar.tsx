@@ -4,6 +4,7 @@ import { Filter, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
+import { CustomFieldFilter } from "@/components/workspace/filters/custom-field-filter";
 import {
   BOARD_FILTER_DUE_VALUES,
   hasActiveBoardFilters,
@@ -15,8 +16,6 @@ import {
   type BoardSnapshotFilters,
 } from "@/lib/board/filters";
 import { cn } from "@/lib/utils";
-
-import { CustomFieldFilter } from "./custom-field-filter";
 
 import type {
   ProjectAccessMember,

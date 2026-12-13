@@ -216,6 +216,9 @@ Endpoint yang tersedia:
 | DELETE | `/api/v1/custom-fields/:id`                     | Hapus custom field dan nilainya.                       |
 | PUT    | `/api/v1/cards/:id/custom-fields/:fieldId`      | Simpan nilai custom field bertipe pada card.           |
 | DELETE | `/api/v1/cards/:id/custom-fields/:fieldId`      | Hapus nilai custom field opsional.                     |
+| GET    | `/api/v1/projects/:id/views/filters`            | Metadata filter bersama list dan calendar.             |
+| GET    | `/api/v1/projects/:id/views/list`               | Daftar card dengan filter, sorting, dan cursor.        |
+| GET    | `/api/v1/projects/:id/views/calendar`           | Card per tanggal due date dalam rentang dan timezone.  |
 | GET    | `/api/v1/boards/:id`                            | Detail board dan status favorit pemanggil.             |
 | PATCH  | `/api/v1/boards/:id`                            | Ubah nama, deskripsi, atau background board.           |
 | DELETE | `/api/v1/boards/:id`                            | Soft delete board (Member ke atas).                    |
@@ -337,6 +340,16 @@ Custom field menambahkan informasi bertipe per project tanpa mengubah skema stan
 - Event `custom_field.created`, `custom_field.updated`, `custom_field.deleted`, dan `card.custom_field_changed` dipublikasikan tanpa menyimpan nilai sensitif di log.
 - Halaman web `/projects/:projectId/custom-fields` menyediakan daftar, dialog create/edit, editor opsi, dan konfirmasi hapus. Detail card merender input dinamis; filter board mendukung tipe teks, angka, tanggal, dan select dengan state di URL.
 
+### List dan Kalender
+
+List dan calendar adalah dua tampilan project yang memakai state filter bersama. Filter disimpan di URL, sehingga perpindahan antara kedua tampilan tidak kehilangan konteks.
+
+- `GET /api/v1/projects/:projectId/views/filters` mengembalikan anggota aktif beserta role efektif, label pada board aktif, dan custom field project.
+- `GET /api/v1/projects/:projectId/views/list` menerima `assignee`, `label`, `due`, `custom`, `sort`, `direction`, `limit`, `cursor`, dan `timezone`. Sort yang didukung: `title`, `due_date`, `assignee`, `status`, dan `updated_at`. Hasil memakai cursor opaque dan menyertakan `total`.
+- `GET /api/v1/projects/:projectId/views/calendar` menerima `from`, `to`, `assignee`, `label`, `due`, `custom`, dan `timezone`. Rentang maksimal 366 hari; tanggal dikelompokkan memakai timezone pengguna atau `organizations.timezone`. Card tanpa due date tidak disertakan.
+- Query list dan calendar hanya membaca board/list aktif, tidak pernah lintas organisasi, dan memakai index `(board_id, updated_at)`, `(board_id, title)`, `(board_id, completed_at)`, serta `(board_id, due_date)` untuk filter dan sorting utama.
+- Halaman `/projects/:projectId/views/list` menampilkan tabel responsif dengan sorting, pagination, filter bersama, serta detail card. Halaman `/projects/:projectId/views/calendar` menampilkan grid bulanan desktop dan agenda mobile dengan navigasi bulan dan tombol hari ini. Keduanya dapat dibuka dari halaman project maupun board dan membawa filter aktif.
+
 ### OAuth
 
 Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan state cookie berumur 10 menit.
@@ -352,22 +365,24 @@ Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan 
 
 Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN:
 
-| Route                                | Isi                                                             |
-| ------------------------------------ | --------------------------------------------------------------- |
-| `/login`                             | Login email/password, tombol Google/GitHub, link reset.         |
-| `/register`                          | Registrasi, indikator kekuatan password, notice verifikasi.     |
-| `/forgot-password`                   | Permintaan tautan reset dengan respons generik.                 |
-| `/reset-password?token=...`          | Password baru dan konfirmasi.                                   |
-| `/verify-email?token=...`            | Verifikasi otomatis, state sukses/gagal, kirim ulang.           |
-| `/auth/callback`                     | Menyelesaikan sesi OAuth lalu redirect ke dashboard.            |
-| `/invitations/accept?token=...`      | Detail undangan dan penerimaan untuk akun baru/lama.            |
-| `/team`                              | Manajemen anggota dan undangan (owner/admin).                   |
-| `/projects`                          | Daftar proyek aktif/arsip, favorit, dan pembuatan proyek.       |
-| `/projects/:projectId`               | Board dalam proyek, breadcrumb, favorit, dan pembuatan board.   |
-| `/projects/:projectId/settings`      | Edit project, arsip, favorit, dan override akses anggota.       |
-| `/projects/:projectId/custom-fields` | Kelola custom field, tipe, opsi, dan status wajib.              |
-| `/boards/:boardId`                   | Kanvas board: list, card, drag-and-drop, dan navigasi keyboard. |
-| `/boards/:boardId/settings`          | Edit board, background picker, arsip, dan favorit.              |
+| Route                                 | Isi                                                             |
+| ------------------------------------- | --------------------------------------------------------------- |
+| `/login`                              | Login email/password, tombol Google/GitHub, link reset.         |
+| `/register`                           | Registrasi, indikator kekuatan password, notice verifikasi.     |
+| `/forgot-password`                    | Permintaan tautan reset dengan respons generik.                 |
+| `/reset-password?token=...`           | Password baru dan konfirmasi.                                   |
+| `/verify-email?token=...`             | Verifikasi otomatis, state sukses/gagal, kirim ulang.           |
+| `/auth/callback`                      | Menyelesaikan sesi OAuth lalu redirect ke dashboard.            |
+| `/invitations/accept?token=...`       | Detail undangan dan penerimaan untuk akun baru/lama.            |
+| `/team`                               | Manajemen anggota dan undangan (owner/admin).                   |
+| `/projects`                           | Daftar proyek aktif/arsip, favorit, dan pembuatan proyek.       |
+| `/projects/:projectId`                | Board dalam proyek, breadcrumb, favorit, dan pembuatan board.   |
+| `/projects/:projectId/settings`       | Edit project, arsip, favorit, dan override akses anggota.       |
+| `/projects/:projectId/custom-fields`  | Kelola custom field, tipe, opsi, dan status wajib.              |
+| `/projects/:projectId/views/list`     | Daftar card project dengan sorting dan filter bersama.          |
+| `/projects/:projectId/views/calendar` | Kalender bulanan dan agenda mobile dengan filter bersama.       |
+| `/boards/:boardId`                    | Kanvas board: list, card, drag-and-drop, dan navigasi keyboard. |
+| `/boards/:boardId/settings`           | Edit board, background picker, arsip, dan favorit.              |
 
 - Access token disimpan di memori (bukan localStorage); refresh memakai cookie httpOnly dan otomatis dicoba saat halaman auth dibuka.
 - `kad_csrf` dibaca dari cookie atau dari respons login/refresh lalu dikirim sebagai `X-CSRF-Token`.

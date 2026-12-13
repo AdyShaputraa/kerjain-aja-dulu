@@ -431,6 +431,10 @@ model Card {
   @@index([boardId, parentCardId])
   @@index([sprintId])
   @@index([boardId, sprintId])
+  @@index([boardId, updatedAt])
+  @@index([boardId, title])
+  @@index([boardId, completedAt])
+  @@index([boardId, dueDate])
   @@map("cards")
 }
 

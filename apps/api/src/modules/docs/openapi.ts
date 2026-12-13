@@ -170,6 +170,13 @@ import {
   userProfileResponseSchema,
   userProfileSchema,
 } from "../../lib/contracts/users.js";
+import {
+  viewCalendarQuerySchema,
+  viewCalendarResponseSchema,
+  viewFilterMetadataResponseSchema,
+  viewListQuerySchema,
+  viewListResponseSchema,
+} from "../../lib/contracts/views.js";
 import { z } from "../../lib/zod.js";
 
 import {
@@ -342,6 +349,12 @@ const customFieldValueResponse = registry.register(
   "CustomFieldValueResponse",
   customFieldValueResponseSchema,
 );
+const viewFilterMetadataResponse = registry.register(
+  "ViewFilterMetadataResponse",
+  viewFilterMetadataResponseSchema,
+);
+const viewListResponse = registry.register("ViewListResponse", viewListResponseSchema);
+const viewCalendarResponse = registry.register("ViewCalendarResponse", viewCalendarResponseSchema);
 registry.register("Sprint", sprintSchema);
 const sprintResponse = registry.register("SprintResponse", sprintResponseSchema);
 const sprintCollectionResponse = registry.register(
@@ -4888,6 +4901,115 @@ registry.registerPath({
     },
     404: {
       description: "The card or field was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/views/filters",
+  tags: ["Views"],
+  summary: "Read shared view filter metadata",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Returns active project members with effective roles, labels, and custom fields used by the list and calendar views. Every project viewer can read it.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Filter options for the project views.",
+      content: {
+        "application/json": { schema: viewFilterMetadataResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/views/list",
+  tags: ["Views"],
+  summary: "List project cards with shared filters and sorting",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Returns active cards across non-archived boards in the project. Supports assignee, label, due date, and custom field filters, sorting by title, due date, assignee, status, or updated time, and opaque cursor pagination.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+    query: viewListQuerySchema,
+  },
+  responses: {
+    200: {
+      description: "A page of matching cards.",
+      content: {
+        "application/json": { schema: viewListResponse },
+      },
+    },
+    400: {
+      description: "A filter, sort, cursor, or timezone is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/views/calendar",
+  tags: ["Views"],
+  summary: "Read project cards grouped by due date",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Returns active cards with a due date inside the inclusive from/to range, grouped per calendar day in the requested timezone. The range may not exceed 366 days. Cards without a due date are excluded.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+    query: viewCalendarQuerySchema,
+  },
+  responses: {
+    200: {
+      description: "Calendar days and their cards.",
+      content: {
+        "application/json": { schema: viewCalendarResponse },
+      },
+    },
+    400: {
+      description: "The date range, filter, or timezone is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
       content: problemContent,
     },
     500: {
