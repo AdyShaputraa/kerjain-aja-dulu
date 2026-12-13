@@ -9,7 +9,9 @@ import { createRequestLogger } from "./middleware/request-logger.js";
 import { startActivityConsumer } from "./modules/activities/activity.consumer.js";
 import { createActivityRouter } from "./modules/activities/activity.routes.js";
 import { createAttachmentRouter } from "./modules/attachments/attachment.routes.js";
+import { createAuditRouter } from "./modules/audit/audit.routes.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
+import { createAutomationRouter } from "./modules/automation/automation.routes.js";
 import { createBacklogRouter } from "./modules/backlog/backlog.routes.js";
 import { createBoardRouter } from "./modules/boards/board.routes.js";
 import { createCardRouter } from "./modules/cards/card.routes.js";
@@ -24,13 +26,16 @@ import { createListRouter } from "./modules/lists/list.routes.js";
 import { createMembershipRouter } from "./modules/memberships/membership.routes.js";
 import { createNotificationRouter } from "./modules/notifications/notification.routes.js";
 import { createOrganizationRouter } from "./modules/organizations/organization.routes.js";
+import { createPrivacyRouter } from "./modules/privacy/privacy.routes.js";
 import { createProjectAccessRouter } from "./modules/project-access/project-access.routes.js";
 import { createProjectRouter } from "./modules/projects/project.routes.js";
 import { createRealtimeRouter } from "./modules/realtime/realtime.routes.js";
+import { createReportsRouter } from "./modules/reports/reports.routes.js";
 import { createSearchRouter } from "./modules/search/search.routes.js";
 import { createSprintRouter } from "./modules/sprints/sprint.routes.js";
 import { createSubtaskRouter } from "./modules/subtasks/subtask.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
+import { createTwoFactorRouter } from "./modules/two-factor/two-factor.routes.js";
 import { createUserRouter } from "./modules/users/user.routes.js";
 import { createViewRouter } from "./modules/views/view.routes.js";
 
@@ -106,6 +111,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       rateLimiters: options.rateLimiters,
     }),
   );
+  app.use("/api/v1/auth", createTwoFactorRouter());
   app.use("/api/v1/organizations", createOrganizationRouter());
   app.use("/api/v1/organizations", createMembershipRouter());
   app.use("/api/v1", createInvitationRouter({ mailer: options.mailer, logger }));
@@ -126,6 +132,10 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1", createSearchRouter());
   app.use("/api/v1", createUserRouter());
   app.use("/api/v1", createViewRouter());
+  app.use("/api/v1", createReportsRouter());
+  app.use("/api/v1", createAutomationRouter());
+  app.use("/api/v1", createAuditRouter());
+  app.use("/api/v1", createPrivacyRouter());
   app.use("/api/v1/projects", createProjectAccessRouter());
   app.use("/api/v1/projects", createProjectRouter());
   app.use(notFoundHandler);

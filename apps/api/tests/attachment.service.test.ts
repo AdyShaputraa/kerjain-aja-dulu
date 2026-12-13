@@ -94,6 +94,7 @@ function createStorage(overrides: Partial<ObjectStorage> = {}): ObjectStorage {
       expiresAt: new Date("2026-01-01T00:10:00Z"),
     })),
     headObject: vi.fn(async () => ({ contentLength: 1024, contentType: "application/pdf" })),
+    putObject: vi.fn(async () => undefined),
     deleteObject: vi.fn(async () => undefined),
     ...overrides,
   };

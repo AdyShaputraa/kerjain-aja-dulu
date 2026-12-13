@@ -6,10 +6,14 @@ import { useState } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { PasswordField } from "@/components/auth/password-field";
+import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
 import { useRedirectIfAuthenticated } from "@/components/auth/use-redirect-if-authenticated";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link, useRouter } from "@/i18n/navigation";
+import { ApiError } from "@/lib/api/client";
+import { cancelAccountDeletionWithCredentials } from "@/lib/api/privacy";
+import { isTwoFactorRequired } from "@/lib/api/two-factor";
 import { authErrorMessage } from "@/lib/auth/errors";
 import { login } from "@/lib/auth/session";
 import { safeNextPath } from "@/lib/navigation";
@@ -26,6 +30,10 @@ function LoginForm({ nextPath }: LoginFormProps = {}) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [deletionPending, setDeletionPending] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [status, setStatus] = useState("");
 
   useRedirectIfAuthenticated(redirectTo);
 
@@ -44,14 +52,63 @@ function LoginForm({ nextPath }: LoginFormProps = {}) {
 
     setSubmitting(true);
     setError(null);
+    setDeletionPending(false);
 
     try {
       await login(email.trim(), password);
       router.replace(redirectTo);
     } catch (cause) {
+      if (isTwoFactorRequired(cause)) {
+        setChallengeToken(cause.challengeToken);
+        setSubmitting(false);
+
+        return;
+      }
+
+      if (cause instanceof ApiError && cause.problem.code === "ACCOUNT_DELETION_PENDING") {
+        setDeletionPending(true);
+      }
+
       setError(authErrorMessage(cause, t));
       setSubmitting(false);
     }
+  }
+
+  async function handleCancelDeletion(): Promise<void> {
+    if (cancelling) {
+      return;
+    }
+
+    setCancelling(true);
+    setError(null);
+
+    try {
+      await cancelAccountDeletionWithCredentials({
+        email: email.trim(),
+        password,
+      });
+      setDeletionPending(false);
+      setStatus(t("login.deletionCancelled"));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("errors.generic"));
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  if (challengeToken) {
+    return (
+      <section className="rounded-lg border border-border bg-card p-6 shadow-soft">
+        <TwoFactorChallenge
+          challengeToken={challengeToken}
+          onSuccess={() => router.replace(redirectTo)}
+          onCancel={() => {
+            setChallengeToken(null);
+            setError(null);
+          }}
+        />
+      </section>
+    );
   }
 
   return (
@@ -63,6 +120,22 @@ function LoginForm({ nextPath }: LoginFormProps = {}) {
 
       <div className="mt-5 space-y-4">
         {error ? <FormAlert message={error} /> : null}
+        {deletionPending ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={cancelling}
+            onClick={() => void handleCancelDeletion()}
+          >
+            {cancelling ? t("login.cancellingDeletion") : t("login.cancelDeletion")}
+          </Button>
+        ) : null}
+        {status ? (
+          <p role="status" className="text-sm text-success">
+            {status}
+          </p>
+        ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div className="space-y-2">

@@ -53,6 +53,23 @@ export const DOMAIN_EVENT_NAMES = [
   "custom_field.created",
   "custom_field.updated",
   "custom_field.deleted",
+  "automation_rule.created",
+  "automation_rule.updated",
+  "automation_rule.deleted",
+  "automation.triggered",
+  "automation.job_enqueued",
+  "auth.2fa.enabled",
+  "auth.2fa.disabled",
+  "auth.2fa.challenge_failed",
+  "audit.recorded",
+  "privacy.export_requested",
+  "privacy.export_ready",
+  "privacy.export_failed",
+  "privacy.deletion_requested",
+  "privacy.deletion_cancelled",
+  "privacy.account_deleted",
+  "privacy.retention_updated",
+  "privacy.cleanup_completed",
 ] as const;
 
 export type DomainEventName = (typeof DOMAIN_EVENT_NAMES)[number];

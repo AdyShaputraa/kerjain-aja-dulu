@@ -52,6 +52,7 @@ export interface AuthServiceDeps {
   appUrl: string;
   accessTokens: AccessTokenService;
   oauthClients?: OAuthClients;
+  twoFactor?: TwoFactorGate;
   refreshTokenTtlMs?: number;
   now?: () => Date;
   generateToken?: () => string;
@@ -77,11 +78,24 @@ export interface LoginUser {
   timezone: string;
 }
 
-export interface LoginResult {
+export interface AuthenticatedLoginResult {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
   user: LoginUser;
+}
+
+export interface TwoFactorRequiredResult {
+  twoFactorRequired: true;
+  challengeToken: string;
+  expiresAt: string;
+}
+
+export type LoginResult = AuthenticatedLoginResult | TwoFactorRequiredResult;
+
+export interface TwoFactorGate {
+  isEnabled(userId: string): Promise<boolean>;
+  createChallenge(userId: string): Promise<{ challengeToken: string; expiresAt: Date }>;
 }
 
 export interface MeUser extends LoginUser {
@@ -129,6 +143,7 @@ export interface AuthService {
   verifyEmail(input: VerifyEmailRequest): Promise<VerifyEmailResult>;
   resendVerification(input: ResendVerificationRequest): Promise<ResendVerificationResult>;
   login(input: LoginRequest): Promise<LoginResult>;
+  completeTwoFactorLogin(userId: string): Promise<AuthenticatedLoginResult>;
   me(accessToken: string): Promise<MeResult>;
   refresh(refreshToken: string | undefined): Promise<RefreshResult>;
   logout(refreshToken: string | undefined): Promise<void>;
@@ -366,12 +381,26 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       const passwordHash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
       const passwordMatches = await verifyPassword(passwordHash, input.password);
 
-      if (!user || user.passwordHash === null || user.deletedAt !== null || !passwordMatches) {
+      if (!user || user.passwordHash === null || !passwordMatches) {
         logger.info({ event: "auth.login.failed", reason: "invalid_credentials" }, "Auth event");
 
         throw new AppError(401, "Unauthorized", "Invalid email or password.", {
           code: "INVALID_CREDENTIALS",
         });
+      }
+
+      if (user.deletedAt !== null) {
+        logger.info(
+          { event: "auth.login.failed", reason: "account_deletion_pending", userId: user.id },
+          "Auth event",
+        );
+
+        throw new AppError(
+          403,
+          "Forbidden",
+          "This account is pending deletion. You can cancel the deletion within the grace period.",
+          { code: "ACCOUNT_DELETION_PENDING" },
+        );
       }
 
       if (user.emailVerifiedAt === null) {
@@ -383,6 +412,18 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         throw new AppError(403, "Forbidden", "Verify your email before signing in.", {
           code: "EMAIL_NOT_VERIFIED",
         });
+      }
+
+      if (deps.twoFactor && (await deps.twoFactor.isEnabled(user.id))) {
+        const challenge = await deps.twoFactor.createChallenge(user.id);
+
+        logger.info({ event: "auth.login.two_factor_required", userId: user.id }, "Auth event");
+
+        return {
+          twoFactorRequired: true,
+          challengeToken: challenge.challengeToken,
+          expiresAt: challenge.expiresAt.toISOString(),
+        };
       }
 
       const session = await issueSession(user.id);
@@ -397,6 +438,32 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
           name: user.name,
           locale: user.locale,
           timezone: user.timezone,
+        },
+      };
+    },
+
+    async completeTwoFactorLogin(userId) {
+      const record = await repository.findMe(userId);
+
+      if (!record || record.user.deletedAt !== null || record.user.emailVerifiedAt === null) {
+        throw unauthenticatedError();
+      }
+
+      const session = await issueSession(record.user.id);
+
+      logger.info(
+        { event: "auth.login.succeeded", userId: record.user.id, method: "2fa" },
+        "Auth event",
+      );
+
+      return {
+        ...session,
+        user: {
+          id: record.user.id,
+          email: record.user.email,
+          name: record.user.name,
+          locale: record.user.locale,
+          timezone: record.user.timezone,
         },
       };
     },

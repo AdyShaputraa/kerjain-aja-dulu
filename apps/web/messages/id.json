@@ -10,7 +10,8 @@
       "dashboard": "Dashboard",
       "projects": "Proyek",
       "team": "Tim",
-      "settings": "Pengaturan"
+      "settings": "Pengaturan",
+      "reports": "Laporan"
     },
     "navLabel": "Navigasi utama",
     "navLabelMobile": "Navigasi utama mobile",
@@ -208,7 +209,9 @@
     "sprints": "Sprint",
     "customFields": "Custom field",
     "listView": "Daftar",
-    "calendarView": "Kalender"
+    "calendarView": "Kalender",
+    "automation": "Otomasi",
+    "reports": "Laporan"
   },
   "BoardPage": {
     "metaTitle": "Board",
@@ -299,7 +302,10 @@
       "profile": "Profil",
       "preferences": "Preferensi",
       "notifications": "Notifikasi",
-      "organization": "Organisasi"
+      "organization": "Organisasi",
+      "security": "Keamanan",
+      "privacy": "Privasi",
+      "audit": "Audit log"
     },
     "loading": "Memuat pengaturan",
     "locales": {
@@ -397,7 +403,10 @@
       "profile": "Pengaturan profil",
       "preferences": "Preferensi",
       "notifications": "Pengaturan notifikasi",
-      "organization": "Pengaturan organisasi"
+      "organization": "Pengaturan organisasi",
+      "security": "Pengaturan keamanan",
+      "privacy": "Pengaturan privasi",
+      "audit": "Audit log"
     }
   },
   "BoardFilters": {
@@ -602,7 +611,10 @@
       "register": "Daftar",
       "or": "atau lanjutkan dengan",
       "google": "Google",
-      "github": "GitHub"
+      "github": "GitHub",
+      "cancelDeletion": "Batalkan penghapusan akun",
+      "cancellingDeletion": "Membatalkan penghapusan…",
+      "deletionCancelled": "Penghapusan akun dibatalkan. Silakan masuk lagi."
     },
     "register": {
       "title": "Buat akun",
@@ -681,7 +693,8 @@
       "INVALID_CSRF_TOKEN": "Sesi keamanan tidak valid. Muat ulang halaman.",
       "UNAUTHENTICATED": "Kamu perlu masuk terlebih dahulu.",
       "OAUTH_NOT_CONFIGURED": "Provider login ini belum dikonfigurasi.",
-      "INVALID_OAUTH_STATE": "Sesi OAuth tidak valid. Coba lagi."
+      "INVALID_OAUTH_STATE": "Sesi OAuth tidak valid. Coba lagi.",
+      "ACCOUNT_DELETION_PENDING": "Akun ini menunggu penghapusan. Batalkan penghapusan untuk bisa masuk lagi."
     },
     "meta": {
       "login": "Masuk",
@@ -690,6 +703,18 @@
       "reset": "Reset password",
       "verify": "Verifikasi email",
       "callback": "Menyelesaikan login"
+    },
+    "twoFactor": {
+      "title": "Verifikasi dua faktor",
+      "subtitle": "Masukkan kode dari aplikasi authenticator untuk menyelesaikan login.",
+      "code": "Kode autentikasi",
+      "recoveryCode": "Kode recovery",
+      "hint": "Kode berganti setiap 30 detik.",
+      "submit": "Verifikasi dan masuk",
+      "submitting": "Memverifikasi…",
+      "useRecoveryCode": "Pakai kode recovery",
+      "useCode": "Pakai kode authenticator",
+      "back": "Kembali ke login"
     }
   },
   "Team": {
@@ -1511,5 +1536,337 @@
     "notFoundDescription": "Project ini tidak ada atau bukan milik organisasi yang aktif.",
     "errorTitle": "Gagal memuat tampilan kalender",
     "errorDescription": "Periksa koneksi lalu coba lagi."
+  },
+  "Reports": {
+    "meta": {
+      "title": "Laporan"
+    },
+    "eyebrow": "Wawasan",
+    "title": "Laporan",
+    "description": "Pantau kesehatan project lewat ringkasan, beban kerja, burndown, dan throughput sprint.",
+    "loading": "Memuat laporan",
+    "errorTitle": "Laporan gagal dimuat",
+    "errorDescription": "Permintaan metrik gagal. Periksa koneksi lalu coba lagi.",
+    "retry": "Coba lagi",
+    "emptyTitle": "Belum ada data laporan",
+    "emptyDescription": "Buat card dan selesaikan sprint untuk mengisi metrik ini.",
+    "noProjectsTitle": "Belum ada project",
+    "noProjectsDescription": "Buat project sebelum membuka laporannya.",
+    "openProjects": "Buka project",
+    "openProject": "Buka project",
+    "summary": {
+      "cards": "Card",
+      "completed": "Selesai",
+      "overdue": "Lewat tenggat",
+      "unassigned": "Tanpa assignee"
+    },
+    "filters": {
+      "project": "Project",
+      "selectProject": "Pilih project",
+      "sprint": "Sprint",
+      "allSprints": "Sprint aktif atau terbaru",
+      "from": "Dari",
+      "to": "Sampai"
+    },
+    "workload": {
+      "title": "Beban kerja anggota",
+      "description": "Card yang di-assign per anggota aktif pada rentang terpilih.",
+      "empty": "Tidak ada card yang di-assign pada rentang ini.",
+      "assigned": "{assigned} card · {completed} selesai · {overdue} lewat tenggat",
+      "barLabel": "{name} punya {assigned} card",
+      "tableCaption": "Beban kerja per anggota",
+      "member": "Anggota",
+      "assignedHeader": "Di-assign",
+      "completedHeader": "Selesai",
+      "overdueHeader": "Lewat tenggat",
+      "unassigned": "{count} card tanpa assignee"
+    },
+    "burndown": {
+      "title": "Burndown",
+      "description": "{remaining} card tersisa pada titik terakhir.",
+      "empty": "Mulai sprint dan catat snapshot untuk melihat burndown.",
+      "chartLabel": "Burndown dari {from} sampai {to}",
+      "chartDescription": "Sisa card per hari. Hari proyeksi masih perkiraan.",
+      "tableCaption": "Data burndown",
+      "date": "Tanggal",
+      "remaining": "Sisa",
+      "completed": "Selesai",
+      "total": "Total"
+    },
+    "throughput": {
+      "title": "Throughput",
+      "description": "Card selesai per sprint yang sudah selesai.",
+      "empty": "Selesaikan sprint untuk melihat throughput.",
+      "chartLabel": "Throughput untuk {count} sprint",
+      "tableCaption": "Throughput per sprint",
+      "sprint": "Sprint",
+      "completedHeader": "Selesai",
+      "totalHeader": "Total"
+    },
+    "metrics": {
+      "byList": "Card per list",
+      "byAssignee": "Card per assignee",
+      "empty": "Belum ada card untuk ditampilkan.",
+      "list": "List",
+      "member": "Anggota",
+      "cards": "Card",
+      "completed": "Selesai"
+    }
+  },
+  "Automation": {
+    "meta": {
+      "title": "Otomasi"
+    },
+    "breadcrumbProjects": "Proyek",
+    "breadcrumbLabel": "Breadcrumb",
+    "eyebrow": "Otomasi",
+    "title": "Aturan otomasi",
+    "description": "Jalankan aksi aman secara otomatis saat card berpindah list.",
+    "readOnly": "Hanya admin project yang dapat mengelola aturan otomasi.",
+    "newRule": "Aturan baru",
+    "loading": "Memuat aturan otomasi",
+    "errorTitle": "Otomasi gagal dimuat",
+    "errorDescription": "Permintaan aturan gagal. Periksa koneksi lalu coba lagi.",
+    "optionsErrorTitle": "Opsi otomasi gagal dimuat",
+    "optionsErrorDescription": "List, label, atau anggota tidak tersedia.",
+    "retry": "Coba lagi",
+    "emptyTitle": "Belum ada aturan otomasi",
+    "emptyDescription": "Buat aturan untuk assign, label, atau notifikasi saat card berpindah.",
+    "created": "Aturan otomasi dibuat.",
+    "updated": "Aturan otomasi diperbarui.",
+    "deleted": "Aturan otomasi dihapus.",
+    "enabledMessage": "Aturan otomasi diaktifkan.",
+    "disabledMessage": "Aturan otomasi dinonaktifkan.",
+    "trigger": "Saat card berpindah ke list {listId}",
+    "actions": "Aksi: {actions}",
+    "viewRuns": "Lihat eksekusi {name}",
+    "runLog": "Log eksekusi",
+    "enable": "Aktifkan",
+    "disable": "Nonaktifkan",
+    "edit": "Ubah",
+    "delete": "Hapus",
+    "save": "Simpan aturan",
+    "saving": "Menyimpan…",
+    "cancel": "Batal",
+    "deleting": "Menghapus…",
+    "deleteTitle": "Hapus aturan ini?",
+    "deleteDescription": "{name} tidak akan berjalan lagi. Log eksekusi tetap disimpan.",
+    "status": {
+      "enabled": "Aktif",
+      "disabled": "Nonaktif",
+      "success": "Berhasil",
+      "failed": "Gagal",
+      "all": "Semua"
+    },
+    "builder": {
+      "createTitle": "Buat aturan otomasi",
+      "editTitle": "Ubah aturan otomasi",
+      "description": "Pilih kapan aturan berjalan dan aksi yang dijalankan.",
+      "name": "Nama aturan",
+      "fromList": "Dari list",
+      "anyList": "List mana pun",
+      "toList": "Ke list",
+      "selectList": "Pilih list",
+      "actions": "Aksi",
+      "actionType": "Aksi",
+      "addAction": "Tambah aksi",
+      "removeAction": "Hapus aksi",
+      "member": "Anggota",
+      "selectMember": "Pilih anggota",
+      "label": "Label",
+      "selectLabel": "Pilih label",
+      "notificationTitle": "Judul notifikasi",
+      "notificationBody": "Isi notifikasi",
+      "enabled": "Aturan aktif"
+    },
+    "actionTypes": {
+      "set_assignee": "Assign anggota",
+      "add_label": "Tambah label",
+      "remove_label": "Hapus label",
+      "send_notification": "Kirim notifikasi"
+    },
+    "errors": {
+      "generic": "Terjadi kesalahan. Coba lagi.",
+      "nameRequired": "Masukkan nama aturan.",
+      "toListRequired": "Pilih list tujuan.",
+      "sameList": "List asal dan tujuan harus berbeda.",
+      "targetRequired": "Pilih anggota atau label untuk setiap aksi."
+    },
+    "runLogTitle": "Log eksekusi · {name}",
+    "runLogDescription": "Setiap eksekusi dicatat beserta hasil aksinya.",
+    "runStatus": "Status",
+    "runLoading": "Memuat log eksekusi",
+    "runErrorTitle": "Log eksekusi gagal dimuat",
+    "runErrorDescription": "Permintaan log eksekusi gagal.",
+    "runEmptyTitle": "Belum ada eksekusi",
+    "runEmptyDescription": "Pindahkan card yang cocok untuk melihat eksekusi di sini.",
+    "runTable": {
+      "status": "Status",
+      "card": "Card",
+      "finished": "Selesai",
+      "detail": "Detail"
+    },
+    "loadMore": "Muat lagi"
+  },
+  "Security": {
+    "meta": {
+      "title": "Pengaturan keamanan"
+    },
+    "title": "Autentikasi dua faktor",
+    "description": "Lindungi akun dengan kode sekali pakai berbasis waktu dari aplikasi authenticator.",
+    "loading": "Memuat pengaturan keamanan",
+    "errorTitle": "Pengaturan keamanan gagal dimuat",
+    "errorDescription": "Permintaan status dua faktor gagal. Coba lagi.",
+    "retry": "Coba lagi",
+    "emptyTitle": "Masuk untuk mengelola keamanan",
+    "emptyDescription": "Sesi aktif diperlukan untuk mengubah pengaturan dua faktor.",
+    "active": "Aktif",
+    "statusEnabled": "Autentikasi dua faktor aktif",
+    "recoveryRemaining": "{count} kode recovery tersisa",
+    "regenerateLabel": "Konfirmasi dengan kode saat ini untuk membuat ulang kode recovery",
+    "regenerate": "Buat ulang kode",
+    "disable": "Nonaktifkan dua faktor",
+    "disableTitle": "Nonaktifkan autentikasi dua faktor?",
+    "disableDescription": "Konfirmasi dengan password atau kode authenticator saat ini.",
+    "disablePassword": "Password",
+    "disableCode": "Kode authenticator",
+    "enable": "Aktifkan dua faktor",
+    "notEnabled": "Autentikasi dua faktor belum aktif untuk akun ini.",
+    "working": "Memproses…",
+    "cancel": "Batal",
+    "enabledMessage": "Autentikasi dua faktor diaktifkan.",
+    "disabledMessage": "Autentikasi dua faktor dinonaktifkan.",
+    "recoveryCodes": {
+      "title": "Simpan kode recovery",
+      "description": "Setiap kode hanya bisa dipakai sekali. Simpan di tempat aman dan offline.",
+      "copy": "Salin kode",
+      "copied": "Kode recovery disalin.",
+      "regenerated": "Kode recovery dibuat ulang. Kode lama tidak berlaku lagi."
+    },
+    "enrollment": {
+      "title": "Pindai kode QR",
+      "description": "Tambahkan akun ke aplikasi authenticator, lalu masukkan kode yang muncul.",
+      "qrAlt": "Kode QR untuk pendaftaran authenticator",
+      "secretLabel": "Secret untuk input manual",
+      "codeLabel": "Kode authenticator",
+      "verify": "Verifikasi dan aktifkan"
+    },
+    "errors": {
+      "generic": "Permintaan keamanan gagal. Coba lagi.",
+      "invalidCode": "Kode tidak valid atau sudah kedaluwarsa.",
+      "invalidConfirmation": "Konfirmasi dengan password atau kode yang valid."
+    }
+  },
+  "Audit": {
+    "meta": {
+      "title": "Audit log"
+    },
+    "title": "Audit log",
+    "description": "Aksi sensitif di organisasi ini, terbaru lebih dulu. Hanya owner dan admin.",
+    "loading": "Memuat audit log",
+    "errorTitle": "Audit log gagal dimuat",
+    "errorDescription": "Permintaan audit gagal. Periksa filter lalu coba lagi.",
+    "retry": "Coba lagi",
+    "forbiddenTitle": "Audit log dibatasi",
+    "forbiddenDescription": "Hanya owner dan admin organisasi yang dapat membaca audit log.",
+    "emptyTitle": "Belum ada entri audit",
+    "emptyDescription": "Aksi sensitif akan muncul di sini setelah terjadi.",
+    "loadMore": "Muat lagi",
+    "filters": {
+      "actor": "Aktor",
+      "allActors": "Semua aktor",
+      "action": "Aksi",
+      "allActions": "Semua aksi",
+      "from": "Dari",
+      "to": "Sampai"
+    },
+    "table": {
+      "time": "Waktu",
+      "actor": "Aktor",
+      "action": "Aksi",
+      "entity": "Entitas",
+      "detail": "Detail",
+      "systemActor": "Sistem",
+      "view": "Lihat",
+      "openDetail": "Lihat detail {action}"
+    },
+    "detail": {
+      "title": "Entri audit",
+      "actor": "Aktor",
+      "entity": "Entitas",
+      "ip": "Alamat IP",
+      "userAgent": "User agent",
+      "metadata": "Metadata"
+    }
+  },
+  "Privacy": {
+    "meta": {
+      "title": "Pengaturan privasi"
+    },
+    "title": "Privasi",
+    "description": "Ekspor data pribadi, tinjau retensi, dan hapus akun.",
+    "loading": "Memuat pengaturan privasi",
+    "emptyTitle": "Masuk untuk mengelola privasi",
+    "emptyDescription": "Sesi aktif diperlukan.",
+    "working": "Memproses…",
+    "saving": "Menyimpan…",
+    "retry": "Coba lagi",
+    "docsLink": "Baca dokumen penanganan data",
+    "errors": {
+      "generic": "Permintaan privasi gagal. Coba lagi."
+    },
+    "export": {
+      "title": "Ekspor data kamu",
+      "description": "Minta arsip JSON berisi profil, card, komentar, dan notifikasi kamu.",
+      "request": "Minta ekspor",
+      "requesting": "Meminta…",
+      "loading": "Memuat ekspor",
+      "errorTitle": "Ekspor gagal dimuat",
+      "errorDescription": "Permintaan ekspor gagal. Coba lagi.",
+      "emptyTitle": "Belum ada permintaan ekspor",
+      "emptyDescription": "Riwayat ekspor kamu akan muncul di sini.",
+      "created": "Diminta {date}",
+      "expires": "Unduh sebelum {date}",
+      "download": "Unduh",
+      "status": {
+        "queued": "Dalam antrean",
+        "processing": "Diproses",
+        "ready": "Siap",
+        "failed": "Gagal"
+      }
+    },
+    "delete": {
+      "sectionTitle": "Hapus akun",
+      "sectionDescription": "Nonaktifkan akun, anonimkan profil setelah masa tenggang, dan cabut akses.",
+      "open": "Hapus akun saya",
+      "title": "Hapus akun",
+      "description": "Permintaan ini punya masa tenggang 30 hari.",
+      "consequences": "Kamu akan keluar, profil dianonimkan setelah masa tenggang berakhir, dan referensi yang kamu buat tidak lagi menampilkan nama atau email kamu.",
+      "confirmLabel": "Ketik {word} untuk konfirmasi",
+      "confirmWord": "HAPUS",
+      "confirmError": "Ketik kata konfirmasi dengan tepat.",
+      "confirmRequired": "Masukkan password atau kode 2FA yang valid.",
+      "password": "Password",
+      "code": "Kode 2FA",
+      "reason": "Alasan (opsional)",
+      "submit": "Minta penghapusan",
+      "pending": "Meminta…",
+      "cancel": "Batalkan penghapusan",
+      "pendingTitle": "Penghapusan akun menunggu",
+      "pendingDescription": "Akun akan dianonimkan pada {date}. Kamu masih bisa membatalkan."
+    },
+    "retention": {
+      "title": "Retensi data",
+      "description": "Atur berapa lama activity, notifikasi, dan file ekspor disimpan. Cleanup berjalan harian.",
+      "memberDescription": "Hanya owner organisasi yang dapat mengubah pengaturan retensi.",
+      "loading": "Memuat pengaturan retensi",
+      "errorTitle": "Pengaturan retensi gagal dimuat",
+      "errorDescription": "Permintaan retensi gagal. Coba lagi.",
+      "activityDays": "Activity (hari)",
+      "notificationDays": "Notifikasi (hari)",
+      "exportHours": "Ekspor (jam)",
+      "save": "Simpan retensi"
+    },
+    "cancel": "Batal"
   }
 }

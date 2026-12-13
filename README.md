@@ -10,6 +10,8 @@ Open-source project and task management for internal teams: Trello-like simplici
 - [Panduan developer](docs/developer-guide.md): arsitektur, environment, testing, dan kontribusi.
 - [Architecture Decision Records](docs/adr/README.md): keputusan monorepo, modular monolith, fractional indexing, auth, realtime, dan database.
 - [Review keamanan ASVS Level 2](docs/security/asvs-level-2-review.md): temuan, perbaikan, dan risiko yang diterima.
+- [Pemulihan 2FA dan lockout](docs/security/two-factor-recovery.md): enrollment, recovery code, dan batas percobaan.
+- [Penanganan data pribadi](docs/privacy/data-handling.md): ekspor data, penghapusan akun, dan retensi.
 
 ## Quickstart
 
@@ -325,6 +327,52 @@ Sprint adalah wadah perencanaan per project, sedangkan backlog menyimpan card ya
 - `POST /api/v1/cards/:cardId/sprint`, `POST /api/v1/cards/:cardId/backlog`, dan `POST /api/v1/cards/:cardId/backlog/move` memindahkan card serta mengubah urutan backlog. Rank dialokasikan di bawah row lock project sehingga dua request tidak mendapat rank yang sama. Subtask tidak dapat masuk sprint/backlog.
 - Event `sprint.created`, `sprint.updated`, `sprint.deleted`, `sprint.started`, `sprint.completed`, `card.sprint_changed`, dan `card.backlog_reordered` dicatat ke activity, notifikasi, dan realtime.
 - Halaman web `/projects/:projectId/sprints` menyediakan header sprint, board sprint, panel backlog, dialog create/edit/start/complete, serta pilihan carry-over.
+
+### Reports
+
+Modul `reports` menyediakan ringkasan project, beban kerja, burndown, dan throughput. Semua query di-scope organisasi dan memakai role efektif project.
+
+- `GET /api/v1/projects/:projectId/reports/summary?from=&to=` mengembalikan total card, selesai, lewat tenggat, tanpa assignee, serta agregasi per list, tipe, dan assignee. Subtask dan card terhapus tidak dihitung.
+- `GET /api/v1/projects/:projectId/reports/workload?from=&to=` mengembalikan beban per anggota beserta jumlah selesai, lewat tenggat, dan tipe card.
+- `GET /api/v1/projects/:projectId/reports/burndown?sprintId=` membangun titik harian dari `sprint_snapshots`; hari tanpa snapshot ditandai `projected`. `Card.completed_at` menjadi sumber card selesai.
+- `GET /api/v1/projects/:projectId/reports/throughput` menghitung card selesai per sprint yang sudah selesai.
+- Snapshot harian di-upsert oleh BullMQ repeatable job setiap jam, sehingga setiap timezone organisasi mendapat titik untuk hari lokalnya tanpa menunggu tengah malam UTC. Sprint start/complete juga menulis snapshot agar baseline langsung tersedia.
+- Respons metrik di-cache singkat (15 detik) dan invalidasi mengikuti event `card.*`/`sprint.*`.
+- Halaman web `/reports` menyediakan filter project, sprint, dan rentang tanggal di URL, kartu ringkasan, chart workload/burndown/throughput, tabel metrik, serta state loading/empty/error. Chart menyertakan tabel alternatif untuk screen reader.
+
+### Automation
+
+Automation menjalankan aksi aman saat card berpindah list.
+
+- Model `AutomationRule` menyimpan `trigger_type` (`card.moved`), `trigger_config` (`toListId`, `fromListId` opsional), `actions` jsonb, dan flag `enabled`. Model `AutomationRun` menyimpan status, hasil per aksi, error, dan waktu eksekusi.
+- `GET/POST /api/v1/projects/:projectId/automation-rules`, `PATCH/DELETE /api/v1/automation-rules/:id`, dan `GET /api/v1/automation-rules/:id/runs`.
+- Hanya Owner/Admin project yang dapat membuat, mengubah, menghapus, dan membaca run log. Member dan Viewer hanya membaca daftar aturan.
+- Aksi yang didukung: `set_assignee`, `add_label`, `remove_label`, dan `send_notification`. Target user/label divalidasi ulang saat eksekusi; target yang tidak valid menghasilkan run `failed` dengan pesan jelas.
+- Event `card.moved` dicocokkan dengan rule aktif, lalu job dimasukkan ke BullMQ `automation-runs` dengan idempotency key rule+card+event. Job duplikat tidak dieksekusi dua kali.
+- Executor menulis langsung ke database dan tidak mempublikasikan `card.moved` baru, sehingga perubahan dari automation tidak memicu loop.
+- Run log memakai cursor pagination dan filter status. Retensinya mengikuti job privasi organisasi.
+- Halaman web `/projects/:projectId/automation` menyediakan daftar rule, builder dengan validasi inline, enable/disable, konfirmasi hapus, dan dialog run log.
+
+### 2FA dan Audit Log
+
+- Enrollment TOTP tersedia di `POST /api/v1/auth/2fa/enroll` (secret + otpauth URI + QR), `POST /api/v1/auth/2fa/verify` (mengaktifkan dan menampilkan 10 recovery code sekali), `POST /api/v1/auth/2fa/disable`, dan `POST /api/v1/auth/2fa/recovery-codes/regenerate`. Status dibaca dari `GET /api/v1/auth/2fa/status`.
+- Secret disimpan dengan AES-256-GCM; kunci memakai `TWO_FACTOR_ENCRYPTION_KEY` atau turunan `JWT_REFRESH_SECRET`. Recovery code hanya disimpan sebagai hash dan dihapus saat dipakai.
+- Login akun ber-2FA mengembalikan `202` beserta challenge token 5 menit. `POST /api/v1/auth/2fa/challenge` menerima kode TOTP atau recovery code; 5 percobaan gagal menghasilkan `429`, dan setiap challenge hanya bisa dipakai sekali.
+- `AuditLog` mencatat aksi sensitif: perubahan role, undangan, penghapusan anggota, 2FA, penghapusan project, automation, dan aksi privasi. Metadata disaring dari password/token/secret/kode. Trigger database menolak `UPDATE` sehingga log append-only.
+- `GET /api/v1/audit-logs?actor=&action=&entityType=&from=&to=&cursor=` hanya untuk Owner/Admin, selalu di-scope organisasi, dan membatasi rentang tanggal maksimal 1 tahun.
+- Halaman **Pengaturan → Keamanan** mengelola enrollment, recovery code, dan disable. Halaman **Pengaturan → Audit log** menampilkan filter, tabel, pagination, dan detail metadata. Login web menampilkan challenge 2FA serta opsi recovery code.
+
+Dokumentasi pemulihan: [docs/security/two-factor-recovery.md](docs/security/two-factor-recovery.md).
+
+### Privacy
+
+- `POST /api/v1/privacy/exports` membuat job asynchronous; `GET /api/v1/privacy/exports`, `GET /api/v1/privacy/exports/:id`, dan `GET /api/v1/privacy/exports/:id/download` memantau status serta membuat signed URL 5 menit. File JSON dienkripsi server-side dan kedaluwarsa 24 jam.
+- `POST /api/v1/privacy/account-deletion` meminta penghapusan dengan konfirmasi password/2FA, menolak owner aktif terakhir (`409 LAST_OWNER`), menonaktifkan akun, dan mencabut sesi. Masa tenggang 30 hari; pembatalan tersedia lewat `DELETE` atau `POST /api/v1/privacy/account-deletion/cancel` dengan email+password.
+- Job harian menganonimkan profil setelah masa tenggang: email tombstone, nama/password/token/secret TOTP dihapus, sementara referensi komentar/activity tetap utuh tanpa PII.
+- Owner dapat mengatur retensi activity, notifikasi, dan file export lewat `GET/PATCH /api/v1/organizations/current/retention` (rentang 7–3650 hari, export 1–720 jam). Cleanup berjalan harian dan mencatat jumlah yang dihapus ke audit log.
+- Halaman **Pengaturan → Privasi** menyediakan permintaan export, status/unduhan, pembatalan penghapusan, dialog hapus akun berlapis, dan pengaturan retensi untuk Owner.
+
+Dokumentasi penanganan data: [docs/privacy/data-handling.md](docs/privacy/data-handling.md).
 
 ### Custom Field
 

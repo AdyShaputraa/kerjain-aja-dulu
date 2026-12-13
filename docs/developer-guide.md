@@ -158,6 +158,12 @@ File penting:
 - `apps/api/tests/tenant-isolation.integration.test.ts` — matriks seluruh modul MVP termasuk project, board, list, card, label, komentar, checklist, lampiran, notifikasi, search, dan ETag cache.
 - `apps/api/tests/seed-demo.integration.test.ts` — idempotensi seed, 500 card, reset, guard production.
 - `apps/api/tests/realtime.smoke.integration.test.ts` — 100 koneksi Socket.IO.
+- `apps/api/tests/reports.integration.test.ts` — akurasi summary/workload/burndown/throughput dan filter.
+- `apps/api/tests/automation.integration.test.ts` — CRUD rule, validasi, eksekusi aksi, run log, disabled rule.
+- `apps/api/tests/security.integration.test.ts` — enrollment 2FA, challenge login, recovery code sekali pakai, audit, immutability.
+- `apps/api/tests/privacy.integration.test.ts` — export, pembatasan akses, pembatalan penghapusan, last owner, retention cleanup.
+
+Test unit baru: `reports.service.test.ts`, `automation.service.test.ts`, `two-factor.service.test.ts`, `audit.service.test.ts`, `privacy.service.test.ts`, dan `totp.test.ts`. Test web baru mencakup komponen reports, automation, 2FA challenge, audit, dan privacy.
 
 ### E2E Playwright
 
@@ -193,10 +199,12 @@ Test memakai Vitest + jsdom + Testing Library, termasuk axe untuk pelanggaran cr
 
 `eslint-plugin-boundaries` menegakkan aturan berikut pada `apps/api/src`:
 
-- Modul hanya boleh mengimpor modul sendiri, `src/lib`, `src/middleware`, dan shared kernel `tenancy`.
+- Modul hanya boleh mengimpor modul sendiri, `src/lib`, `src/middleware`, dan shared kernel `tenancy`, `rbac`, serta `audit`.
+- Modul `auth` boleh memakai modul `two-factor` untuk gate login dan challenge.
 - Hanya `*.repository.ts` yang boleh mengimpor Prisma.
 - Service hanya boleh mengimpor repository modulnya sendiri; modul lain lewat service/API publik.
 - `src/lib` hanya bergantung pada `src/lib`; `src/middleware` hanya bergantung pada `src/lib`.
+- Helper lintas modul seperti hash token, verifikasi password, dan TOTP berada di `src/lib` agar tidak memicu dependency silang.
 
 Pelanggaran menggagalkan `pnpm lint`. Test `apps/api/tests/boundaries.test.js` memastikan aturan benar-benar berjalan.
 

@@ -14,6 +14,7 @@ import {
   presignAttachmentRequestSchema,
   presignAttachmentResponseSchema,
 } from "../../lib/contracts/attachments.js";
+import { auditLogListResponseSchema, auditLogQuerySchema } from "../../lib/contracts/audit.js";
 import {
   changePasswordRequestSchema,
   changePasswordResponseSchema,
@@ -32,6 +33,16 @@ import {
   verifyEmailRequestSchema,
   verifyEmailResponseSchema,
 } from "../../lib/contracts/auth.js";
+import {
+  automationProjectParamsSchema,
+  automationRuleListResponseSchema,
+  automationRuleParamsSchema,
+  automationRuleResponseSchema,
+  automationRunListResponseSchema,
+  automationRunQuerySchema,
+  createAutomationRuleRequestSchema,
+  updateAutomationRuleRequestSchema,
+} from "../../lib/contracts/automation.js";
 import {
   assignCardSprintRequestSchema,
   backlogCardResponseSchema,
@@ -130,6 +141,17 @@ import {
   updateOrganizationRequestSchema,
 } from "../../lib/contracts/organizations.js";
 import {
+  accountDeletionCancelRequestSchema,
+  accountDeletionRequestSchema,
+  accountDeletionResponseSchema,
+  dataExportDownloadResponseSchema,
+  dataExportListResponseSchema,
+  dataExportResponseSchema,
+  exportParamsSchema,
+  retentionResponseSchema,
+  updateRetentionRequestSchema,
+} from "../../lib/contracts/privacy.js";
+import {
   archiveProjectRequestSchema,
   createProjectRequestSchema,
   favoriteProjectRequestSchema,
@@ -144,6 +166,15 @@ import {
   updateProjectRequestSchema,
 } from "../../lib/contracts/projects.js";
 import { presenceMemberSchema, presenceResponseSchema } from "../../lib/contracts/realtime.js";
+import {
+  burndownQuerySchema,
+  projectReportParamsSchema,
+  reportBurndownResponseSchema,
+  reportRangeQuerySchema,
+  reportSummaryResponseSchema,
+  reportThroughputResponseSchema,
+  reportWorkloadResponseSchema,
+} from "../../lib/contracts/reports.js";
 import {
   searchQuerySchema,
   searchResponseSchema,
@@ -163,6 +194,17 @@ import {
   createSubtaskRequestSchema,
   updateSubtaskRequestSchema,
 } from "../../lib/contracts/subtasks.js";
+import {
+  recoveryCodeResponseSchema,
+  twoFactorChallengeRequestSchema,
+  twoFactorChallengeResponseSchema,
+  twoFactorDisableRequestSchema,
+  twoFactorEnrollmentResponseSchema,
+  twoFactorRecoverResponseSchema,
+  twoFactorStatusResponseSchema,
+  twoFactorVerifyRequestSchema,
+  twoFactorVerifyResponseSchema,
+} from "../../lib/contracts/two-factor.js";
 import {
   updateUserPreferencesRequestSchema,
   updateUserProfileRequestSchema,
@@ -719,6 +761,12 @@ registry.registerPath({
         "application/json": { schema: loginResponse },
       },
     },
+    202: {
+      description: "A two-factor challenge is required before a session is created.",
+      content: {
+        "application/json": { schema: twoFactorChallengeResponseSchema },
+      },
+    },
     400: {
       description: "The request failed validation.",
       content: problemContent,
@@ -728,7 +776,7 @@ registry.registerPath({
       content: problemContent,
     },
     403: {
-      description: "The email address has not been verified.",
+      description: "The email address has not been verified, or the account is pending deletion.",
       content: problemContent,
     },
     429: rateLimitedResponse,
@@ -5016,6 +5064,510 @@ registry.registerPath({
       description: "An unexpected error occurred.",
       content: problemContent,
     },
+  },
+});
+
+registry.register("ReportRangeQuery", reportRangeQuerySchema);
+registry.register("ReportSummaryResponse", reportSummaryResponseSchema);
+registry.register("ReportWorkloadResponse", reportWorkloadResponseSchema);
+registry.register("ReportBurndownResponse", reportBurndownResponseSchema);
+registry.register("ReportThroughputResponse", reportThroughputResponseSchema);
+registry.register("AutomationRule", automationRuleResponseSchema);
+registry.register("AutomationRuleListResponse", automationRuleListResponseSchema);
+registry.register("CreateAutomationRuleRequest", createAutomationRuleRequestSchema);
+registry.register("UpdateAutomationRuleRequest", updateAutomationRuleRequestSchema);
+registry.register("AutomationRunListResponse", automationRunListResponseSchema);
+registry.register("AutomationRunQuery", automationRunQuerySchema);
+registry.register("TwoFactorEnrollmentResponse", twoFactorEnrollmentResponseSchema);
+registry.register("TwoFactorStatusResponse", twoFactorStatusResponseSchema);
+registry.register("TwoFactorVerifyRequest", twoFactorVerifyRequestSchema);
+registry.register("TwoFactorVerifyResponse", twoFactorVerifyResponseSchema);
+registry.register("TwoFactorDisableRequest", twoFactorDisableRequestSchema);
+registry.register("TwoFactorRecoverResponse", twoFactorRecoverResponseSchema);
+registry.register("RecoveryCodeResponse", recoveryCodeResponseSchema);
+registry.register("TwoFactorChallengeRequest", twoFactorChallengeRequestSchema);
+registry.register("TwoFactorChallengeResponse", twoFactorChallengeResponseSchema);
+registry.register("AuditLogListResponse", auditLogListResponseSchema);
+registry.register("AuditLogQuery", auditLogQuerySchema);
+registry.register("DataExportResponse", dataExportResponseSchema);
+registry.register("DataExportListResponse", dataExportListResponseSchema);
+registry.register("DataExportDownloadResponse", dataExportDownloadResponseSchema);
+registry.register("AccountDeletionRequest", accountDeletionRequestSchema);
+registry.register("AccountDeletionCancelRequest", accountDeletionCancelRequestSchema);
+registry.register("AccountDeletionResponse", accountDeletionResponseSchema);
+registry.register("RetentionResponse", retentionResponseSchema);
+registry.register("UpdateRetentionRequest", updateRetentionRequestSchema);
+
+const reportQuery = {
+  query: reportRangeQuerySchema,
+} as const;
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/reports/summary",
+  tags: ["Reports"],
+  summary: "Read project summary metrics",
+  security: [{ bearerAuth: [] }],
+  request: { params: projectReportParamsSchema, ...reportQuery },
+  responses: {
+    200: {
+      description: "Card totals grouped by list, type, and assignee.",
+      content: { "application/json": { schema: reportSummaryResponseSchema } },
+    },
+    400: { description: "The query failed validation.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: { description: "The project is not visible to the caller.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/reports/workload",
+  tags: ["Reports"],
+  summary: "Read workload per member",
+  security: [{ bearerAuth: [] }],
+  request: { params: projectReportParamsSchema, ...reportQuery },
+  responses: {
+    200: {
+      description: "Assigned, completed, and overdue cards per member.",
+      content: { "application/json": { schema: reportWorkloadResponseSchema } },
+    },
+    400: { description: "The query failed validation.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: { description: "The project is not visible to the caller.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/reports/burndown",
+  tags: ["Reports"],
+  summary: "Read burndown for a sprint",
+  security: [{ bearerAuth: [] }],
+  request: { params: projectReportParamsSchema, query: burndownQuerySchema },
+  responses: {
+    200: {
+      description: "Daily remaining cards derived from sprint snapshots.",
+      content: { "application/json": { schema: reportBurndownResponseSchema } },
+    },
+    400: { description: "The query failed validation.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: {
+      description: "The project or sprint is not visible to the caller.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/reports/throughput",
+  tags: ["Reports"],
+  summary: "Read sprint throughput",
+  security: [{ bearerAuth: [] }],
+  request: { params: projectReportParamsSchema },
+  responses: {
+    200: {
+      description: "Completed cards per completed sprint.",
+      content: { "application/json": { schema: reportThroughputResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: { description: "The project is not visible to the caller.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/automation-rules",
+  tags: ["Automation"],
+  summary: "List automation rules",
+  security: [{ bearerAuth: [] }],
+  request: { params: automationProjectParamsSchema },
+  responses: {
+    200: {
+      description: "Rules in the project.",
+      content: { "application/json": { schema: automationRuleListResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: { description: "The project is not visible to the caller.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/projects/{projectId}/automation-rules",
+  tags: ["Automation"],
+  summary: "Create an automation rule",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: automationProjectParamsSchema,
+    body: { content: { "application/json": { schema: createAutomationRuleRequestSchema } } },
+  },
+  responses: {
+    201: {
+      description: "The rule was created.",
+      content: { "application/json": { schema: automationRuleResponseSchema } },
+    },
+    400: { description: "The rule failed validation.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: { description: "Only project admins can manage rules.", content: problemContent },
+    404: {
+      description: "The project or a referenced list was not found.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/automation-rules/{ruleId}",
+  tags: ["Automation"],
+  summary: "Update or toggle an automation rule",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: automationRuleParamsSchema,
+    body: { content: { "application/json": { schema: updateAutomationRuleRequestSchema } } },
+  },
+  responses: {
+    200: {
+      description: "The rule was updated.",
+      content: { "application/json": { schema: automationRuleResponseSchema } },
+    },
+    400: { description: "The rule failed validation.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: { description: "Only project admins can manage rules.", content: problemContent },
+    404: { description: "The rule was not found.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/automation-rules/{ruleId}",
+  tags: ["Automation"],
+  summary: "Delete an automation rule",
+  security: [{ bearerAuth: [] }],
+  request: { params: automationRuleParamsSchema },
+  responses: {
+    204: { description: "The rule was deleted." },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: { description: "Only project admins can manage rules.", content: problemContent },
+    404: { description: "The rule was not found.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/automation-rules/{ruleId}/runs",
+  tags: ["Automation"],
+  summary: "List automation execution logs",
+  security: [{ bearerAuth: [] }],
+  request: { params: automationRuleParamsSchema, query: automationRunQuerySchema },
+  responses: {
+    200: {
+      description: "Execution logs ordered newest first.",
+      content: { "application/json": { schema: automationRunListResponseSchema } },
+    },
+    400: { description: "The query failed validation.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: { description: "Only project admins can read run logs.", content: problemContent },
+    404: { description: "The rule was not found.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/2fa/challenge",
+  tags: ["Auth"],
+  summary: "Complete a two-factor login challenge",
+  request: {
+    body: { content: { "application/json": { schema: twoFactorChallengeRequestSchema } } },
+  },
+  responses: {
+    200: {
+      description: "The challenge was accepted and a session was created.",
+      content: { "application/json": { schema: loginResponseSchema } },
+    },
+    400: { description: "The request failed validation.", content: problemContent },
+    401: { description: "The challenge or code is invalid.", content: problemContent },
+    429: rateLimitedResponse,
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/2fa/status",
+  tags: ["Two-factor"],
+  summary: "Read the caller's two-factor status",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "Enrollment state and remaining recovery codes.",
+      content: { "application/json": { schema: twoFactorStatusResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/2fa/enroll",
+  tags: ["Two-factor"],
+  summary: "Start TOTP enrollment",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "A one-time secret, otpauth URI, and QR image.",
+      content: { "application/json": { schema: twoFactorEnrollmentResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    409: { description: "Two-factor authentication is already enabled.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/2fa/verify",
+  tags: ["Two-factor"],
+  summary: "Verify a TOTP code and enable two-factor",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: { "application/json": { schema: twoFactorVerifyRequestSchema } } } },
+  responses: {
+    200: {
+      description: "Two-factor is enabled and recovery codes are returned once.",
+      content: { "application/json": { schema: twoFactorVerifyResponseSchema } },
+    },
+    400: { description: "The code is invalid.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    409: { description: "Two-factor authentication is already enabled.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/2fa/disable",
+  tags: ["Two-factor"],
+  summary: "Disable two-factor authentication",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: { "application/json": { schema: twoFactorDisableRequestSchema } } } },
+  responses: {
+    200: {
+      description: "Two-factor was disabled.",
+      content: { "application/json": { schema: twoFactorRecoverResponseSchema } },
+    },
+    400: { description: "The confirmation is invalid.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: { description: "Two-factor is not enabled.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/2fa/recovery-codes/regenerate",
+  tags: ["Two-factor"],
+  summary: "Regenerate recovery codes",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: { "application/json": { schema: twoFactorVerifyRequestSchema } } } },
+  responses: {
+    200: {
+      description: "New recovery codes are returned once.",
+      content: { "application/json": { schema: recoveryCodeResponseSchema } },
+    },
+    400: { description: "The code is invalid.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: { description: "Two-factor is not enabled.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/audit-logs",
+  tags: ["Audit"],
+  summary: "Query the organization audit log",
+  security: [{ bearerAuth: [] }],
+  request: { query: auditLogQuerySchema },
+  responses: {
+    200: {
+      description: "Audit entries ordered newest first.",
+      content: { "application/json": { schema: auditLogListResponseSchema } },
+    },
+    400: { description: "The filters failed validation.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: { description: "Only owners and admins can read the audit log.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/privacy/exports",
+  tags: ["Privacy"],
+  summary: "List personal data exports",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "The caller's exports.",
+      content: { "application/json": { schema: dataExportListResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/privacy/exports",
+  tags: ["Privacy"],
+  summary: "Request a personal data export",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    202: {
+      description: "The export was queued.",
+      content: { "application/json": { schema: dataExportResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    409: { description: "An export is already running.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/privacy/exports/{exportId}",
+  tags: ["Privacy"],
+  summary: "Read an export status",
+  security: [{ bearerAuth: [] }],
+  request: { params: exportParamsSchema },
+  responses: {
+    200: {
+      description: "The export status.",
+      content: { "application/json": { schema: dataExportResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: { description: "The export was not found.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/privacy/exports/{exportId}/download",
+  tags: ["Privacy"],
+  summary: "Create a signed download link",
+  security: [{ bearerAuth: [] }],
+  request: { params: exportParamsSchema },
+  responses: {
+    200: {
+      description: "A short-lived signed URL.",
+      content: { "application/json": { schema: dataExportDownloadResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: { description: "The export was not found.", content: problemContent },
+    409: { description: "The export is not ready.", content: problemContent },
+    410: { description: "The export has expired.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/privacy/account-deletion",
+  tags: ["Privacy"],
+  summary: "Read the latest account deletion request",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "The latest deletion request or null.",
+      content: { "application/json": { schema: accountDeletionResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/privacy/account-deletion",
+  tags: ["Privacy"],
+  summary: "Request account deletion",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: { "application/json": { schema: accountDeletionRequestSchema } } } },
+  responses: {
+    202: {
+      description: "The deletion is scheduled after the grace period.",
+      content: { "application/json": { schema: accountDeletionResponseSchema } },
+    },
+    400: { description: "The confirmation is invalid.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    409: {
+      description: "The account is already pending deletion or is the last owner.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/privacy/account-deletion",
+  tags: ["Privacy"],
+  summary: "Cancel a pending account deletion",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "The deletion was cancelled.",
+      content: { "application/json": { schema: accountDeletionResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    404: { description: "No pending deletion was found.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/privacy/account-deletion/cancel",
+  tags: ["Privacy"],
+  summary: "Cancel a pending deletion with email and password",
+  description: "Used during the grace period when the account is disabled for normal sessions.",
+  request: {
+    body: { content: { "application/json": { schema: accountDeletionCancelRequestSchema } } },
+  },
+  responses: {
+    200: {
+      description: "The deletion was cancelled.",
+      content: { "application/json": { schema: accountDeletionResponseSchema } },
+    },
+    401: { description: "The credentials are invalid.", content: problemContent },
+    404: { description: "No pending deletion was found.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/organizations/current/retention",
+  tags: ["Privacy"],
+  summary: "Read retention settings",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "The organization retention policy.",
+      content: { "application/json": { schema: retentionResponseSchema } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: {
+      description: "Only owners and admins can read retention settings.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/organizations/current/retention",
+  tags: ["Privacy"],
+  summary: "Update retention settings",
+  security: [{ bearerAuth: [] }],
+  request: { body: { content: { "application/json": { schema: updateRetentionRequestSchema } } } },
+  responses: {
+    200: {
+      description: "The retention policy was updated.",
+      content: { "application/json": { schema: retentionResponseSchema } },
+    },
+    400: { description: "The retention values failed validation.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: { description: "Only organization owners can change retention.", content: problemContent },
   },
 });
 

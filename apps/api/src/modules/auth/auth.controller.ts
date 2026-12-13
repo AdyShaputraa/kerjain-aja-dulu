@@ -13,6 +13,7 @@ import {
   resetPasswordRequestSchema,
   verifyEmailRequestSchema,
 } from "../../lib/contracts/auth.js";
+import { twoFactorChallengeRequestSchema } from "../../lib/contracts/two-factor.js";
 
 import {
   OAuthProviderError,
@@ -37,6 +38,7 @@ export interface AuthController {
   verifyEmail(request: Request, response: Response): Promise<void>;
   resendVerification(request: Request, response: Response): Promise<void>;
   login(request: Request, response: Response): Promise<void>;
+  twoFactorChallenge(request: Request, response: Response): Promise<void>;
   logout(request: Request, response: Response): Promise<void>;
   me(request: Request, response: Response): Promise<void>;
   refresh(request: Request, response: Response): Promise<void>;
@@ -47,12 +49,21 @@ export interface AuthController {
   oauthCallback(request: Request, response: Response): Promise<void>;
 }
 
+export interface TwoFactorChallengeVerifier {
+  verifyChallenge(input: {
+    challengeToken: string;
+    code?: string;
+    recoveryCode?: string;
+  }): Promise<{ userId: string }>;
+}
+
 export interface AuthControllerOptions {
   secureCookies?: boolean;
   cookieDomain?: string;
   oauthClients?: OAuthClients;
   webUrl?: string;
   apiPublicUrl?: string;
+  twoFactor?: TwoFactorChallengeVerifier;
 }
 
 function readAccessToken(request: Request): string {
@@ -96,6 +107,7 @@ export function createAuthController(
     httpOnly: false,
   };
   const oauthClients = options.oauthClients ?? {};
+  const twoFactor = options.twoFactor;
   const webUrl = (options.webUrl ?? "http://localhost:3000").replace(/\/+$/, "");
   const apiPublicUrl = (options.apiPublicUrl ?? "http://localhost:4000").replace(/\/+$/, "");
   const oauthCookieBase: CookieOptions = {
@@ -155,6 +167,12 @@ export function createAuthController(
       const input = loginRequestSchema.parse(request.body);
       const result = await service.login(input);
 
+      if ("twoFactorRequired" in result) {
+        response.status(202).json(result);
+
+        return;
+      }
+
       response.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
         ...cookieOptions,
         maxAge: REFRESH_TOKEN_TTL_MS,
@@ -167,6 +185,32 @@ export function createAuthController(
         expiresIn: result.expiresIn,
         csrfToken,
         user: result.user,
+      });
+    },
+
+    async twoFactorChallenge(request: Request, response: Response): Promise<void> {
+      if (!twoFactor) {
+        throw new AppError(404, "Not Found", "Two-factor authentication is not enabled.", {
+          code: "TWO_FACTOR_NOT_CONFIGURED",
+        });
+      }
+
+      const input = twoFactorChallengeRequestSchema.parse(request.body);
+      const result = await twoFactor.verifyChallenge(input);
+      const session = await service.completeTwoFactorLogin(result.userId);
+
+      response.cookie(REFRESH_COOKIE_NAME, session.refreshToken, {
+        ...cookieOptions,
+        maxAge: REFRESH_TOKEN_TTL_MS,
+      });
+      const csrfToken = setCsrfCookie(response);
+
+      response.status(200).json({
+        accessToken: session.accessToken,
+        tokenType: "Bearer",
+        expiresIn: session.expiresIn,
+        csrfToken,
+        user: session.user,
       });
     },
 

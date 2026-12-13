@@ -107,6 +107,36 @@ Jika ada perubahan yang belum disimpan, menutup dialog akan meminta konfirmasi.
 - Sprint terencana dapat diubah atau dihapus. Menghapus sprint mengembalikan card-nya ke backlog.
 - Perubahan sprint tercatat di aktivitas dan dikirim ke notifikasi serta update realtime.
 
+## Laporan
+
+- Buka **Laporan** di navigasi utama. Pilih project, sprint, dan rentang tanggal; filter tersimpan di URL sehingga bisa dibagikan.
+- Kartu ringkasan menampilkan total card, selesai, lewat tenggat, dan tanpa assignee.
+- Chart beban kerja menampilkan card per anggota; burndown memakai snapshot sprint harian; throughput menampilkan card selesai per sprint.
+- Angka mengikuti role efektif project. Card subtask dan card terhapus tidak dihitung.
+- Gunakan **Coba lagi** bila request gagal. Bila project belum punya card atau sprint selesai, empty state menjelaskan langkah berikutnya.
+
+## Otomasi
+
+- Buka **Proyek → Otomasi**. Hanya Owner/Admin project yang dapat membuat atau mengubah aturan.
+- Pilih list asal (opsional) dan list tujuan, lalu tambahkan aksi: assign anggota, tambah/hapus label, atau kirim notifikasi.
+- Aktifkan/nonaktifkan aturan lewat tombol **Aktifkan/Nonaktifkan**. Setiap eksekusi tercatat di **Log eksekusi** beserta status dan hasil tiap aksi.
+- Jika target anggota/label sudah tidak valid, eksekusi ditandai gagal dengan alasan. Automation tidak memindahkan card, sehingga tidak memicu loop.
+
+## Keamanan dan Audit
+
+- Buka **Pengaturan → Keamanan** untuk mengaktifkan autentikasi dua faktor. Pindai QR atau masukkan secret, lalu verifikasi kode 6 digit.
+- Simpan 10 recovery code yang ditampilkan sekali. Setiap kode hanya bisa dipakai sekali.
+- Saat login, masukkan kode authenticator atau pilih **Pakai kode recovery**. Setelah 5 kode salah, challenge dikunci; mulai login baru.
+- **Buat ulang kode** memerlukan kode authenticator aktif. **Nonaktifkan** memerlukan password atau kode valid.
+- Owner/Admin dapat membuka **Pengaturan → Audit log** untuk memfilter aktor, aksi, dan tanggal, lalu membuka detail metadata.
+
+## Privasi
+
+- Buka **Pengaturan → Privasi** lalu **Minta ekspor** untuk membuat arsip JSON. Status berubah dari antrean, diproses, siap, atau gagal. Unduhan memakai tautan bertanda tangan yang kedaluwarsa.
+- **Hapus akun** memerlukan konfirmasi berlapis (kata konfirmasi + password/kode 2FA). Owner aktif terakhir harus mentransfer kepemilikan lebih dulu.
+- Akun langsung nonaktif selama masa tenggang 30 hari. Setelah itu profil dianonimkan. Pembatalan dapat dilakukan dari halaman login dengan email dan password.
+- Owner dapat mengatur retensi activity, notifikasi, dan file export di bagian **Retensi data**.
+
 ## Custom Field
 
 - Buka **Proyek → Custom field** untuk mengelola field khusus project.
@@ -146,6 +176,9 @@ Jika ada perubahan yang belum disimpan, menutup dialog akan meminta konfirmasi.
 - **Profil:** nama tampilan, email read-only, bahasa, dan zona waktu.
 - **Preferensi:** tema terang/gelap/sistem dan bahasa. Perubahan langsung diterapkan.
 - **Notifikasi:** aktifkan atau matikan in-app/email per tipe event.
+- **Keamanan:** aktifkan 2FA, kelola recovery code, dan nonaktifkan 2FA.
+- **Privasi:** export data, hapus akun, dan atur retensi (Owner).
+- **Audit log:** cari aksi sensitif organisasi (Owner/Admin).
 - **Organisasi:** nama workspace, domain pendaftaran mandiri, dan role default. Hanya owner yang dapat menyimpan.
 
 ## Tips dan Batasan
@@ -158,5 +191,7 @@ Jika ada perubahan yang belum disimpan, menutup dialog akan meminta konfirmasi.
 ## Bantuan
 
 - Panduan developer dan arsitektur: [`docs/developer-guide.md`](developer-guide.md)
+- Pemulihan 2FA: [`docs/security/two-factor-recovery.md`](security/two-factor-recovery.md)
+- Penanganan data pribadi: [`docs/privacy/data-handling.md`](privacy/data-handling.md)
 - Hasil review keamanan: [`docs/security/asvs-level-2-review.md`](security/asvs-level-2-review.md)
 - Laporan bug: buat issue di repository GitHub dengan langkah reproduksi dan versi commit.
