@@ -303,6 +303,18 @@ List adalah kolom pada board dan Card adalah unit kerja di dalamnya. Keduanya me
 
 Kanvas board di web mendukung drag-and-drop dengan `@dnd-kit` dan optimistic update TanStack Query. Saat request gagal, posisi card/list dikembalikan ke snapshot sebelumnya dan toast error ditampilkan. Pengguna keyboard dapat memakai panah untuk berpindah card/list, `M` untuk mode pindah, `Enter` untuk menyimpan, dan `Escape` untuk batal; hasil move diumumkan lewat live region dan dialog shortcut tersedia dari toolbar board.
 
+### Sprint dan Backlog
+
+Sprint adalah wadah perencanaan per project, sedangkan backlog menyimpan card yang belum masuk sprint. Card memiliki tipe `task`, `bug`, atau `story` (default `task`).
+
+- `GET/POST /api/v1/projects/:projectId/sprints`, `PATCH/DELETE /api/v1/sprints/:sprintId`, `POST /api/v1/sprints/:sprintId/start`, dan `POST /api/v1/sprints/:sprintId/complete` untuk CRUD serta lifecycle sprint.
+- Hanya satu sprint aktif per project. Partial unique index `sprints_one_active_per_project` menjadi pengaman terakhir bila dua request mulai bersamaan.
+- Start hanya dari `planned`; complete hanya dari `active`. Complete memindahkan card yang belum selesai ke backlog atau ke sprint tujuan pada project yang sama. Card selesai tetap tersimpan di sprint.
+- `GET /api/v1/sprints/:sprintId/board` hanya mengembalikan card sprint tersebut, dikelompokkan per list. `GET /api/v1/projects/:projectId/backlog` mengurutkan card tanpa sprint memakai `backlog_rank`.
+- `POST /api/v1/cards/:cardId/sprint`, `POST /api/v1/cards/:cardId/backlog`, dan `POST /api/v1/cards/:cardId/backlog/move` memindahkan card serta mengubah urutan backlog. Rank dialokasikan di bawah row lock project sehingga dua request tidak mendapat rank yang sama. Subtask tidak dapat masuk sprint/backlog.
+- Event `sprint.created`, `sprint.updated`, `sprint.deleted`, `sprint.started`, `sprint.completed`, `card.sprint_changed`, dan `card.backlog_reordered` dicatat ke activity, notifikasi, dan realtime.
+- Halaman web `/projects/:projectId/sprints` menyediakan header sprint, board sprint, panel backlog, dialog create/edit/start/complete, serta pilihan carry-over.
+
 ### OAuth
 
 Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan state cookie berumur 10 menit.
@@ -779,7 +791,7 @@ pnpm --filter @kad/web exec vitest run tests/command-palette.test.tsx tests/boar
 Notifikasi in-app dan email dibuat dari event domain, bukan dipanggil manual di setiap endpoint.
 
 - Tabel `notifications` menyimpan tipe, judul, isi, `data` jsonb, `read_at`, dan `dedupe_key` unik. Tabel `notification_preferences` menyimpan channel `in_app` dan `email` per tipe.
-- Event consumer menangani `comment.mentioned`, `comment.created`, `card.assignee_added`, dan `card.due_soon`. Aksi terhadap diri sendiri tidak menghasilkan notifikasi, mention menggantikan notifikasi komentar untuk user yang sama, dan penerima tanpa akses board dilewati.
+- Event consumer menangani `comment.mentioned`, `comment.created`, `card.assignee_added`, `card.due_soon`, `card.sprint_changed`, `sprint.started`, dan `sprint.completed`. Aksi terhadap diri sendiri tidak menghasilkan notifikasi, mention menggantikan notifikasi komentar untuk user yang sama, dan penerima tanpa akses project dilewati.
 - Deduplikasi memakai `event + user + tipe` (ditambah due date untuk `card.due_soon`) sehingga event yang dikirim ulang tidak membuat notifikasi ganda.
 - Job due date berjalan setiap jam, menentukan akhir hari esok pada timezone organisasi (`organizations.timezone`), dan hanya memproses card yang belum selesai.
 - Event `notification.created` diteruskan ke room `user:{userId}` sehingga badge web bertambah tanpa refresh.
@@ -819,11 +831,11 @@ Board changes are pushed over Socket.IO on the same HTTP server at path `/socket
 
 - Handshake memakai access token dan `organizationId`. Token diverifikasi ulang oleh tenant service; token invalid atau kedaluwarsa ditolak dengan `connect_error` `UNAUTHENTICATED`.
 - `board.join` memeriksa keanggotaan organisasi dan izin `content:read` pada project board. Board organisasi lain menghasilkan ack `{ ok: false, status: 404 }` tanpa event apa pun.
-- Broadcast event memakai envelope `{ id, type, boardId, entityId, version, payload }` untuk `list.*` dan `card.*`. Envelope tidak membawa isi entity, jadi client hanya menerima data dari room yang diikuti.
+- Broadcast event memakai envelope `{ id, type, boardId, entityId, version, payload }` untuk `list.*` dan `card.*`. Event sprint dan backlog memakai room `project:{projectId}` dengan envelope `{ id, type, projectId, entityId, version, payload }`. Envelope tidak membawa isi entity, jadi client hanya menerima data dari room yang diikuti.
 - Presence disimpan di Redis hash dengan TTL dan heartbeat 20 detik; member yang tidak heartbeat selama 60 detik dibersihkan. Saat Redis tidak tersedia, gateway memakai fallback in-memory per instance dan pulih otomatis.
 - `GET /api/v1/boards/{boardId}/presence` mengembalikan daftar penonton untuk polling fallback.
 - Redis adapter (`@socket.io/redis-adapter`) menyebarkan event antar instance API. Saat shutdown, Socket.IO dan koneksi adapter ditutup lebih dulu.
-- Web memakai `useBoardRealtime`: reconnect dengan exponential backoff, resync snapshot, deduplikasi event berdasarkan id dan versi, presence avatars, serta banner status. Bila koneksi tidak pulih dalam 10 detik, snapshot di-polling setiap 12 detik.
+- Web memakai `useBoardRealtime` untuk board dan `useProjectRealtime` untuk halaman sprint/backlog: reconnect dengan exponential backoff, resync snapshot, deduplikasi event berdasarkan id dan versi, presence avatars, serta banner status. Bila koneksi tidak pulih dalam 10 detik, snapshot di-polling setiap 12 detik.
 - `auth.expired` dipancarkan tepat saat access token kedaluwarsa; client me-refresh sesi lalu reconnect dengan token baru.
 
 Test multi-client dan smoke 100 koneksi berjalan bersama integration test lain saat PostgreSQL tersedia:

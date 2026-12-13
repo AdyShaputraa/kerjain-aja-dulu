@@ -14,7 +14,7 @@ import { useWorkspaceSession } from "@/lib/workspace/use-workspace";
 
 import type { NotificationPreference, NotificationType } from "@/lib/api/notifications";
 
-const TYPES: NotificationType[] = ["mention", "assignment", "comment", "due_date"];
+const TYPES: NotificationType[] = ["mention", "assignment", "comment", "due_date", "sprint"];
 
 function NotificationPreferencesSettings() {
   const t = useTranslations("Settings");

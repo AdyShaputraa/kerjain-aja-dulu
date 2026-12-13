@@ -1,3 +1,4 @@
+import { allocateBacklogRanks, lockProjectBacklog } from "../../lib/backlog-rank.js";
 import {
   PositionExhaustedError,
   positionBetween,
@@ -8,17 +9,20 @@ import { prisma } from "../../lib/prisma.js";
 import { tenantWhere } from "../tenancy/tenant-context.js";
 
 import type { TenantContext } from "../tenancy/tenant-context.js";
-import type { Prisma } from "@prisma/client";
+import type { CardType, Prisma } from "@prisma/client";
 
 export interface CardRecord {
   id: string;
   boardId: string;
   listId: string;
+  sprintId: string | null;
   parentCardId: string | null;
   isSubtask: boolean;
+  type: CardType;
   title: string;
   description: string | null;
   position: string;
+  backlogRank: string | null;
   dueDate: Date | null;
   completedAt: Date | null;
   createdById: string | null;
@@ -87,12 +91,14 @@ export interface CardWithListRecord extends CardRecord {
 export interface CreateCardRecordInput {
   title: string;
   description: string | null;
+  type: CardType;
   dueDate: Date | null;
 }
 
 export interface UpdateCardRecordInput {
   title?: string;
   description?: string | null;
+  type?: CardType;
   dueDate?: Date | null;
 }
 
@@ -146,11 +152,14 @@ const cardSelect = {
   id: true,
   boardId: true,
   listId: true,
+  sprintId: true,
   parentCardId: true,
   isSubtask: true,
+  type: true,
   title: true,
   description: true,
   position: true,
+  backlogRank: true,
   dueDate: true,
   completedAt: true,
   createdById: true,
@@ -654,6 +663,9 @@ export const cardServiceRepository: CardServiceRepository = {
           cardId,
         );
 
+        await lockProjectBacklog(tx, tenant, list.projectId);
+        const [backlogRank] = await allocateBacklogRanks(tx, tenant, list.projectId, 1);
+
         return tx.card.create({
           data: {
             id: cardId,
@@ -662,7 +674,9 @@ export const cardServiceRepository: CardServiceRepository = {
             listId: list.id,
             title: input.title,
             description: input.description,
+            type: input.type,
             dueDate: input.dueDate,
+            backlogRank: backlogRank ?? null,
             position,
             createdById: userId,
           },
@@ -683,6 +697,7 @@ export const cardServiceRepository: CardServiceRepository = {
       data: {
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.type !== undefined ? { type: input.type } : {}),
         ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
       },
     });

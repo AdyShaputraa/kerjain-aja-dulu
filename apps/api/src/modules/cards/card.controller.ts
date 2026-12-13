@@ -21,7 +21,7 @@ import type {
 import type { CardService } from "./card.service.js";
 import type { Request, Response } from "express";
 
-function publicCard(card: CardRecord) {
+export function publicCard(card: CardRecord) {
   return {
     id: card.id,
     boardId: card.boardId,
@@ -30,7 +30,10 @@ function publicCard(card: CardRecord) {
     isSubtask: card.isSubtask,
     title: card.title,
     description: card.description,
+    type: card.type,
     position: card.position,
+    sprintId: card.sprintId,
+    backlogRank: card.backlogRank,
     dueDate: card.dueDate?.toISOString() ?? null,
     completedAt: card.completedAt?.toISOString() ?? null,
     createdById: card.createdById,

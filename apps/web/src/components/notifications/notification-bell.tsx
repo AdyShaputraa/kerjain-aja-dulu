@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Bell, Clock, MessageCircle, UserPlus } from "lucide-react";
+import { AtSign, Bell, CalendarRange, Clock, MessageCircle, UserPlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ const TYPE_ICONS: Record<NotificationType, typeof Bell> = {
   assignment: UserPlus,
   comment: MessageCircle,
   due_date: Clock,
+  sprint: CalendarRange,
 };
 
 function formatTime(value: string, locale: string): string {
@@ -61,13 +62,26 @@ function NotificationBell() {
       mutations.markRead.mutate(notification.id);
     }
 
-    if (!notification.targetAvailable || !notification.data.boardId) {
+    if (!notification.targetAvailable) {
       toast.error(t("targetMissing"));
       return;
     }
 
-    setOpen(false);
-    router.push(`/boards/${notification.data.boardId}`);
+    if (notification.data.boardId) {
+      setOpen(false);
+      router.push(`/boards/${notification.data.boardId}`);
+
+      return;
+    }
+
+    if (notification.data.projectId) {
+      setOpen(false);
+      router.push(`/projects/${notification.data.projectId}/sprints`);
+
+      return;
+    }
+
+    toast.error(t("targetMissing"));
   }
 
   return (

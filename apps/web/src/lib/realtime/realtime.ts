@@ -11,14 +11,36 @@ export const REAL_TIME_EVENT_TYPES = [
   "card.updated",
   "card.moved",
   "card.deleted",
+  "card.sprint_changed",
+  "card.backlog_reordered",
+] as const;
+
+export const PROJECT_REAL_TIME_EVENT_TYPES = [
+  "sprint.created",
+  "sprint.updated",
+  "sprint.deleted",
+  "sprint.started",
+  "sprint.completed",
+  "card.sprint_changed",
+  "card.backlog_reordered",
 ] as const;
 
 export type RealTimeEventType = (typeof REAL_TIME_EVENT_TYPES)[number];
+export type ProjectRealTimeEventType = (typeof PROJECT_REAL_TIME_EVENT_TYPES)[number];
 
 export interface RealtimeEnvelope {
   id: string;
   type: RealTimeEventType;
   boardId: string;
+  entityId: string;
+  version: string;
+  payload: Record<string, unknown>;
+}
+
+export interface ProjectRealtimeEnvelope {
+  id: string;
+  type: ProjectRealTimeEventType;
+  projectId: string;
   entityId: string;
   version: string;
   payload: Record<string, unknown>;
@@ -95,7 +117,9 @@ export function isSnapshotEvent(type: RealTimeEventType): boolean {
     type === "list.updated" ||
     type === "list.archived" ||
     type === "card.created" ||
-    type === "card.updated"
+    type === "card.updated" ||
+    type === "card.sprint_changed" ||
+    type === "card.backlog_reordered"
   );
 }
 

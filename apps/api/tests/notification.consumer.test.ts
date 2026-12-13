@@ -67,6 +67,7 @@ function createRepository(
       locale: "id",
     })),
     findCardContext: vi.fn(async () => card()),
+    findSprintContext: vi.fn(async () => null),
     findMembershipRole: vi.fn(async () => "member"),
     listDueSoonCandidates: vi.fn(async () => []),
     ...overrides,
@@ -265,6 +266,85 @@ describe("notification consumer", () => {
     );
   });
 
+  it("notifies sprint assignees when a sprint starts", async () => {
+    const sprintId = "cf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e";
+    const { consumer, service } = createConsumer({
+      repository: createRepository({
+        findSprintContext: vi.fn(async () => ({
+          sprintId,
+          name: "Sprint 1",
+          projectId,
+          projectName: "Roadmap",
+          assignees: [recipientId, actorId],
+        })),
+      }),
+    });
+
+    await consumer.handle(
+      event({
+        name: "sprint.started",
+        payload: {
+          entityId: sprintId,
+          sprintId,
+          projectId,
+          version: now.toISOString(),
+          status: "active",
+          name: "Sprint 1",
+        },
+      }),
+    );
+
+    expect(service.createForUser).toHaveBeenCalledTimes(1);
+    expect(service.createForUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: recipientId,
+        type: "sprint",
+        title: "Sprint 1 dimulai",
+        data: expect.objectContaining({
+          projectId,
+          sprintId,
+          url: `http://localhost:3000/projects/${projectId}/sprints`,
+        }),
+        email: expect.objectContaining({ template: "sprint" }),
+      }),
+    );
+  });
+
+  it("notifies card assignees when a card enters a sprint", async () => {
+    const sprintId = "cf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e";
+    const { consumer, service } = createConsumer();
+
+    await consumer.handle(
+      event({
+        name: "card.sprint_changed",
+        payload: {
+          entityId: cardId,
+          cardId,
+          boardId,
+          projectId,
+          sprintId,
+          fromSprintId: null,
+          sprintName: "Sprint 1",
+          cardTitle: "Fix login",
+        },
+      }),
+    );
+
+    expect(service.createForUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: recipientId,
+        type: "sprint",
+        title: "Fix login dipindahkan ke Sprint 1",
+        data: expect.objectContaining({
+          boardId,
+          cardId,
+          sprintId,
+          url: `http://localhost:3000/projects/${projectId}/sprints`,
+        }),
+      }),
+    );
+  });
+
   it("ignores unknown events and events without a card", async () => {
     const { consumer, service } = createConsumer();
 
@@ -282,9 +362,9 @@ describe("notification consumer", () => {
 
     const stop = consumer.start();
 
-    expect(subscribe).toHaveBeenCalledTimes(4);
+    expect(subscribe).toHaveBeenCalledTimes(7);
     expect(consumer.start()).toBe(stop);
     stop();
-    expect(unsubscribe).toHaveBeenCalledTimes(4);
+    expect(unsubscribe).toHaveBeenCalledTimes(7);
   });
 });

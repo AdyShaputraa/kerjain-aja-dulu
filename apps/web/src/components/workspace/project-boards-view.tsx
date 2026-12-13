@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, LogIn, Plus, Settings } from "lucide-react";
+import { Archive, CalendarRange, LogIn, Plus, Settings } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -163,6 +163,12 @@ function ProjectBoardsView({ projectId }: { projectId: string }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={`/projects/${project.id}/sprints`}>
+              <CalendarRange aria-hidden="true" />
+              {t("sprints")}
+            </Link>
+          </Button>
           <Button asChild variant="outline">
             <Link href={`/projects/${project.id}/settings`}>
               <Settings aria-hidden="true" />

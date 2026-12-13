@@ -12,6 +12,9 @@ import {
 export type WorkspaceRole = "owner" | "admin" | "member" | "viewer";
 export type BoardBackgroundPreset = "ocean" | "sunset" | "forest" | "plum" | "slate" | "sand";
 export type NotificationFilter = "all" | "unread";
+export type CardType = "task" | "bug" | "story";
+export type SprintStatus = "planned" | "active" | "completed";
+export type SprintCarryOverTarget = "backlog" | "sprint";
 
 export interface WorkspaceProject {
   id: string;
@@ -54,11 +57,52 @@ export interface WorkspaceCard {
   listId: string;
   title: string;
   description: string | null;
+  type?: CardType;
   position: string;
+  sprintId?: string | null;
+  backlogRank?: string | null;
+  parentCardId?: string | null;
+  isSubtask?: boolean;
+  completedAt?: string | null;
   dueDate: string | null;
   createdById: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface WorkspaceSprint {
+  id: string;
+  projectId: string;
+  name: string;
+  goal: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  status: SprintStatus;
+  cardCount: number;
+  createdById: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SprintBoardList {
+  id: string;
+  boardId: string;
+  name: string;
+  position: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SprintBoardData {
+  sprint: WorkspaceSprint;
+  boards: { id: string; name: string }[];
+  lists: SprintBoardList[];
+  cards: WorkspaceCard[];
+}
+
+export interface BacklogCard extends WorkspaceCard {
+  boardName: string;
+  listName: string;
 }
 
 export interface WorkspaceLabel {
@@ -150,6 +194,8 @@ export interface WorkspaceActivity {
   verb: string;
   entityType: string;
   entityId: string;
+  boardId: string | null;
+  sprintId: string | null;
   cardId: string | null;
   actor: CommentAuthor;
   metadata: Record<string, unknown>;
@@ -188,13 +234,44 @@ export interface MoveListInput {
 export interface CreateCardInput {
   title: string;
   description?: string | null;
+  type?: CardType;
   dueDate?: string | null;
 }
 
 export interface UpdateCardInput {
   title?: string;
   description?: string | null;
+  type?: CardType;
   dueDate?: string | null;
+}
+
+export interface CreateSprintInput {
+  name: string;
+  goal?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+}
+
+export interface UpdateSprintInput {
+  name?: string;
+  goal?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+}
+
+export interface StartSprintInput {
+  startDate?: string | null;
+  endDate?: string | null;
+}
+
+export interface CompleteSprintInput {
+  carryOver: SprintCarryOverTarget;
+  carryOverSprintId?: string;
+}
+
+export interface BacklogMoveInput {
+  beforeId: string | null;
+  afterId: string | null;
 }
 
 export interface CreateLabelInput {
@@ -299,6 +376,10 @@ export const workspaceKeys = {
   boardSnapshot: (boardId: string, filterKey = boardFilterKey(EMPTY_BOARD_FILTERS)) =>
     ["workspace", "board", boardId, "snapshot", filterKey] as const,
   boardLabels: (boardId: string) => ["workspace", "board", boardId, "labels"] as const,
+  projectSprints: (projectId: string) => ["workspace", "project-sprints", projectId] as const,
+  projectBacklog: (projectId: string) => ["workspace", "project-backlog", projectId] as const,
+  sprintBoard: (sprintId: string) => ["workspace", "sprint-board", sprintId] as const,
+  sprintActivities: (sprintId: string) => ["workspace", "sprint-activities", sprintId] as const,
   cardDetail: (cardId: string) => ["workspace", "card", cardId, "detail"] as const,
   cardComments: (cardId: string) => ["workspace", "card", cardId, "comments"] as const,
   cardAttachments: (cardId: string) => ["workspace", "card", cardId, "attachments"] as const,
@@ -955,5 +1036,153 @@ export function fetchCardActivities(
   return authenticatedRequest<ActivityPage>(
     organizationId,
     `/api/v1/cards/${cardId}/activities?${params.toString()}`,
+  );
+}
+
+export function fetchSprints(
+  organizationId: string,
+  projectId: string,
+): Promise<WorkspaceSprint[]> {
+  return authenticatedRequest<{ sprints: WorkspaceSprint[] }>(
+    organizationId,
+    `/api/v1/projects/${projectId}/sprints`,
+  ).then((response) => response.sprints);
+}
+
+export function createSprint(
+  organizationId: string,
+  projectId: string,
+  input: CreateSprintInput,
+): Promise<WorkspaceSprint> {
+  return authenticatedRequest<{ sprint: WorkspaceSprint }>(
+    organizationId,
+    `/api/v1/projects/${projectId}/sprints`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.sprint);
+}
+
+export function updateSprint(
+  organizationId: string,
+  sprintId: string,
+  input: UpdateSprintInput,
+): Promise<WorkspaceSprint> {
+  return authenticatedRequest<{ sprint: WorkspaceSprint }>(
+    organizationId,
+    `/api/v1/sprints/${sprintId}`,
+    {
+      method: "PATCH",
+      body: input,
+    },
+  ).then((response) => response.sprint);
+}
+
+export function deleteSprint(organizationId: string, sprintId: string): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/sprints/${sprintId}`, {
+    method: "DELETE",
+  });
+}
+
+export function startSprint(
+  organizationId: string,
+  sprintId: string,
+  input: StartSprintInput,
+): Promise<WorkspaceSprint> {
+  return authenticatedRequest<{ sprint: WorkspaceSprint }>(
+    organizationId,
+    `/api/v1/sprints/${sprintId}/start`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.sprint);
+}
+
+export function completeSprint(
+  organizationId: string,
+  sprintId: string,
+  input: CompleteSprintInput,
+): Promise<WorkspaceSprint> {
+  return authenticatedRequest<{ sprint: WorkspaceSprint }>(
+    organizationId,
+    `/api/v1/sprints/${sprintId}/complete`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.sprint);
+}
+
+export function fetchSprintBoard(
+  organizationId: string,
+  sprintId: string,
+): Promise<SprintBoardData> {
+  return authenticatedRequest<{ board: SprintBoardData }>(
+    organizationId,
+    `/api/v1/sprints/${sprintId}/board`,
+  ).then((response) => response.board);
+}
+
+export function fetchBacklog(organizationId: string, projectId: string): Promise<BacklogCard[]> {
+  return authenticatedRequest<{ cards: BacklogCard[] }>(
+    organizationId,
+    `/api/v1/projects/${projectId}/backlog`,
+  ).then((response) => response.cards);
+}
+
+export function assignCardToSprint(
+  organizationId: string,
+  cardId: string,
+  sprintId: string,
+): Promise<WorkspaceCard> {
+  return authenticatedRequest<{ card: WorkspaceCard }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/sprint`,
+    {
+      method: "POST",
+      body: { sprintId },
+    },
+  ).then((response) => response.card);
+}
+
+export function moveCardToBacklog(organizationId: string, cardId: string): Promise<WorkspaceCard> {
+  return authenticatedRequest<{ card: WorkspaceCard }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/backlog`,
+    { method: "POST", body: {} },
+  ).then((response) => response.card);
+}
+
+export function reorderBacklogCard(
+  organizationId: string,
+  cardId: string,
+  input: BacklogMoveInput,
+): Promise<WorkspaceCard> {
+  return authenticatedRequest<{ card: WorkspaceCard }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/backlog/move`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.card);
+}
+
+export function fetchSprintActivities(
+  organizationId: string,
+  sprintId: string,
+  input: { limit: number; cursor?: string },
+): Promise<ActivityPage> {
+  const params = new URLSearchParams({ limit: String(input.limit) });
+
+  if (input.cursor) {
+    params.set("cursor", input.cursor);
+  }
+
+  return authenticatedRequest<ActivityPage>(
+    organizationId,
+    `/api/v1/sprints/${sprintId}/activities?${params.toString()}`,
   );
 }

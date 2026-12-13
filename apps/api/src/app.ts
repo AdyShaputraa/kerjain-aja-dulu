@@ -10,6 +10,7 @@ import { startActivityConsumer } from "./modules/activities/activity.consumer.js
 import { createActivityRouter } from "./modules/activities/activity.routes.js";
 import { createAttachmentRouter } from "./modules/attachments/attachment.routes.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
+import { createBacklogRouter } from "./modules/backlog/backlog.routes.js";
 import { createBoardRouter } from "./modules/boards/board.routes.js";
 import { createCardRouter } from "./modules/cards/card.routes.js";
 import { createChecklistRouter } from "./modules/checklists/checklist.routes.js";
@@ -26,6 +27,7 @@ import { createProjectAccessRouter } from "./modules/project-access/project-acce
 import { createProjectRouter } from "./modules/projects/project.routes.js";
 import { createRealtimeRouter } from "./modules/realtime/realtime.routes.js";
 import { createSearchRouter } from "./modules/search/search.routes.js";
+import { createSprintRouter } from "./modules/sprints/sprint.routes.js";
 import { createSubtaskRouter } from "./modules/subtasks/subtask.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 import { createUserRouter } from "./modules/users/user.routes.js";
@@ -108,6 +110,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1", createBoardRouter());
   app.use("/api/v1", createListRouter());
   app.use("/api/v1", createCardRouter());
+  app.use("/api/v1", createSprintRouter());
+  app.use("/api/v1", createBacklogRouter());
   app.use("/api/v1", createLabelRouter());
   app.use("/api/v1", createChecklistRouter());
   app.use("/api/v1", createSubtaskRouter());

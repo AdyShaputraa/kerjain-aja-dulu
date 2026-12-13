@@ -16,6 +16,7 @@ export interface RealtimeMemberRecord {
 
 export interface RealtimeServiceRepository {
   findBoard(tenant: TenantContext, boardId: string): Promise<RealtimeBoardRecord | null>;
+  findProject(tenant: TenantContext, projectId: string): Promise<{ id: string } | null>;
   findActiveMember(tenant: TenantContext, userId: string): Promise<RealtimeMemberRecord | null>;
 }
 
@@ -35,6 +36,17 @@ export const realtimeServiceRepository: RealtimeServiceRepository = {
     });
 
     return board;
+  },
+
+  findProject(tenant, projectId) {
+    return prisma.project.findFirst({
+      where: {
+        id: projectId,
+        ...tenantWhere(tenant),
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
   },
 
   findActiveMember(tenant, userId) {

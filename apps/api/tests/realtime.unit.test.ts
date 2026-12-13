@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createDomainEventBus, type DomainEvent } from "../src/lib/domain-events";
 import {
   isBroadcastableEvent,
+  mapDomainEventToProjectRealtimeEvent,
   mapDomainEventToRealtimeEvent,
 } from "../src/modules/realtime/realtime.broadcast";
-import { boardRoom, userRoom } from "../src/modules/realtime/realtime.gateway";
+import { boardRoom, projectRoom, userRoom } from "../src/modules/realtime/realtime.gateway";
 import {
   createMemoryPresenceStore,
   createResilientPresenceStore,
@@ -49,6 +50,7 @@ function member(overrides: Partial<PresenceMember> = {}): PresenceMember {
 describe("realtime broadcast mapping", () => {
   it("recognises list and card events only", () => {
     expect(isBroadcastableEvent("card.moved")).toBe(true);
+    expect(isBroadcastableEvent("card.sprint_changed")).toBe(true);
     expect(isBroadcastableEvent("list.archived")).toBe(true);
     expect(isBroadcastableEvent("comment.created")).toBe(false);
     expect(isBroadcastableEvent("notification.created")).toBe(false);
@@ -72,8 +74,39 @@ describe("realtime broadcast mapping", () => {
     expect(mapDomainEventToRealtimeEvent(event({ name: "comment.created" }))).toBeNull();
   });
 
+  it("maps sprint events into the project envelope", () => {
+    const projectId = "bf0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e";
+
+    expect(
+      mapDomainEventToProjectRealtimeEvent(
+        event({
+          name: "sprint.started",
+          payload: {
+            entityId,
+            projectId,
+            sprintId: entityId,
+            version: "2026-01-01T00:00:00.000Z",
+          },
+        }),
+      ),
+    ).toEqual({
+      id: "event-1",
+      type: "sprint.started",
+      projectId,
+      entityId,
+      version: "2026-01-01T00:00:00.000Z",
+      payload: {
+        entityId,
+        projectId,
+        sprintId: entityId,
+        version: "2026-01-01T00:00:00.000Z",
+      },
+    });
+  });
+
   it("builds deterministic room names", () => {
     expect(boardRoom(boardId)).toBe(`board:${boardId}`);
+    expect(projectRoom(boardId)).toBe(`project:${boardId}`);
     expect(userRoom(userId)).toBe(`user:${userId}`);
   });
 });

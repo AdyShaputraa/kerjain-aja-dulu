@@ -61,5 +61,12 @@ export function createActivityRouter(): ExpressRouter {
     await controller.listForBoard(context, request, response);
   });
 
+  router.get("/sprints/:sprintId/activities", async (request, response) => {
+    const { controller } = await getServices();
+    const context = await contextFor(request);
+
+    await controller.listForSprint(context, request, response);
+  });
+
   return router;
 }

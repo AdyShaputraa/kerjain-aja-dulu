@@ -1,6 +1,12 @@
 import { z } from "../zod.js";
 
-export const NOTIFICATION_TYPES = ["mention", "assignment", "comment", "due_date"] as const;
+export const NOTIFICATION_TYPES = [
+  "mention",
+  "assignment",
+  "comment",
+  "due_date",
+  "sprint",
+] as const;
 export const NOTIFICATION_LIMIT_MAX = 50;
 export const NOTIFICATION_LIMIT_DEFAULT = 20;
 export const NOTIFICATION_FILTERS = ["all", "unread"] as const;
@@ -14,6 +20,8 @@ export const notificationDataSchema = z
   .object({
     boardId: z.uuid().optional(),
     projectId: z.uuid().optional(),
+    sprintId: z.uuid().optional(),
+    sprintName: z.string().optional(),
     cardId: z.uuid().optional(),
     actorId: z.uuid().optional(),
     actorName: z.string().optional(),

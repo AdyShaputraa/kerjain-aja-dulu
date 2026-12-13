@@ -14,6 +14,8 @@ export const activitySchema = z.object({
   verb: z.string(),
   entityType: z.string(),
   entityId: z.uuid(),
+  boardId: z.uuid().nullable(),
+  sprintId: z.uuid().nullable(),
   cardId: z.uuid().nullable(),
   actor: activityActorSchema,
   metadata: z.record(z.string(), z.unknown()),

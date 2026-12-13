@@ -56,6 +56,8 @@ export interface CreateNotificationInput {
       boardName: string;
       url: string;
       dueDate?: string;
+      sprintName?: string;
+      sprintEvent?: "started" | "completed" | "moved";
     };
   };
 }

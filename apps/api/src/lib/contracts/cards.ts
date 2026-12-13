@@ -1,6 +1,11 @@
 import { z } from "../zod.js";
 
 export const CARD_TITLE_MAX = 200;
+export const CARD_TYPES = ["task", "bug", "story"] as const;
+
+export const cardTypeSchema = z.enum(CARD_TYPES).describe("Card type: task, bug, or story.");
+
+export type CardType = (typeof CARD_TYPES)[number];
 export const CARD_DESCRIPTION_MAX = 20000;
 
 export const cardTitleSchema = z
@@ -26,7 +31,10 @@ export const cardSchema = z.object({
   listId: z.uuid(),
   title: z.string(),
   description: z.string().nullable(),
+  type: cardTypeSchema,
   position: z.string(),
+  sprintId: z.uuid().nullable(),
+  backlogRank: z.string().nullable(),
   dueDate: z.string().nullable(),
   parentCardId: z.uuid().nullable(),
   isSubtask: z.boolean(),
@@ -55,6 +63,7 @@ export const cardParamsSchema = z.object({
 export const createCardRequestSchema = z.object({
   title: cardTitleSchema,
   description: cardDescriptionSchema.optional(),
+  type: cardTypeSchema.optional(),
   dueDate: cardDueDateSchema.optional(),
 });
 
@@ -62,6 +71,7 @@ export const updateCardRequestSchema = z
   .object({
     title: cardTitleSchema.optional(),
     description: cardDescriptionSchema.optional(),
+    type: cardTypeSchema.optional(),
     dueDate: cardDueDateSchema.optional(),
   })
   .refine((value) => Object.values(value).some((entry) => entry !== undefined), {

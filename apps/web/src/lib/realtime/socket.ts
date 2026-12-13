@@ -2,7 +2,7 @@
 
 import { io, type Socket } from "socket.io-client";
 
-import type { PresenceUser, RealtimeEnvelope } from "./realtime";
+import type { PresenceUser, ProjectRealtimeEnvelope, RealtimeEnvelope } from "./realtime";
 
 import { env } from "@/env";
 
@@ -11,6 +11,9 @@ interface ServerToClientEvents {
   "board.joined": (payload: { boardId: string; users: PresenceUser[] }) => void;
   "board.left": (payload: { boardId: string }) => void;
   "board.event": (envelope: RealtimeEnvelope) => void;
+  "project.joined": (payload: { projectId: string }) => void;
+  "project.left": (payload: { projectId: string }) => void;
+  "project.event": (envelope: ProjectRealtimeEnvelope) => void;
   "presence.sync": (payload: { boardId: string; users: PresenceUser[] }) => void;
   "notification.created": (payload: {
     id: string;
@@ -28,6 +31,11 @@ interface ClientToServerEvents {
     ack?: (response: { ok: boolean; code?: string; users?: PresenceUser[] }) => void,
   ) => void;
   "board.leave": (payload: { boardId: string }) => void;
+  "project.join": (
+    payload: { projectId: string },
+    ack?: (response: { ok: boolean; code?: string }) => void,
+  ) => void;
+  "project.leave": (payload: { projectId: string }) => void;
   "presence.heartbeat": (payload: { boardId: string }) => void;
 }
 

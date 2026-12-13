@@ -1,12 +1,25 @@
-import { REAL_TIME_EVENT_TYPES } from "../../lib/contracts/realtime.js";
+import {
+  PROJECT_REAL_TIME_EVENT_TYPES,
+  REAL_TIME_EVENT_TYPES,
+} from "../../lib/contracts/realtime.js";
 
-import type { RealTimeEnvelope, RealTimeEventType } from "../../lib/contracts/realtime.js";
+import type {
+  ProjectRealTimeEnvelope,
+  ProjectRealTimeEventType,
+  RealTimeEnvelope,
+  RealTimeEventType,
+} from "../../lib/contracts/realtime.js";
 import type { DomainEvent } from "../../lib/domain-events.js";
 
 const REAL_TIME_EVENT_SET: ReadonlySet<string> = new Set(REAL_TIME_EVENT_TYPES);
+const PROJECT_REAL_TIME_EVENT_SET: ReadonlySet<string> = new Set(PROJECT_REAL_TIME_EVENT_TYPES);
 
 export function isBroadcastableEvent(name: string): name is RealTimeEventType {
   return REAL_TIME_EVENT_SET.has(name);
+}
+
+export function isProjectBroadcastableEvent(name: string): name is ProjectRealTimeEventType {
+  return PROJECT_REAL_TIME_EVENT_SET.has(name);
 }
 
 function payloadString(payload: DomainEvent["payload"], key: string): string | null {
@@ -37,6 +50,36 @@ export function mapDomainEventToRealtimeEvent(event: DomainEvent): RealTimeEnvel
     id: event.id,
     type: event.name,
     boardId,
+    entityId,
+    version,
+    payload: event.payload,
+  };
+}
+
+/**
+ * Sprint and backlog events are project-scoped, so they are delivered to a
+ * project room instead of a board room. Clients still receive only identifiers
+ * and ordering metadata.
+ */
+export function mapDomainEventToProjectRealtimeEvent(
+  event: DomainEvent,
+): ProjectRealTimeEnvelope | null {
+  if (!isProjectBroadcastableEvent(event.name)) {
+    return null;
+  }
+
+  const projectId = payloadString(event.payload, "projectId");
+  const entityId = payloadString(event.payload, "entityId");
+  const version = payloadString(event.payload, "version");
+
+  if (projectId === null || entityId === null || version === null) {
+    return null;
+  }
+
+  return {
+    id: event.id,
+    type: event.name,
+    projectId,
     entityId,
     version,
     payload: event.payload,

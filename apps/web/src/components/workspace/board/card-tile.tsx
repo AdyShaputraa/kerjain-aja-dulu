@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { CardTypeBadge } from "@/components/workspace/cards/card-type-badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -80,9 +81,10 @@ function CardTile({ card, canEdit, tabbable, mutations, onFocusCard, onOpenCard 
         onFocus={() => onFocusCard(card.id)}
       >
         <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 flex-1 text-sm leading-snug font-medium break-words">
-            {card.title}
-          </p>
+          <div className="min-w-0 flex-1 space-y-1">
+            <CardTypeBadge type={card.type} />
+            <p className="text-sm leading-snug font-medium break-words">{card.title}</p>
+          </div>
           <div className="flex shrink-0 items-center">
             <Button
               type="button"
