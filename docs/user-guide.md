@@ -1,0 +1,131 @@
+# Panduan Pengguna
+
+Panduan ini menjelaskan cara memakai Kerjain Aja Dulu untuk mengelola project, board, dan pekerjaan tim. Semua contoh memakai Bahasa Indonesia; bahasa Inggris tersedia lewat tombol globe di topbar.
+
+## Masuk dan Akun Demo
+
+1. Buka `http://localhost:3000/login`.
+2. Masukkan email dan password.
+3. Setelah masuk, kamu diarahkan ke `/dashboard`.
+
+Untuk mencoba cepat dari data seed:
+
+| Peran  | Email                           | Password                       |
+| ------ | ------------------------------- | ------------------------------ |
+| Owner  | `owner@kerjain-aja-dulu.local`  | `correct horse battery staple` |
+| Admin  | `admin@kerjain-aja-dulu.local`  | `correct horse battery staple` |
+| Member | `member@kerjain-aja-dulu.local` | `correct horse battery staple` |
+| Viewer | `viewer@kerjain-aja-dulu.local` | `correct horse battery staple` |
+
+Password demo mengikuti `SEED_DEMO_PASSWORD` di `apps/api/.env`. Jika nilainya diubah, jalankan ulang seed. Jangan memakai akun demo di production.
+
+- Lupa password memakai tautan reset yang berlaku 30 menit dan hanya bisa dipakai sekali.
+- Registrasi mandiri hanya terbuka untuk domain email yang diizinkan owner organisasi.
+- Sesi login disimpan lewat refresh cookie httpOnly; access token tidak disimpan di localStorage.
+
+## Peran dan Hak Akses
+
+| Aksi                                   | Owner | Admin | Member | Viewer |
+| -------------------------------------- | :---: | :---: | :----: | :----: |
+| Melihat organisasi, anggota, dan board |  ya   |  ya   |   ya   |   ya   |
+| Mengubah pengaturan organisasi         |  ya   | tidak | tidak  | tidak  |
+| Mengundang dan mengelola anggota       |  ya   |  ya   | tidak  | tidak  |
+| Membuat dan mengubah project/board     |  ya   |  ya   |   ya   | tidak  |
+| Menghapus project                      |  ya   |  ya   | tidak  | tidak  |
+| Membuat card, komentar, dan lampiran   |  ya   |  ya   |   ya   | tidak  |
+| Membaca dan memfavoritkan              |  ya   |  ya   |   ya   |   ya   |
+
+Owner/Admin dapat menurunkan role Member menjadi Viewer pada satu project tanpa mengubah role organisasi. Override hanya bisa menurunkan, tidak pernah menaikkan.
+
+## Dashboard dan Navigasi
+
+- **Dashboard** menampilkan ringkasan pekerjaan dan status koneksi API.
+- **Proyek** berisi daftar project aktif dan arsip.
+- **Tim** dipakai owner/admin untuk mengundang anggota dan mengubah peran.
+- **Pengaturan** berisi profil, preferensi tampilan, channel notifikasi, dan pengaturan organisasi.
+- Di layar kecil, sidebar diganti tombol menu. Tombol "Lewati ke konten" muncul saat fokus keyboard.
+
+## Project dan Board
+
+### Membuat project
+
+1. Buka **Proyek** lalu pilih **Proyek baru**.
+2. Isi nama dan key 2–10 huruf/angka. Key menjadi huruf besar dan harus unik dalam organisasi.
+3. Deskripsi opsional, lalu simpan.
+
+Project dapat difavoritkan, diarsipkan, atau dipulihkan. Project yang diarsipkan tidak hilang dan masih bisa dibuka dari filter **Arsip**.
+
+### Membuat board
+
+1. Buka project, lalu pilih **Board baru**.
+2. Isi nama dan pilih background.
+3. Board baru terbuka dengan kanvas kosong; tambahkan list pertama.
+
+Board mendukung drag-and-drop list dan card. Urutan tersimpan di server, sehingga anggota lain melihat posisi yang sama.
+
+## List dan Card
+
+- **Tambah list** membuat kolom baru. Nama list maksimal 80 karakter.
+- **Tambah card** membuat card di list tersebut. Judul maksimal 200 karakter.
+- Card dapat dipindah antar list pada board yang sama. Pindah ke board lain tidak diizinkan.
+- Menu card menyediakan **Buka card** dan **Hapus card**. Penghapusan menyembunyikan card dari board.
+- List dapat diganti nama atau diarsipkan dari menu list.
+
+### Keyboard
+
+- `Tab` berpindah antar kontrol.
+- Panah atas/bawah berpindah card dalam list; panah kiri/kanan berpindah list.
+- `M` masuk mode pindah untuk card yang sedang fokus, lalu panah memilih tujuan, `Enter` menyimpan, `Escape` membatalkan.
+- `Space` mengangkat card untuk drag-and-drop keyboard, panah memindahkan, `Space`/`Enter` menjatuhkan, `Escape` membatalkan.
+- `Ctrl/Cmd + K` membuka pencarian.
+
+## Detail Card
+
+Klik **Buka card** untuk membuka dialog detail:
+
+- **Judul dan deskripsi** — deskripsi mendukung Markdown aman (tanpa HTML mentah). Tautan hanya boleh `http`, `https`, atau `mailto`.
+- **Assignee** — hanya anggota aktif organisasi. Card dapat punya beberapa assignee.
+- **Label** — label milik board yang sama. Label dapat dibuat, diubah, atau dihapus dari dialog.
+- **Tenggat** — tanggal, dengan penanda terlambat atau segera jatuh tempo.
+- **Checklist** — item dapat dicentang, diurutkan, dan dihapus.
+- **Subtask** — satu level di bawah card induk; subtask tidak bisa punya subtask lagi.
+- **Lampiran** — maksimal 25 MB per file. Tipe yang diizinkan: gambar, PDF, DOCX, XLSX, TXT, dan ZIP. File diunggah langsung ke object storage lewat URL sementara.
+- **Komentar** — tulis komentar dan sebut anggota dengan `@nama`. Mention mengirim notifikasi. Penulis, admin, dan owner dapat mengubah atau menghapus komentar.
+- **Aktivitas** — riwayat perubahan card dalam urutan waktu.
+
+Jika ada perubahan yang belum disimpan, menutup dialog akan meminta konfirmasi.
+
+## Pencarian dan Filter
+
+- Tekan `Ctrl/Cmd + K` atau klik tombol cari di topbar.
+- Kata kunci minimal 2 karakter. Hasil dikelompokkan menjadi project, board, dan card.
+- Pilih hasil dengan mouse atau panah + `Enter`.
+- Filter board tersedia untuk assignee, label, dan tenggat (`Lewat tenggat`, `Hari ini`, `7 hari ke depan`, `Tanpa tenggat`). Filter disimpan di URL sehingga bisa dibagikan.
+
+## Notifikasi
+
+- Lonceng di topbar menampilkan jumlah notifikasi belum dibaca.
+- Notifikasi muncul untuk mention, penugasan, komentar, dan tenggat.
+- Gunakan filter **Semua/Belum dibaca**, tandai satu, atau **Tandai semua dibaca**.
+- Channel in-app dan email dapat diatur per tipe di **Pengaturan → Notifikasi**.
+- Jika board atau card sudah dihapus, notifikasi menampilkan keterangan tanpa tautan.
+
+## Pengaturan
+
+- **Profil:** nama tampilan, email read-only, bahasa, dan zona waktu.
+- **Preferensi:** tema terang/gelap/sistem dan bahasa. Perubahan langsung diterapkan.
+- **Notifikasi:** aktifkan atau matikan in-app/email per tipe event.
+- **Organisasi:** nama workspace, domain pendaftaran mandiri, dan role default. Hanya owner yang dapat menyimpan.
+
+## Tips dan Batasan
+
+- Gunakan key project yang singkat dan konsisten, misalnya `WEB`, `MOB`, atau `OPS`.
+- Board dengan 500 card tetap dapat dimuat; gunakan filter untuk mempersempit pekerjaan.
+- Semua data terikat ke organisasi. Membuka tautan resource milik organisasi lain akan menghasilkan "tidak ditemukan".
+- Jika sesi berakhir, aplikasi mencoba refresh otomatis. Bila gagal, kamu diarahkan untuk masuk kembali.
+
+## Bantuan
+
+- Panduan developer dan arsitektur: [`docs/developer-guide.md`](developer-guide.md)
+- Hasil review keamanan: [`docs/security/asvs-level-2-review.md`](security/asvs-level-2-review.md)
+- Laporan bug: buat issue di repository GitHub dengan langkah reproduksi dan versi commit.

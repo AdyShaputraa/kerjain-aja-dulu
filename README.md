@@ -4,6 +4,13 @@
 
 Open-source project and task management for internal teams: Trello-like simplicity with Jira-style sprints and backlog.
 
+## Dokumentasi
+
+- [Panduan pengguna](docs/user-guide.md): board, card, kolaborasi, role, notifikasi, dan pengaturan.
+- [Panduan developer](docs/developer-guide.md): arsitektur, environment, testing, dan kontribusi.
+- [Architecture Decision Records](docs/adr/README.md): keputusan monorepo, modular monolith, fractional indexing, auth, realtime, dan database.
+- [Review keamanan ASVS Level 2](docs/security/asvs-level-2-review.md): temuan, perbaikan, dan risiko yang diterima.
+
 ## Quickstart
 
 Prasyarat:
@@ -44,7 +51,7 @@ Jalankan dependency lokal:
 docker compose up -d --wait
 ```
 
-Terapkan migrasi dan seed data dasar:
+Terapkan migrasi dan seed demo:
 
 ```bash
 pnpm --filter @kad/api db:migrate:deploy
@@ -77,6 +84,7 @@ curl http://localhost:4000/api/v1/ping
 apps/
   web/        Next.js App Router, React, Tailwind CSS
   api/        Express API, Prisma, PostgreSQL, Redis
+  e2e/        Playwright critical journeys
 packages/
   config/     Base TypeScript, ESLint, dan Prettier
   shared/     Skema env, tipe, konstanta, dan util bersama
@@ -84,6 +92,9 @@ packages/
 docker/
   api.Dockerfile
   web.Dockerfile
+docs/
+  adr/        Architecture Decision Records
+  security/   Review keamanan
 ```
 
 ## Environment
@@ -137,14 +148,25 @@ pnpm --filter @kad/api db:studio
 
 Gunakan `db:migrate:deploy` untuk menerapkan migrasi yang sudah ada di environment non-development.
 
-Seed data dasar:
+Seed demo:
 
 ```bash
 pnpm --filter @kad/api db:seed
+pnpm --filter @kad/api db:seed:base
 pnpm --filter @kad/api db:seed:reset
+pnpm --filter @kad/api db:reset
 ```
 
-Seed membuat organisasi dasar, Owner, dan membership Owner. Jalankan `db:seed` dua kali untuk memastikan data tidak duplikat. Seed dan reset menolak berjalan saat `NODE_ENV=production`.
+`db:seed` membuat organisasi demo lengkap: empat akun, beberapa project dan board, label, komentar, checklist, subtask, notifikasi, serta board sintetis berisi 500 card untuk uji performa. Data dibuat deterministik dan idempoten; menjalankan seed dua kali tidak menduplikasi baris. Gunakan `SEED_DEMO_PERFORMANCE_BOARD=false` untuk melewati board 500 card.
+
+| Peran  | Email                           | Password                       |
+| ------ | ------------------------------- | ------------------------------ |
+| Owner  | `owner@kerjain-aja-dulu.local`  | `correct horse battery staple` |
+| Admin  | `admin@kerjain-aja-dulu.local`  | `correct horse battery staple` |
+| Member | `member@kerjain-aja-dulu.local` | `correct horse battery staple` |
+| Viewer | `viewer@kerjain-aja-dulu.local` | `correct horse battery staple` |
+
+Password mengikuti `SEED_OWNER_PASSWORD` dan `SEED_DEMO_PASSWORD`. `db:seed:base` hanya membuat organisasi dasar dan Owner. Seed, reset, dan `db:reset` menolak berjalan saat `NODE_ENV=production`; reset hanya menghapus organisasi demo dan akun demo, bukan tenant lain. Detail variabel ada di `apps/api/.env.example`.
 
 ## Authentication
 
@@ -354,6 +376,10 @@ CSRF memakai pola double-submit:
 
 Helmet memasang header keamanan dasar (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, dan lainnya). CSP dimatikan agar halaman Scalar tetap berfungsi; `Cross-Origin-Resource-Policy` diset `cross-origin` untuk API lintas origin. CORS tetap memakai allowlist `CORS_ORIGIN` dengan credentials.
 
+Web Next.js memasang CSP dan header keamanan lewat `apps/web/src/lib/security-headers.ts`. HSTS hanya dikirim pada build production. API menandai seluruh respons `/api/v1` sebagai `Cache-Control: no-store`, menyamarkan token undangan dan authorization code OAuth di access log, dan membatasi resend verification serta change password dengan rate limit.
+
+Review OWASP ASVS Level 2 beserta temuan dan perbaikannya ada di [`docs/security/asvs-level-2-review.md`](docs/security/asvs-level-2-review.md).
+
 Log aplikasi meredaksi header `authorization`/`cookie` serta field password/token; rate limit key email disimpan sebagai hash.
 
 Agar registrasi lokal bisa dipakai, isi domain pada organisasi melalui seed:
@@ -378,11 +404,21 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm --filter @kad/api test:integration
+pnpm test:e2e
 pnpm build
 pnpm format:check
 ```
 
-Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API membutuhkan `apps/api/.env`; web membutuhkan `apps/web/.env`. `test:integration` membutuhkan `DATABASE_URL` yang bisa dijangkau; tanpa itu suite integration otomatis di-skip. Matriks otorisasi dan isolasi lintas tenant ada di `apps/api/tests/cross-tenant.integration.test.ts`.
+Gunakan `pnpm dev` untuk menjalankan semua task development yang tersedia. API membutuhkan `apps/api/.env`; web membutuhkan `apps/web/.env`. `test:integration` membutuhkan `DATABASE_URL` yang bisa dijangkau; tanpa itu suite integration otomatis di-skip. Matriks otorisasi dan isolasi lintas tenant ada di `apps/api/tests/cross-tenant.integration.test.ts` dan `apps/api/tests/tenant-isolation.integration.test.ts`.
+
+E2E Playwright menjalankan API dan web sebagai `webServer`, menerapkan migrasi, lalu seed organisasi khusus `kerjain-e2e` tanpa menyentuh data demo lokal:
+
+```bash
+pnpm --filter @kad/e2e install:browsers
+pnpm test:e2e
+```
+
+Konfigurasi ada di `apps/e2e/playwright.config.ts`; retry 1, trace/screenshot/video saat gagal, dan artifact HTML report diunggah CI.
 
 ### Menjalankan API
 
@@ -508,10 +544,13 @@ Dashboard menampilkan kartu status API yang memakai query tersebut: skeleton saa
 
 API mengizinkan origin web lewat `CORS_ORIGIN` (dipisah koma) dan mengirim `Access-Control-Allow-Credentials` serta `X-Request-Id` di exposed headers. Untuk lokal, `apps/api/.env` memakai `CORS_ORIGIN=http://localhost:3000`.
 
-`NEXT_PUBLIC_API_URL` dibaca saat build. CI mengisinya lewat environment job, dan `docker/web.Dockerfile` menerimanya sebagai build arg dengan default `http://localhost:4000`:
+`NEXT_PUBLIC_API_URL` dibaca saat build. CI mengisinya lewat environment job, dan `docker/web.Dockerfile` menerimanya sebagai build arg dengan default `http://localhost:4000`. `NEXT_PUBLIC_S3_ENDPOINT` opsional untuk mengizinkan origin object storage tertentu pada CSP; default development adalah `http://localhost:9000`, sedangkan storage HTTPS sudah diizinkan oleh `connect-src`:
 
 ```bash
-docker build -f docker/web.Dockerfile --build-arg NEXT_PUBLIC_API_URL=https://api.example.com -t kerjain-web .
+docker build -f docker/web.Dockerfile \
+  --build-arg NEXT_PUBLIC_API_URL=https://api.example.com \
+  --build-arg NEXT_PUBLIC_S3_ENDPOINT=https://files.example.com \
+  -t kerjain-web .
 ```
 
 ## Error Tracking
@@ -816,7 +855,8 @@ Workflow `.github/workflows/ci.yml` berjalan pada setiap pull request dan push k
 - `pnpm lint`,
 - `pnpm typecheck`,
 - `pnpm test` dengan coverage service layer minimal 80%,
-- `pnpm build`.
+- `pnpm build`,
+- job Playwright terpisah untuk alur kritis di Chromium dengan artifact trace/screenshot/report.
 
 CI juga menyalakan service container PostgreSQL 16 dan Redis 7, menerapkan migrasi Prisma, menjalankan integration test database/Redis/seed, lalu membangun dan smoke test image API dan web.
 
