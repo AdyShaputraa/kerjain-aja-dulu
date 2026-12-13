@@ -32,6 +32,8 @@ const METADATA_KEYS = [
   "endDate",
   "status",
   "name",
+  "fieldId",
+  "fieldKey",
 ] as const;
 
 const SKIPPED_EVENTS: ReadonlySet<string> = new Set([

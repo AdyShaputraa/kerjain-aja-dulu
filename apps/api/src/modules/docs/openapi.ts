@@ -80,6 +80,15 @@ import {
   updateCommentRequestSchema,
 } from "../../lib/contracts/comments.js";
 import {
+  createCustomFieldRequestSchema,
+  customFieldCollectionResponseSchema,
+  customFieldResponseSchema,
+  customFieldSchema,
+  customFieldValueResponseSchema,
+  setCustomFieldValueRequestSchema,
+  updateCustomFieldRequestSchema,
+} from "../../lib/contracts/custom-fields.js";
+import {
   createLabelRequestSchema,
   labelCollectionResponseSchema,
   labelResponseSchema,
@@ -311,6 +320,28 @@ const createCardRequest = registry.register("CreateCardRequest", createCardReque
 const updateCardRequest = registry.register("UpdateCardRequest", updateCardRequestSchema);
 const moveCardRequest = registry.register("MoveCardRequest", moveCardRequestSchema);
 const cardDetailResponse = registry.register("CardDetailResponse", cardDetailResponseSchema);
+registry.register("CustomField", customFieldSchema);
+const customFieldResponse = registry.register("CustomFieldResponse", customFieldResponseSchema);
+const customFieldCollectionResponse = registry.register(
+  "CustomFieldCollectionResponse",
+  customFieldCollectionResponseSchema,
+);
+const createCustomFieldRequest = registry.register(
+  "CreateCustomFieldRequest",
+  createCustomFieldRequestSchema,
+);
+const updateCustomFieldRequest = registry.register(
+  "UpdateCustomFieldRequest",
+  updateCustomFieldRequestSchema,
+);
+const setCustomFieldValueRequest = registry.register(
+  "SetCustomFieldValueRequest",
+  setCustomFieldValueRequestSchema,
+);
+const customFieldValueResponse = registry.register(
+  "CustomFieldValueResponse",
+  customFieldValueResponseSchema,
+);
 registry.register("Sprint", sprintSchema);
 const sprintResponse = registry.register("SprintResponse", sprintResponseSchema);
 const sprintCollectionResponse = registry.register(
@@ -4607,6 +4638,256 @@ registry.registerPath({
     },
     404: {
       description: "The sprint was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/custom-fields",
+  tags: ["Custom Fields"],
+  summary: "List custom field definitions",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Lists the custom fields configured for a project in display order. Every active member can read the definitions.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Custom field definitions ordered by position.",
+      content: {
+        "application/json": { schema: customFieldCollectionResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/projects/{projectId}/custom-fields",
+  tags: ["Custom Fields"],
+  summary: "Create a custom field definition",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Only project Owners and Admins can create definitions. Keys are unique per project and may contain lowercase letters, numbers, and underscores. Select fields require at least one unique option.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: createCustomFieldRequest },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The custom field was created.",
+      content: {
+        "application/json": { schema: customFieldResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot manage project custom fields.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the active organization.",
+      content: problemContent,
+    },
+    409: {
+      description: "The key is already used in this project.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/custom-fields/{fieldId}",
+  tags: ["Custom Fields"],
+  summary: "Update a custom field definition",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Only project Owners and Admins can update definitions. A field type cannot change while cards have values, and options that are still in use cannot be removed.",
+  request: {
+    params: z.object({ fieldId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: updateCustomFieldRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The updated custom field.",
+      content: {
+        "application/json": { schema: customFieldResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot manage project custom fields.",
+      content: problemContent,
+    },
+    404: {
+      description: "The field was not found in the active organization.",
+      content: problemContent,
+    },
+    409: {
+      description: "The key is taken, the type is locked, or an option is still in use.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/custom-fields/{fieldId}",
+  tags: ["Custom Fields"],
+  summary: "Delete a custom field definition",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Only project Owners and Admins can delete definitions. Values stored for the field are removed with it.",
+  request: {
+    params: z.object({ fieldId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The custom field was deleted.",
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot manage project custom fields.",
+      content: problemContent,
+    },
+    404: {
+      description: "The field was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/v1/cards/{cardId}/custom-fields/{fieldId}",
+  tags: ["Custom Fields"],
+  summary: "Set a card custom field value",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above can set typed values. The value must match the field type: text, number, YYYY-MM-DD date, or one of the field options. Required fields cannot be cleared.",
+  request: {
+    params: z.object({ cardId: z.uuid(), fieldId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: setCustomFieldValueRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The stored custom field value.",
+      content: {
+        "application/json": { schema: customFieldValueResponse },
+      },
+    },
+    400: {
+      description: "The value does not match the field definition.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot change card values.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card or field was not found in the active organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/cards/{cardId}/custom-fields/{fieldId}",
+  tags: ["Custom Fields"],
+  summary: "Clear a card custom field value",
+  security: [{ bearerAuth: [] }],
+  description: "Members and above can clear optional values. Required fields return 400.",
+  request: {
+    params: z.object({ cardId: z.uuid(), fieldId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The value was cleared or already absent.",
+    },
+    400: {
+      description: "The field is required.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot change card values.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card or field was not found in the active organization.",
       content: problemContent,
     },
     500: {

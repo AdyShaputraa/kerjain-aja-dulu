@@ -72,6 +72,7 @@ function cardDetail(): CardDetailRecord {
     assignees: [],
     checklistItems: [],
     subtasks: [],
+    customFields: [],
   };
 }
 

@@ -87,6 +87,8 @@ describe("RBAC policy", () => {
         "content:create",
         "content:update",
         "content:delete",
+        "custom_field:read",
+        "custom_field:write",
       ],
       viewer: [
         "organization:read",
@@ -95,6 +97,7 @@ describe("RBAC policy", () => {
         "project:read",
         "project_membership:read",
         "content:read",
+        "custom_field:read",
       ],
     };
 

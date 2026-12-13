@@ -2,7 +2,7 @@ import { prisma } from "../../lib/prisma.js";
 import { tenantWhere } from "../tenancy/tenant-context.js";
 
 import type { TenantContext } from "../tenancy/tenant-context.js";
-import type { BoardBackgroundPreset, CardType, Prisma } from "@prisma/client";
+import type { BoardBackgroundPreset, CardType, CustomFieldType, Prisma } from "@prisma/client";
 
 export interface BoardRecord {
   id: string;
@@ -43,10 +43,25 @@ export interface SnapshotCardRecord {
   updatedAt: Date;
 }
 
+export interface BoardCustomFieldFilter {
+  fieldId: string;
+  type: CustomFieldType;
+  value: string | number;
+}
+
+export interface BoardCustomFieldRecord {
+  id: string;
+  key: string;
+  type: CustomFieldType;
+  options: string[];
+  position: string;
+}
+
 export interface SnapshotCardFilters {
   assigneeIds: string[];
   labelIds: string[];
   due?: { from: Date; to: Date } | { none: true };
+  customFields: BoardCustomFieldFilter[];
 }
 
 export interface BoardSnapshotContent {
@@ -116,6 +131,10 @@ export interface BoardServiceRepository {
   ): Promise<BoardSnapshotContent>;
   findActiveMemberIds(tenant: TenantContext, userIds: string[]): Promise<string[]>;
   findBoardLabelIds(tenant: TenantContext, boardId: string, labelIds: string[]): Promise<string[]>;
+  findProjectCustomFields(
+    tenant: TenantContext,
+    projectId: string,
+  ): Promise<BoardCustomFieldRecord[]>;
   findOrganizationTimezone(tenant: TenantContext): Promise<string>;
 }
 
@@ -130,6 +149,46 @@ const boardSelect = {
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.BoardSelect;
+
+function customFieldClause(filter: BoardCustomFieldFilter): Prisma.CardWhereInput {
+  if (filter.type === "number") {
+    return {
+      customFieldValues: {
+        some: { fieldId: filter.fieldId, valueNumber: filter.value as number },
+      },
+    };
+  }
+
+  if (filter.type === "date") {
+    const start = new Date(`${filter.value as string}T00:00:00.000Z`);
+
+    return {
+      customFieldValues: {
+        some: {
+          fieldId: filter.fieldId,
+          valueDate: { gte: start, lt: new Date(start.getTime() + 24 * 60 * 60 * 1000) },
+        },
+      },
+    };
+  }
+
+  if (filter.type === "select") {
+    return {
+      customFieldValues: {
+        some: { fieldId: filter.fieldId, valueOption: filter.value as string },
+      },
+    };
+  }
+
+  return {
+    customFieldValues: {
+      some: {
+        fieldId: filter.fieldId,
+        valueText: { contains: filter.value as string, mode: "insensitive" },
+      },
+    },
+  };
+}
 
 function snapshotCardWhere(
   tenant: TenantContext,
@@ -147,6 +206,9 @@ function snapshotCardWhere(
       : {}),
     ...(filters.labelIds.length > 0
       ? { labels: { some: { labelId: { in: filters.labelIds } } } }
+      : {}),
+    ...(filters.customFields.length > 0
+      ? { AND: filters.customFields.map((filter) => customFieldClause(filter)) }
       : {}),
     ...(filters.due === undefined
       ? {}
@@ -409,6 +471,30 @@ export const boardServiceRepository: BoardServiceRepository = {
     });
 
     return labels.map((label) => label.id);
+  },
+
+  async findProjectCustomFields(tenant, projectId) {
+    const fields = await prisma.customField.findMany({
+      where: {
+        ...tenantWhere(tenant),
+        projectId,
+      },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        key: true,
+        type: true,
+        options: true,
+        position: true,
+      },
+    });
+
+    return fields.map((field) => ({
+      ...field,
+      options: Array.isArray(field.options)
+        ? field.options.filter((option): option is string => typeof option === "string")
+        : [],
+    }));
   },
 
   async findOrganizationTimezone(tenant) {

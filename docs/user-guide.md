@@ -107,12 +107,22 @@ Jika ada perubahan yang belum disimpan, menutup dialog akan meminta konfirmasi.
 - Sprint terencana dapat diubah atau dihapus. Menghapus sprint mengembalikan card-nya ke backlog.
 - Perubahan sprint tercatat di aktivitas dan dikirim ke notifikasi serta update realtime.
 
+## Custom Field
+
+- Buka **Proyek → Custom field** untuk mengelola field khusus project.
+- Field dapat bertipe **Teks**, **Angka**, **Tanggal**, atau **Pilihan**. Field pilihan wajib memiliki minimal satu opsi unik.
+- Hanya Owner dan Admin project yang dapat membuat, mengubah, atau menghapus definisi. Member dapat mengisi nilai; Viewer hanya membaca.
+- Key field unik per project dan hanya boleh berisi huruf kecil, angka, dan underscore. Tipe field tidak dapat diubah selama masih ada nilai.
+- Nilai field tampil di detail card sesuai tipenya. Field bertanda **Wajib** tidak boleh dikosongkan.
+- Filter board mendukung setiap custom field. Filter teks mencari sebagian kata tanpa membedakan huruf besar/kecil, pilihan mencocokkan opsi, angka harus numerik, dan tanggal memakai format `YYYY-MM-DD`. Filter disimpan di URL.
+- Menghapus field juga menghapus seluruh nilainya di card.
+
 ## Pencarian dan Filter
 
 - Tekan `Ctrl/Cmd + K` atau klik tombol cari di topbar.
 - Kata kunci minimal 2 karakter. Hasil dikelompokkan menjadi project, board, dan card.
 - Pilih hasil dengan mouse atau panah + `Enter`.
-- Filter board tersedia untuk assignee, label, dan tenggat (`Lewat tenggat`, `Hari ini`, `7 hari ke depan`, `Tanpa tenggat`). Filter disimpan di URL sehingga bisa dibagikan.
+- Filter board tersedia untuk assignee, label, tenggat (`Lewat tenggat`, `Hari ini`, `7 hari ke depan`, `Tanpa tenggat`), dan custom field. Filter disimpan di URL sehingga bisa dibagikan.
 
 ## Notifikasi
 

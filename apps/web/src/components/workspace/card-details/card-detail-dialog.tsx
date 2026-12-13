@@ -27,6 +27,7 @@ import { ActivityTimeline } from "./activity-timeline";
 import { AttachmentSection } from "./attachment-section";
 import { ChecklistSection } from "./checklist-section";
 import { CommentThread } from "./comment-thread";
+import { CustomFieldSection } from "./custom-field-section";
 import { DueDatePicker } from "./due-date-picker";
 import { LabelPicker } from "./label-picker";
 import { MarkdownEditor } from "./markdown-editor";
@@ -38,6 +39,7 @@ import type { ReactNode } from "react";
 interface CardDetailDialogProps {
   cardId: string;
   boardId: string;
+  projectId?: string;
   canEdit: boolean;
   members: ProjectAccessMember[];
   open: boolean;
@@ -56,6 +58,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function CardDetailDialog({
   cardId,
   boardId,
+  projectId,
   canEdit,
   members,
   open,
@@ -294,6 +297,16 @@ export function CardDetailDialog({
                         <option value="bug">{t("cardTypes.bug")}</option>
                         <option value="story">{t("cardTypes.story")}</option>
                       </select>
+                    </Section>
+
+                    <Section title={t("customFieldsHeading")}>
+                      <CustomFieldSection
+                        fields={card.customFields}
+                        readOnly={!canEdit}
+                        mutations={mutations}
+                        projectId={projectId}
+                        canManage={canModerate}
+                      />
                     </Section>
 
                     <Section title={t("dueDateHeading")}>

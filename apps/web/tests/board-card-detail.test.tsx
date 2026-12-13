@@ -5,11 +5,20 @@ import { BoardCanvas } from "@/components/workspace/board/board-canvas";
 
 import type { BoardMutations } from "@/lib/board/use-board";
 import type { BoardSnapshot } from "@/lib/api/workspace";
+import type { ReactNode } from "react";
 
 import { renderWithIntl } from "./test-utils";
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/",
 }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {
@@ -82,6 +91,7 @@ vi.mock("@/lib/board/use-card-details", () => ({
       assignees: [],
       checklistItems: [],
       subtasks: [],
+      customFields: [],
     },
     isLoading: false,
     isError: false,
@@ -98,6 +108,8 @@ vi.mock("@/lib/board/use-card-details", () => ({
   useCardDetailMutations: () => ({
     updateCard: { mutateAsync: vi.fn(), isPending: false },
     setAssignees: { mutateAsync: vi.fn(), isPending: false },
+    setCustomFieldValue: { mutateAsync: vi.fn(), isPending: false, variables: undefined },
+    clearCustomFieldValue: { mutateAsync: vi.fn(), isPending: false, variables: undefined },
     createLabel: { mutateAsync: vi.fn(), isPending: false },
     updateLabel: { mutateAsync: vi.fn(), isPending: false },
     deleteLabel: { mutateAsync: vi.fn(), isPending: false },

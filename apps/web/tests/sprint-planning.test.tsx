@@ -6,8 +6,17 @@ import { SprintBoard } from "@/components/workspace/sprints/sprint-board";
 import { SprintHeader } from "@/components/workspace/sprints/sprint-header";
 
 import type { BacklogCard, SprintBoardData, WorkspaceSprint } from "@/lib/api/workspace";
+import type { ReactNode } from "react";
 
 import { renderWithIntl } from "./test-utils";
+
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/",
+}));
 
 const projectId = "6f0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e";
 const sprintId = "7f0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d6e";

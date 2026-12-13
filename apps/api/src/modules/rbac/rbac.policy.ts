@@ -32,6 +32,9 @@ export const RBAC_ACTIONS = [
   "content:create",
   "content:update",
   "content:delete",
+  "custom_field:read",
+  "custom_field:write",
+  "custom_field:manage",
 ] as const;
 
 export type RbacAction = (typeof RBAC_ACTIONS)[number];
@@ -43,6 +46,7 @@ const READ_ACTIONS: readonly RbacAction[] = [
   "project:read",
   "project_membership:read",
   "content:read",
+  "custom_field:read",
 ];
 
 const MEMBER_ACTIONS: readonly RbacAction[] = [
@@ -51,6 +55,7 @@ const MEMBER_ACTIONS: readonly RbacAction[] = [
   "content:create",
   "content:update",
   "content:delete",
+  "custom_field:write",
 ];
 
 const ADMIN_ACTIONS: readonly RbacAction[] = [
@@ -60,6 +65,7 @@ const ADMIN_ACTIONS: readonly RbacAction[] = [
   "invitation:revoke",
   "project:delete",
   "project_membership:manage",
+  "custom_field:manage",
 ];
 
 const OWNER_ACTIONS: readonly RbacAction[] = ["organization:update"];

@@ -33,6 +33,7 @@ export const DOMAIN_EVENT_NAMES = [
   "card.subtask_deleted",
   "card.sprint_changed",
   "card.backlog_reordered",
+  "card.custom_field_changed",
   "sprint.created",
   "sprint.updated",
   "sprint.deleted",
@@ -49,6 +50,9 @@ export const DOMAIN_EVENT_NAMES = [
   "attachment.deleted",
   "notification.created",
   "card.due_soon",
+  "custom_field.created",
+  "custom_field.updated",
+  "custom_field.deleted",
 ] as const;
 
 export type DomainEventName = (typeof DOMAIN_EVENT_NAMES)[number];

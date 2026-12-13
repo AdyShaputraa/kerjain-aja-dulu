@@ -6,11 +6,20 @@ import { BoardCanvas } from "@/components/workspace/board/board-canvas";
 
 import type { BoardMutations } from "@/lib/board/use-board";
 import type { BoardSnapshot } from "@/lib/api/workspace";
+import type { ReactNode } from "react";
 
 import { renderWithIntl } from "./test-utils";
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/",
 }));
 
 const board = {

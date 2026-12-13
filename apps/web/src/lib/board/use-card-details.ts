@@ -14,6 +14,7 @@ import type {
 
 import {
   assignCardLabel,
+  clearCardCustomFieldValue as clearCardCustomFieldValueRequest,
   createChecklistItem as createChecklistItemRequest,
   createLabel as createLabelRequest,
   createSubtask as createSubtaskRequest,
@@ -24,6 +25,7 @@ import {
   fetchCardDetail,
   moveChecklistItem as moveChecklistItemRequest,
   setCardAssignees as setCardAssigneesRequest,
+  setCardCustomFieldValue as setCardCustomFieldValueRequest,
   unassignCardLabel,
   updateCard as updateCardRequest,
   updateChecklistItem as updateChecklistItemRequest,
@@ -115,6 +117,18 @@ export function useCardDetailMutations(
     onSuccess: invalidateDetail,
   });
 
+  const setCustomFieldValue = useMutation({
+    mutationFn: (input: { fieldId: string; value: string | number }) =>
+      setCardCustomFieldValueRequest(requireOrganization(), cardId, input.fieldId, input.value),
+    onSuccess: invalidateCard,
+  });
+
+  const clearCustomFieldValue = useMutation({
+    mutationFn: (fieldId: string) =>
+      clearCardCustomFieldValueRequest(requireOrganization(), cardId, fieldId),
+    onSuccess: invalidateCard,
+  });
+
   const createLabel = useMutation({
     mutationFn: (input: CreateLabelInput) =>
       createLabelRequest(requireOrganization(), boardId, input),
@@ -188,6 +202,8 @@ export function useCardDetailMutations(
   return {
     updateCard,
     setAssignees,
+    setCustomFieldValue,
+    clearCustomFieldValue,
     createLabel,
     updateLabel,
     deleteLabel,
