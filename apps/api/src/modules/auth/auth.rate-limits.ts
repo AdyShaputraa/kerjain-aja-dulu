@@ -21,6 +21,8 @@ export interface AuthRateLimiters {
   forgot: RequestHandler;
   reset: RequestHandler;
   refresh: RequestHandler;
+  resend: RequestHandler;
+  changePassword: RequestHandler;
 }
 
 export function createAuthRateLimiters(createLimiter: RateLimiterFactory): AuthRateLimiters {
@@ -95,6 +97,34 @@ export function createAuthRateLimiters(createLimiter: RateLimiterFactory): AuthR
           limit: 60,
           windowSeconds: 60,
           prefix: "auth:refresh:ip",
+        }),
+        key: ipRateLimitKey,
+      },
+    ]),
+    resend: createRateLimitMiddleware([
+      {
+        limiter: createLimiter({
+          limit: 10,
+          windowSeconds: 60,
+          prefix: "auth:resend:ip",
+        }),
+        key: ipRateLimitKey,
+      },
+      {
+        limiter: createLimiter({
+          limit: 5,
+          windowSeconds: 60 * 60,
+          prefix: "auth:resend:email",
+        }),
+        key: emailRateLimitKey,
+      },
+    ]),
+    changePassword: createRateLimitMiddleware([
+      {
+        limiter: createLimiter({
+          limit: 10,
+          windowSeconds: 60,
+          prefix: "auth:change-password:ip",
         }),
         key: ipRateLimitKey,
       },

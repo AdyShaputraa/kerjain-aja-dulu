@@ -364,6 +364,8 @@ function BoardCanvas({ snapshot, canEdit, mutations, members = [] }: BoardCanvas
     }
 
     if (moveMode) {
+      event.stopPropagation();
+
       if (event.key === "Escape") {
         event.preventDefault();
         setMoveMode(null);
@@ -480,7 +482,7 @@ function BoardCanvas({ snapshot, canEdit, mutations, members = [] }: BoardCanvas
           role="region"
           aria-label={t("regionLabel")}
           tabIndex={-1}
-          onKeyDown={handleBoardKeyDown}
+          onKeyDownCapture={handleBoardKeyDown}
           className="flex gap-4 overflow-x-auto pb-4"
         >
           <SortableContext

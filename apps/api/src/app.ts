@@ -85,6 +85,11 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   }
 
   app.use(express.json({ limit: "1mb" }));
+  app.use("/api/v1", (_request, response, next) => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Pragma", "no-cache");
+    next();
+  });
   app.use(createHealthRouter(options.readinessChecks));
   app.use("/api/v1", docsRouter);
   app.use("/api/v1", systemRouter);

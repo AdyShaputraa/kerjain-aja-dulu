@@ -3,10 +3,14 @@ import pino, { type DestinationStream, type Logger, type LoggerOptions } from "p
 const REDACTION_PATHS = [
   "req.headers.authorization",
   "req.headers.cookie",
+  "req.headers['x-csrf-token']",
+  "res.headers['set-cookie']",
   "authorization",
   "*.authorization",
   "cookie",
   "*.cookie",
+  "set-cookie",
+  "*.set-cookie",
   "password",
   "*.password",
   "passwordHash",
@@ -17,6 +21,8 @@ const REDACTION_PATHS = [
   "*.accessToken",
   "refreshToken",
   "*.refreshToken",
+  "csrfToken",
+  "*.csrfToken",
   "secret",
   "*.secret",
 ];

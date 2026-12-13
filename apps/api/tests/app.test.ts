@@ -90,6 +90,62 @@ describe("API bootstrap", () => {
     expect(response.body.requestId).toBe("client-request-1");
   });
 
+  it("marks API responses as non-cacheable", async () => {
+    const response = await request(createApp()).get("/api/v1/ping");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["pragma"]).toBe("no-cache");
+  });
+
+  it("redacts invitation tokens and OAuth codes from request logs", async () => {
+    const { logger, entries } = createCapturingLogger();
+    const app = express();
+
+    app.use(createRequestLogger(logger));
+    app.get("/api/v1/invitations/:token", (_request, response) => {
+      response.status(200).json({ status: "ok" });
+    });
+    app.get("/api/v1/auth/oauth/google/callback", (_request, response) => {
+      response.status(200).json({ status: "ok" });
+    });
+
+    await request(app).get("/api/v1/invitations/super-secret-invitation-token");
+    await request(app).get(
+      "/api/v1/auth/oauth/google/callback?code=secret-authorization-code&state=secret-oauth-state",
+    );
+
+    const serialized = JSON.stringify(entries());
+
+    expect(serialized).not.toContain("super-secret-invitation-token");
+    expect(serialized).not.toContain("secret-authorization-code");
+    expect(serialized).not.toContain("secret-oauth-state");
+    expect(serialized).toContain("invitations/[redacted]");
+    expect(serialized).toContain("code=[redacted]");
+    expect(serialized).toContain("state=[redacted]");
+  });
+
+  it("redacts session cookies and CSRF tokens from request and response logs", async () => {
+    const { logger, entries } = createCapturingLogger();
+    const app = express();
+
+    app.use(createRequestLogger(logger));
+    app.get("/session", (_request, response) => {
+      response.cookie("kad_refresh", "super-secret-refresh-token", { httpOnly: true });
+      response.cookie("kad_csrf", "super-secret-csrf-token");
+      response.status(200).json({ status: "ok" });
+    });
+
+    await request(app).get("/session").set("X-CSRF-Token", "super-secret-request-csrf");
+
+    const serialized = JSON.stringify(entries());
+
+    expect(serialized).not.toContain("super-secret-refresh-token");
+    expect(serialized).not.toContain("super-secret-csrf-token");
+    expect(serialized).not.toContain("super-secret-request-csrf");
+    expect(serialized).toContain("[redacted]");
+  });
+
   it("maps validation errors to problem+json", async () => {
     const { logger } = createCapturingLogger();
     const response = await request(createErrorApp(logger))

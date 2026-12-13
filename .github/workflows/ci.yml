@@ -85,6 +85,89 @@ jobs:
       - name: Build
         run: pnpm build
 
+  e2e:
+    name: Playwright critical journeys
+    runs-on: ubuntu-latest
+    needs: quality
+    timeout-minutes: 30
+    env:
+      HUSKY: "0"
+      APP_URL: http://localhost:3000
+      API_PUBLIC_URL: http://localhost:4000
+      CORS_ORIGIN: http://localhost:3000
+      DATABASE_URL: postgresql://kerjain:kerjain@localhost:5432/kerjain_aja_dulu
+      REDIS_URL: redis://localhost:6379
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters
+      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters
+      S3_ENDPOINT: http://localhost:9000
+      S3_BUCKET: kerjain-aja-dulu-ci
+      S3_ACCESS_KEY_ID: ci
+      S3_SECRET_ACCESS_KEY: ci
+      SMTP_HOST: localhost
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kerjain
+          POSTGRES_PASSWORD: kerjain
+          POSTGRES_DB: kerjain_aja_dulu
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kerjain -d kerjain_aja_dulu"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @kad/e2e exec playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        run: pnpm test:e2e
+
+      - name: Upload Playwright artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-artifacts
+          path: |
+            apps/e2e/playwright-report/
+            apps/e2e/test-results/
+          retention-days: 7
+
   containers:
     name: Build and smoke test containers
     runs-on: ubuntu-latest

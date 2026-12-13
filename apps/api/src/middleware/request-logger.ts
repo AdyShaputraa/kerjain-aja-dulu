@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { pinoHttp } from "pino-http";
+import { pinoHttp, stdSerializers } from "pino-http";
+
+import { redactSensitiveRecord, redactSensitiveUrl } from "../lib/url-redaction.js";
 
 import type { RequestHandler } from "express";
 import type { Logger } from "pino";
@@ -21,6 +23,22 @@ export function createRequestLogger(logger: Logger): RequestHandler {
       response.setHeader("X-Request-Id", requestId);
 
       return requestId;
+    },
+    serializers: {
+      req(request) {
+        const serialized = stdSerializers.req(request);
+        const details = serialized as typeof serialized & {
+          query?: unknown;
+          params?: unknown;
+        };
+
+        return {
+          ...details,
+          url: redactSensitiveUrl(serialized.url),
+          ...(details.query ? { query: redactSensitiveRecord(details.query) } : {}),
+          ...(details.params ? { params: redactSensitiveRecord(details.params) } : {}),
+        };
+      },
     },
     customLogLevel(_request, response, error) {
       if (error || response.statusCode >= 500) {

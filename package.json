@@ -14,6 +14,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:e2e": "pnpm --filter @kad/shared build && pnpm --filter @kad/ui build && pnpm --filter @kad/e2e test:e2e",
     "clean": "turbo run clean",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

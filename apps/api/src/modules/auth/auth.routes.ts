@@ -127,7 +127,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
     await controller.verifyEmail(request, response);
   });
 
-  router.post("/resend-verification", async (request, response) => {
+  router.post("/resend-verification", rateLimit("resend"), async (request, response) => {
     const controller = await getController();
 
     await controller.resendVerification(request, response);
@@ -169,7 +169,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
     await controller.resetPassword(request, response);
   });
 
-  router.post("/change-password", async (request, response) => {
+  router.post("/change-password", rateLimit("changePassword"), async (request, response) => {
     const controller = await getController();
 
     await controller.changePassword(request, response);

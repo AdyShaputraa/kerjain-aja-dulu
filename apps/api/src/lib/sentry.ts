@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/node";
 
+import { scrubSentryEvent } from "./sentry-scrub.js";
+
 import type { Logger } from "pino";
 
 export interface SentryOptions {
@@ -27,6 +29,9 @@ export function initSentry(options: SentryOptions, logger: Logger): boolean {
       httpHeaders: false,
       httpBodies: [],
       urlQueryParams: false,
+    },
+    beforeSend(event) {
+      return scrubSentryEvent(event);
     },
     tracesSampleRate: 0,
   });
