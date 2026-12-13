@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { createLogger } from "../src/lib/logger";
 import { captureException, initSentry, resetSentryForTests } from "../src/lib/sentry";
+import { scrubSentryEvent } from "../src/lib/sentry-scrub";
 
 function createCapturingLogger() {
   const lines: string[] = [];
@@ -45,5 +46,29 @@ describe("sentry integration", () => {
     resetSentryForTests();
 
     expect(() => captureException(new Error("boom"), "request-1")).not.toThrow();
+  });
+
+  it("scrubs invitation and OAuth secrets from event URLs", () => {
+    const event = scrubSentryEvent({
+      request: {
+        url: "https://api.example.com/api/v1/invitations/super-secret-token?token=reset-secret",
+      },
+      breadcrumbs: [
+        {
+          data: {
+            url: "https://api.example.com/api/v1/auth/oauth/google/callback?code=secret-code&state=secret-state",
+          },
+        },
+      ],
+    });
+
+    const serialized = JSON.stringify(event);
+
+    expect(serialized).not.toContain("super-secret-token");
+    expect(serialized).not.toContain("reset-secret");
+    expect(serialized).not.toContain("secret-code");
+    expect(serialized).not.toContain("secret-state");
+    expect(serialized).toContain("invitations/[redacted]");
+    expect(serialized).toContain("code=[redacted]");
   });
 });

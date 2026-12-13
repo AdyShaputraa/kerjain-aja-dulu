@@ -55,6 +55,7 @@ export const serverEnvSchema = z.object({
 export const webEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   NEXT_PUBLIC_API_URL: z.url(),
+  NEXT_PUBLIC_S3_ENDPOINT: optionalUrl,
   NEXT_PUBLIC_SENTRY_DSN: optionalUrl,
 });
 

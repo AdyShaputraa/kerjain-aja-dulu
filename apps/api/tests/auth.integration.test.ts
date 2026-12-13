@@ -524,6 +524,8 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
         forgot: middleware,
         reset: middleware,
         refresh: middleware,
+        resend: middleware,
+        changePassword: middleware,
       },
     });
     const email = nextEmail();
@@ -543,6 +545,44 @@ describe.skipIf(!hasDatabase)("auth registration and verification", () => {
     expect(third.status).toBe(429);
     expect(third.body.code).toBe("RATE_LIMITED");
     expect(Number(third.headers["retry-after"])).toBeGreaterThan(0);
+  });
+
+  it("rate limits repeated verification email resends", async () => {
+    const [{ createApp }, { createMemoryRateLimiter }, { createRateLimitMiddleware }] =
+      await Promise.all([
+        import("../src/app"),
+        import("../src/lib/rate-limit"),
+        import("../src/middleware/rate-limit"),
+      ]);
+    const limiter = createMemoryRateLimiter({ limit: 2, windowSeconds: 60 });
+    const middleware = createRateLimitMiddleware([
+      { limiter, key: () => "resend-rate-limit-test" },
+    ]);
+    const limitedApp = createApp({
+      mailer: mailer.mailer,
+      oauthClients: { google: oauthClient },
+      rateLimiters: {
+        login: middleware,
+        register: middleware,
+        forgot: middleware,
+        reset: middleware,
+        refresh: middleware,
+        resend: middleware,
+        changePassword: middleware,
+      },
+    });
+    const email = nextEmail();
+
+    const responses = [];
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      responses.push(
+        await request(limitedApp).post("/api/v1/auth/resend-verification").send({ email }),
+      );
+    }
+
+    expect(responses.map((response) => response.status)).toEqual([202, 202, 429]);
+    expect(responses[2]?.body.code).toBe("RATE_LIMITED");
   });
 
   it("sets baseline security headers", async () => {
