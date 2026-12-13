@@ -32,7 +32,7 @@ import { LabelPicker } from "./label-picker";
 import { MarkdownEditor } from "./markdown-editor";
 import { SubtaskSection } from "./subtask-section";
 
-import type { ProjectAccessMember } from "@/lib/api/workspace";
+import type { CardType, ProjectAccessMember } from "@/lib/api/workspace";
 import type { ReactNode } from "react";
 
 interface CardDetailDialogProps {
@@ -160,6 +160,15 @@ export function CardDetailDialog({
     }
   }
 
+  async function handleType(type: CardType): Promise<void> {
+    try {
+      await mutations.updateCard.mutateAsync({ type });
+      toast.success(t("typeUpdated"));
+    } catch (cause) {
+      toast.error(workspaceErrorMessage(cause, t));
+    }
+  }
+
   return (
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -271,6 +280,20 @@ export function CardDetailDialog({
                         readOnly={!canEdit}
                         mutations={mutations}
                       />
+                    </Section>
+
+                    <Section title={t("typeHeading")}>
+                      <select
+                        aria-label={t("typeHeading")}
+                        value={card.type ?? "task"}
+                        disabled={!canEdit || mutations.updateCard.isPending}
+                        onChange={(event) => void handleType(event.target.value as CardType)}
+                        className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                      >
+                        <option value="task">{t("cardTypes.task")}</option>
+                        <option value="bug">{t("cardTypes.bug")}</option>
+                        <option value="story">{t("cardTypes.story")}</option>
+                      </select>
                     </Section>
 
                     <Section title={t("dueDateHeading")}>

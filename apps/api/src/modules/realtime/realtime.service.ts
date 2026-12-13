@@ -21,6 +21,7 @@ export interface PresenceSnapshot {
 
 export interface RealtimeService {
   authorizeBoard(context: AuthContext, boardId: string): Promise<RealtimeBoardRecord>;
+  authorizeProject(context: AuthContext, projectId: string): Promise<{ id: string }>;
   listPresence(context: AuthContext, boardId: string): Promise<PresenceMember[]>;
   join(context: AuthContext, boardId: string): Promise<PresenceSnapshot>;
   leave(context: AuthContext, boardId: string): Promise<PresenceSnapshot>;
@@ -45,6 +46,19 @@ export function createRealtimeService(deps: RealtimeServiceDeps): RealtimeServic
     return board;
   }
 
+  async function authorizeProject(
+    context: AuthContext,
+    projectId: string,
+  ): Promise<{ id: string }> {
+    const project = requireTenantResource(
+      await deps.repository.findProject(context.tenant, projectId),
+    );
+
+    await deps.authorizer.authorize(context, project.id, "content:read");
+
+    return project;
+  }
+
   async function profileFor(context: AuthContext, timestamp: string): Promise<PresenceMember> {
     const member = await deps.repository.findActiveMember(context.tenant, context.userId);
 
@@ -65,6 +79,7 @@ export function createRealtimeService(deps: RealtimeServiceDeps): RealtimeServic
 
   return {
     authorizeBoard,
+    authorizeProject,
 
     async listPresence(context, boardId) {
       await authorizeBoard(context, boardId);

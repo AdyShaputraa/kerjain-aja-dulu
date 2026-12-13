@@ -211,10 +211,12 @@ Pelanggaran menggagalkan `pnpm lint`. Test `apps/api/tests/boundaries.test.js` m
 
 ## Event, Notifikasi, dan Realtime
 
-- Event domain (`project.*`, `board.*`, `list.*`, `card.*`, `comment.*`, `attachment.*`) dipublikasikan setelah transaksi selesai.
-- Consumer notifikasi membuat notifikasi in-app dan job email; deduplikasi memakai `dedupe_key`.
+- Event domain (`project.*`, `board.*`, `list.*`, `card.*`, `sprint.*`, `comment.*`, `attachment.*`) dipublikasikan setelah transaksi selesai.
+- Event sprint (`sprint.created`, `sprint.updated`, `sprint.deleted`, `sprint.started`, `sprint.completed`) dan perubahan backlog (`card.sprint_changed`, `card.backlog_reordered`) dicatat ke activity. Event sprint disimpan dengan `sprint_id` dan `board_id` nullable.
+- Consumer notifikasi membuat notifikasi in-app dan job email; deduplikasi memakai `dedupe_key`. Aksi yang dilakukan user sendiri tidak menghasilkan notifikasi.
 - Email dikirim lewat BullMQ + Nodemailer. Tanpa Redis/SMTP, notifikasi in-app tetap tersimpan.
-- Socket.IO memakai access token dan `organizationId`; room board hanya bisa di-join setelah otorisasi.
+- Socket.IO memakai access token dan `organizationId`; room board dan room project hanya bisa di-join setelah otorisasi.
+- Event board dikirim ke room `board:{id}`. Event sprint dan backlog dikirim ke room `project:{id}` dengan envelope `{ id, type, projectId, entityId, version, payload }`.
 - Envelope realtime hanya membawa metadata, bukan isi entity. Client melakukan resync snapshot saat reconnect.
 
 ## OpenAPI dan Dokumentasi API
@@ -223,6 +225,9 @@ Pelanggaran menggagalkan `pnpm lint`. Test `apps/api/tests/boundaries.test.js` m
 - Registrasi OpenAPI ada di `apps/api/src/modules/docs/openapi.ts`.
 - Spesifikasi: `GET /api/v1/openapi.json`; UI: `GET /api/v1/docs`.
 - Setiap perubahan route, schema request/response, atau status code harus memperbarui kontrak dan test `apps/api/tests/docs.test.ts`.
+- Endpoint sprint: `GET/POST /api/v1/projects/{projectId}/sprints`, `PATCH/DELETE /api/v1/sprints/{sprintId}`, `POST /api/v1/sprints/{sprintId}/start`, `POST /api/v1/sprints/{sprintId}/complete`, `GET /api/v1/sprints/{sprintId}/board`, `GET /api/v1/sprints/{sprintId}/activities`.
+- Endpoint backlog: `GET /api/v1/projects/{projectId}/backlog`, `POST /api/v1/cards/{cardId}/sprint`, `POST /api/v1/cards/{cardId}/backlog`, `POST /api/v1/cards/{cardId}/backlog/move`.
+- Backlog rank memakai fractional indexing dan dialokasikan di bawah lock transaksi project agar dua request tidak mendapat rank yang sama.
 
 ## CI
 

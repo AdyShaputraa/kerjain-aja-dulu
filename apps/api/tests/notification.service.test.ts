@@ -83,6 +83,7 @@ function createRepository(
       locale: "id",
     })),
     findCardContext: vi.fn(async () => null),
+    findSprintContext: vi.fn(async () => null),
     findMembershipRole: vi.fn(async () => "member"),
     listDueSoonCandidates: vi.fn(async () => []),
     ...overrides,

@@ -2,7 +2,7 @@ import { prisma } from "../../lib/prisma.js";
 import { tenantWhere } from "../tenancy/tenant-context.js";
 
 import type { TenantContext } from "../tenancy/tenant-context.js";
-import type { BoardBackgroundPreset, Prisma } from "@prisma/client";
+import type { BoardBackgroundPreset, CardType, Prisma } from "@prisma/client";
 
 export interface BoardRecord {
   id: string;
@@ -33,8 +33,11 @@ export interface SnapshotCardRecord {
   id: string;
   boardId: string;
   listId: string;
+  sprintId: string | null;
+  type: CardType;
   title: string;
   position: string;
+  backlogRank: string | null;
   dueDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -342,8 +345,11 @@ export const boardServiceRepository: BoardServiceRepository = {
             id: true,
             boardId: true,
             listId: true,
+            sprintId: true,
+            type: true,
             title: true,
             position: true,
+            backlogRank: true,
             dueDate: true,
             createdAt: true,
             updatedAt: true,

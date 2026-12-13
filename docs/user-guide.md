@@ -95,6 +95,18 @@ Klik **Buka card** untuk membuka dialog detail:
 
 Jika ada perubahan yang belum disimpan, menutup dialog akan meminta konfirmasi.
 
+## Sprint dan Backlog
+
+- Buka **Proyek → Sprint** untuk membuka perencanaan sprint dan backlog.
+- Setiap card memiliki tipe **Task**, **Bug**, atau **Story**. Tipe dapat diubah dari detail card dan tampil sebagai badge di board.
+- **Sprint baru** dibuat dengan status terencana. Isi nama, tujuan opsional, tanggal mulai, dan tanggal selesai. Tanggal selesai tidak boleh lebih awal dari tanggal mulai.
+- **Mulai** mengubah sprint terencana menjadi satu-satunya sprint aktif di proyek. Sprint aktif lain harus diselesaikan lebih dulu.
+- **Board sprint** hanya menampilkan card yang berada di sprint aktif, dikelompokkan per list.
+- **Backlog** berisi card yang tidak berada di sprint. Gunakan tombol naik/turun untuk mengurutkan, atau pilih sprint lalu **Masukkan ke sprint**.
+- **Selesaikan** sprint membuka pilihan carry-over: card yang belum selesai kembali ke backlog atau dipindahkan ke sprint lain yang masih terbuka. Card yang sudah selesai tetap tersimpan di sprint.
+- Sprint terencana dapat diubah atau dihapus. Menghapus sprint mengembalikan card-nya ke backlog.
+- Perubahan sprint tercatat di aktivitas dan dikirim ke notifikasi serta update realtime.
+
 ## Pencarian dan Filter
 
 - Tekan `Ctrl/Cmd + K` atau klik tombol cari di topbar.
@@ -105,7 +117,7 @@ Jika ada perubahan yang belum disimpan, menutup dialog akan meminta konfirmasi.
 ## Notifikasi
 
 - Lonceng di topbar menampilkan jumlah notifikasi belum dibaca.
-- Notifikasi muncul untuk mention, penugasan, komentar, dan tenggat.
+- Notifikasi muncul untuk mention, penugasan, komentar, tenggat, perubahan sprint, dan perpindahan card antara sprint dan backlog.
 - Gunakan filter **Semua/Belum dibaca**, tandai satu, atau **Tandai semua dibaca**.
 - Channel in-app dan email dapat diatur per tipe di **Pengaturan → Notifikasi**.
 - Jika board atau card sudah dihapus, notifikasi menampilkan keterangan tanpa tautan.

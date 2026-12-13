@@ -71,6 +71,14 @@ export interface NotificationCardContext {
   assignees: string[];
 }
 
+export interface NotificationSprintContext {
+  sprintId: string;
+  name: string;
+  projectId: string;
+  projectName: string;
+  assignees: string[];
+}
+
 export interface NotificationDueSoonCard {
   cardId: string;
   title: string;
@@ -113,6 +121,10 @@ export interface NotificationServiceRepository {
   ): Promise<NotificationPreferenceRecord | null>;
   findUserContact(userId: string): Promise<NotificationUserContact | null>;
   findCardContext(tenant: TenantContext, cardId: string): Promise<NotificationCardContext | null>;
+  findSprintContext(
+    tenant: TenantContext,
+    sprintId: string,
+  ): Promise<NotificationSprintContext | null>;
   findMembershipRole(tenant: TenantContext, userId: string): Promise<string | null>;
   listDueSoonCandidates(from: Date, to: Date): Promise<NotificationDueSoonCard[]>;
 }
@@ -363,6 +375,41 @@ export const notificationServiceRepository: NotificationServiceRepository = {
       projectId: card.list.board.projectId,
       listArchivedAt: card.list.archivedAt,
       assignees: card.assignees.map((assignee) => assignee.userId),
+    };
+  },
+
+  async findSprintContext(tenant, sprintId) {
+    const sprint = await prisma.sprint.findFirst({
+      where: {
+        id: sprintId,
+        ...tenantWhere(tenant),
+        project: { deletedAt: null },
+      },
+      select: {
+        id: true,
+        name: true,
+        project: { select: { id: true, name: true } },
+        cards: {
+          where: { deletedAt: null, parentCardId: null },
+          select: { assignees: { select: { userId: true } } },
+        },
+      },
+    });
+
+    if (!sprint) {
+      return null;
+    }
+
+    return {
+      sprintId: sprint.id,
+      name: sprint.name,
+      projectId: sprint.project.id,
+      projectName: sprint.project.name,
+      assignees: [
+        ...new Set(
+          sprint.cards.flatMap((card) => card.assignees.map((assignee) => assignee.userId)),
+        ),
+      ],
     };
   },
 

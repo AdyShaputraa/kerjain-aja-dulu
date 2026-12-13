@@ -45,6 +45,7 @@ function createRepository(
 ): RealtimeServiceRepository {
   return {
     findBoard: vi.fn(async () => board()),
+    findProject: vi.fn(async () => ({ id: projectId })),
     findActiveMember: vi.fn(async () => member()),
     ...overrides,
   };

@@ -322,13 +322,14 @@ describe.skipIf(!hasDatabase)("notification integration", () => {
       .set(headers(fixture.first));
 
     expect(defaults.status).toBe(200);
-    expect(defaults.body.preferences).toHaveLength(4);
+    expect(defaults.body.preferences).toHaveLength(5);
     expect(defaults.body.preferences).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ type: "mention", inApp: true, email: true }),
         expect.objectContaining({ type: "assignment", inApp: true, email: true }),
         expect.objectContaining({ type: "comment", inApp: true, email: true }),
         expect.objectContaining({ type: "due_date", inApp: true, email: true }),
+        expect.objectContaining({ type: "sprint", inApp: true, email: true }),
       ]),
     );
 

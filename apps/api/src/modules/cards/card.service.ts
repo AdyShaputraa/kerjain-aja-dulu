@@ -199,6 +199,7 @@ export function createCardService(deps: CardServiceDeps): CardService {
       const record: CreateCardRecordInput = {
         title: input.title,
         description: normalizeOptionalText(input.description) ?? null,
+        type: input.type ?? "task",
         dueDate: parseDueDate(input.dueDate) ?? null,
       };
       const card = await deps.repository.create(context.tenant, list, context.userId, record);
@@ -229,6 +230,7 @@ export function createCardService(deps: CardServiceDeps): CardService {
         ...(input.description !== undefined
           ? { description: normalizeOptionalText(input.description) ?? null }
           : {}),
+        ...(input.type !== undefined ? { type: input.type } : {}),
         ...(input.dueDate !== undefined ? { dueDate: parseDueDate(input.dueDate) ?? null } : {}),
       };
       const card = requireTenantResource(

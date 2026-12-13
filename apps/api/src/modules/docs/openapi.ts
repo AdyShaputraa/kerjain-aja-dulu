@@ -33,6 +33,12 @@ import {
   verifyEmailResponseSchema,
 } from "../../lib/contracts/auth.js";
 import {
+  assignCardSprintRequestSchema,
+  backlogCardResponseSchema,
+  backlogResponseSchema,
+  moveBacklogCardRequestSchema,
+} from "../../lib/contracts/backlog.js";
+import {
   archiveBoardRequestSchema,
   boardListResponseSchema,
   boardResponseSchema,
@@ -134,6 +140,16 @@ import {
   searchResponseSchema,
   searchResultSchema,
 } from "../../lib/contracts/search.js";
+import {
+  completeSprintRequestSchema,
+  createSprintRequestSchema,
+  sprintBoardResponseSchema,
+  sprintCollectionResponseSchema,
+  sprintResponseSchema,
+  sprintSchema,
+  startSprintRequestSchema,
+  updateSprintRequestSchema,
+} from "../../lib/contracts/sprints.js";
 import {
   createSubtaskRequestSchema,
   updateSubtaskRequestSchema,
@@ -295,6 +311,30 @@ const createCardRequest = registry.register("CreateCardRequest", createCardReque
 const updateCardRequest = registry.register("UpdateCardRequest", updateCardRequestSchema);
 const moveCardRequest = registry.register("MoveCardRequest", moveCardRequestSchema);
 const cardDetailResponse = registry.register("CardDetailResponse", cardDetailResponseSchema);
+registry.register("Sprint", sprintSchema);
+const sprintResponse = registry.register("SprintResponse", sprintResponseSchema);
+const sprintCollectionResponse = registry.register(
+  "SprintCollectionResponse",
+  sprintCollectionResponseSchema,
+);
+const sprintBoardResponse = registry.register("SprintBoardResponse", sprintBoardResponseSchema);
+const createSprintRequest = registry.register("CreateSprintRequest", createSprintRequestSchema);
+const updateSprintRequest = registry.register("UpdateSprintRequest", updateSprintRequestSchema);
+const startSprintRequest = registry.register("StartSprintRequest", startSprintRequestSchema);
+const completeSprintRequest = registry.register(
+  "CompleteSprintRequest",
+  completeSprintRequestSchema,
+);
+const backlogResponse = registry.register("BacklogResponse", backlogResponseSchema);
+const backlogCardResponse = registry.register("BacklogCardResponse", backlogCardResponseSchema);
+const assignCardSprintRequest = registry.register(
+  "AssignCardSprintRequest",
+  assignCardSprintRequestSchema,
+);
+const moveBacklogCardRequest = registry.register(
+  "MoveBacklogCardRequest",
+  moveBacklogCardRequestSchema,
+);
 const setAssigneesRequest = registry.register("SetAssigneesRequest", setAssigneesRequestSchema);
 registry.register("CardAssignee", cardAssigneeSchema);
 registry.register("Subtask", subtaskSchema);
@@ -4066,6 +4106,507 @@ registry.registerPath({
     },
     404: {
       description: "The user no longer exists.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/sprints",
+  tags: ["Sprints"],
+  summary: "List project sprints",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "Sprints ordered by active, planned, then completed.",
+      content: {
+        "application/json": { schema: sprintCollectionResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found in the current organization.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/projects/{projectId}/sprints",
+  tags: ["Sprints"],
+  summary: "Create a planned sprint",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Members and above can create a planned sprint. End date must be on or after the start date.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: createSprintRequest },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "The sprint was created.",
+      content: {
+        "application/json": { schema: sprintResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot create sprints in this project.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "The project is archived.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/sprints/{sprintId}",
+  tags: ["Sprints"],
+  summary: "Update a sprint",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ sprintId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: updateSprintRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The sprint was updated.",
+      content: {
+        "application/json": { schema: sprintResponse },
+      },
+    },
+    400: {
+      description: "The request failed validation.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this sprint.",
+      content: problemContent,
+    },
+    404: {
+      description: "The sprint was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "The sprint is completed.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/sprints/{sprintId}",
+  tags: ["Sprints"],
+  summary: "Delete a planned sprint",
+  security: [{ bearerAuth: [] }],
+  description: "Only planned sprints can be deleted. Cards return to the backlog.",
+  request: {
+    params: z.object({ sprintId: z.uuid() }),
+  },
+  responses: {
+    204: {
+      description: "The sprint was deleted.",
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot delete this sprint.",
+      content: problemContent,
+    },
+    404: {
+      description: "The sprint was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "Only planned sprints can be deleted.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/sprints/{sprintId}/start",
+  tags: ["Sprints"],
+  summary: "Start a planned sprint",
+  security: [{ bearerAuth: [] }],
+  description: "A project can have only one active sprint.",
+  request: {
+    params: z.object({ sprintId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: startSprintRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The sprint is active.",
+      content: {
+        "application/json": { schema: sprintResponse },
+      },
+    },
+    400: {
+      description: "The sprint dates are invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot start this sprint.",
+      content: problemContent,
+    },
+    404: {
+      description: "The sprint was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "Another sprint is active or the status transition is invalid.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/sprints/{sprintId}/complete",
+  tags: ["Sprints"],
+  summary: "Complete an active sprint",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Unfinished cards move to the backlog by default or to another open sprint in the same project.",
+  request: {
+    params: z.object({ sprintId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: completeSprintRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The sprint is completed.",
+      content: {
+        "application/json": { schema: sprintResponse },
+      },
+    },
+    400: {
+      description: "The carry-over target is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot complete this sprint.",
+      content: problemContent,
+    },
+    404: {
+      description: "The sprint or target sprint was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "The sprint is not active or it changed during completion.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/sprints/{sprintId}/board",
+  tags: ["Sprints"],
+  summary: "Read the active sprint scope",
+  security: [{ bearerAuth: [] }],
+  description:
+    "Returns only cards assigned to the sprint, grouped by the project lists that hold them.",
+  request: {
+    params: z.object({ sprintId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The sprint board.",
+      content: {
+        "application/json": { schema: sprintBoardResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The sprint was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/projects/{projectId}/backlog",
+  tags: ["Backlog"],
+  summary: "List the project backlog",
+  security: [{ bearerAuth: [] }],
+  description: "Top-level cards without a sprint, ordered by fractional backlog rank.",
+  request: {
+    params: z.object({ projectId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The ordered backlog.",
+      content: {
+        "application/json": { schema: backlogResponse },
+      },
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The project was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/sprint",
+  tags: ["Backlog"],
+  summary: "Assign a card to a sprint",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: assignCardSprintRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The card is in the sprint.",
+      content: {
+        "application/json": { schema: backlogCardResponse },
+      },
+    },
+    400: {
+      description: "The sprint is in another project or the card is a subtask.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card or sprint was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "The sprint is completed.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/backlog",
+  tags: ["Backlog"],
+  summary: "Move a card to the project backlog",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+  },
+  responses: {
+    200: {
+      description: "The card is in the backlog.",
+      content: {
+        "application/json": { schema: backlogCardResponse },
+      },
+    },
+    400: {
+      description: "The card is a subtask.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/cards/{cardId}/backlog/move",
+  tags: ["Backlog"],
+  summary: "Reorder a backlog card",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ cardId: z.uuid() }),
+    body: {
+      content: {
+        "application/json": { schema: moveBacklogCardRequest },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The card rank was updated.",
+      content: {
+        "application/json": { schema: backlogCardResponse },
+      },
+    },
+    400: {
+      description: "The move bounds are invalid or the card is not in the backlog.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    403: {
+      description: "The caller cannot update this card.",
+      content: problemContent,
+    },
+    404: {
+      description: "The card was not found.",
+      content: problemContent,
+    },
+    409: {
+      description: "No fractional backlog position is available.",
+      content: problemContent,
+    },
+    500: {
+      description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/sprints/{sprintId}/activities",
+  tags: ["Activities"],
+  summary: "List sprint activity",
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ sprintId: z.uuid() }),
+    query: activityQuery,
+  },
+  responses: {
+    200: {
+      description: "A page of sprint activity, newest first.",
+      content: {
+        "application/json": { schema: activityListResponse },
+      },
+    },
+    400: {
+      description: "The query or cursor is invalid.",
+      content: problemContent,
+    },
+    401: {
+      description: "The access token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "The sprint was not found.",
       content: problemContent,
     },
     500: {

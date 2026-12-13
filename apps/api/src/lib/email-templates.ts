@@ -10,6 +10,8 @@ export interface NotificationEmailVariables {
   boardName: string;
   url: string;
   dueDate?: string;
+  sprintName?: string;
+  sprintEvent?: "started" | "completed" | "moved";
 }
 
 export interface RenderedEmail {
@@ -52,6 +54,14 @@ function subjectFor(
         return `New comment on ${variables.cardTitle}`;
       case "due_date":
         return `${variables.cardTitle} is due soon`;
+      case "sprint":
+        if (variables.sprintEvent === "moved") {
+          return `${variables.cardTitle} moved to ${variables.sprintName ?? "the backlog"}`;
+        }
+
+        return `${variables.sprintName ?? variables.cardTitle} ${
+          variables.sprintEvent === "completed" ? "completed" : "started"
+        }`;
     }
   }
 
@@ -64,6 +74,14 @@ function subjectFor(
       return `Komentar baru di ${variables.cardTitle}`;
     case "due_date":
       return `Tenggat ${variables.cardTitle} mendekat`;
+    case "sprint":
+      if (variables.sprintEvent === "moved") {
+        return `${variables.cardTitle} dipindahkan ke ${variables.sprintName ?? "backlog"}`;
+      }
+
+      return `${variables.sprintName ?? variables.cardTitle} ${
+        variables.sprintEvent === "completed" ? "selesai" : "dimulai"
+      }`;
   }
 }
 
@@ -84,6 +102,12 @@ function bodyFor(
         return `${variables.actorName} commented on "${variables.cardTitle}" in ${variables.boardName}.`;
       case "due_date":
         return `"${variables.cardTitle}" in ${variables.boardName} is due soon${due}.`;
+      case "sprint":
+        if (variables.sprintEvent === "moved") {
+          return `${variables.actorName} moved "${variables.cardTitle}" to ${variables.sprintName ?? "the backlog"} in ${variables.boardName}.`;
+        }
+
+        return `${variables.actorName} ${variables.sprintEvent === "completed" ? "completed" : "started"} sprint "${variables.sprintName ?? variables.cardTitle}" in ${variables.boardName}.`;
     }
   }
 
@@ -96,6 +120,12 @@ function bodyFor(
       return `${variables.actorName} mengomentari "${variables.cardTitle}" pada ${variables.boardName}.`;
     case "due_date":
       return `"${variables.cardTitle}" pada ${variables.boardName} mendekati tenggat${due}.`;
+    case "sprint":
+      if (variables.sprintEvent === "moved") {
+        return `${variables.actorName} memindahkan "${variables.cardTitle}" ke ${variables.sprintName ?? "backlog"} di ${variables.boardName}.`;
+      }
+
+      return `${variables.actorName} ${variables.sprintEvent === "completed" ? "menyelesaikan" : "memulai"} sprint "${variables.sprintName ?? variables.cardTitle}" di ${variables.boardName}.`;
   }
 }
 

@@ -3,12 +3,15 @@ import { Server } from "socket.io";
 import { ZodError } from "zod";
 
 import { AppError } from "../../lib/app-error.js";
-import { boardRoomRequestSchema } from "../../lib/contracts/realtime.js";
+import { boardRoomRequestSchema, projectRoomRequestSchema } from "../../lib/contracts/realtime.js";
 import { z } from "../../lib/zod.js";
 
-import { mapDomainEventToRealtimeEvent } from "./realtime.broadcast.js";
+import {
+  mapDomainEventToProjectRealtimeEvent,
+  mapDomainEventToRealtimeEvent,
+} from "./realtime.broadcast.js";
 
-import type { PresenceMember } from "../../lib/contracts/realtime.js";
+import type { PresenceMember, ProjectRealTimeEnvelope } from "../../lib/contracts/realtime.js";
 import type { DomainEvent, DomainEventBus } from "../../lib/domain-events.js";
 import type { TenantService } from "../tenancy/tenant.service.js";
 import type { RealtimeService } from "./realtime.service.js";
@@ -24,6 +27,7 @@ interface SocketData {
   context: Awaited<ReturnType<TenantService["resolveContext"]>>;
   tokenExpiresAt: number | null;
   boards: Set<string>;
+  projects: Set<string>;
 }
 
 interface BoardAck {
@@ -39,6 +43,9 @@ interface ServerToClientEvents {
   "board.joined": (payload: { boardId: string; users: PresenceMember[] }) => void;
   "board.left": (payload: { boardId: string }) => void;
   "board.event": (envelope: ReturnType<typeof mapDomainEventToRealtimeEvent>) => void;
+  "project.joined": (payload: { projectId: string }) => void;
+  "project.left": (payload: { projectId: string }) => void;
+  "project.event": (envelope: ProjectRealTimeEnvelope) => void;
   "presence.sync": (payload: { boardId: string; users: PresenceMember[] }) => void;
   "notification.created": (payload: {
     id: string;
@@ -53,6 +60,8 @@ interface ServerToClientEvents {
 interface ClientToServerEvents {
   "board.join": (payload: unknown, ack?: (response: BoardAck) => void) => void;
   "board.leave": (payload: unknown, ack?: (response: BoardAck) => void) => void;
+  "project.join": (payload: unknown, ack?: (response: BoardAck) => void) => void;
+  "project.leave": (payload: unknown, ack?: (response: BoardAck) => void) => void;
   "presence.heartbeat": (payload: unknown, ack?: (response: BoardAck) => void) => void;
 }
 
@@ -78,10 +87,15 @@ export interface RealtimeGateway {
 }
 
 export const BOARD_ROOM_PREFIX = "board:";
+export const PROJECT_ROOM_PREFIX = "project:";
 export const USER_ROOM_PREFIX = "user:";
 
 export function boardRoom(boardId: string): string {
   return `${BOARD_ROOM_PREFIX}${boardId}`;
+}
+
+export function projectRoom(projectId: string): string {
+  return `${PROJECT_ROOM_PREFIX}${projectId}`;
 }
 
 export function userRoom(userId: string): string {
@@ -190,6 +204,7 @@ export function createRealtimeGateway(options: RealtimeGatewayOptions): Realtime
 
       socket.data.context = context;
       socket.data.boards = new Set<string>();
+      socket.data.projects = new Set<string>();
       socket.data.tokenExpiresAt = tokenExpiry(token);
       next();
     } catch (error) {
@@ -288,6 +303,33 @@ export function createRealtimeGateway(options: RealtimeGatewayOptions): Realtime
       }
     });
 
+    socket.on("project.join", async (payload, ack) => {
+      try {
+        const { projectId } = projectRoomRequestSchema.parse(payload);
+
+        await options.service.authorizeProject(context, projectId);
+        await socket.join(projectRoom(projectId));
+        socket.data.projects.add(projectId);
+        socket.emit("project.joined", { projectId });
+        ack?.({ ok: true });
+      } catch (error) {
+        ack?.(ackError(error));
+      }
+    });
+
+    socket.on("project.leave", async (payload, ack) => {
+      try {
+        const { projectId } = projectRoomRequestSchema.parse(payload);
+
+        socket.data.projects.delete(projectId);
+        await socket.leave(projectRoom(projectId));
+        socket.emit("project.left", { projectId });
+        ack?.({ ok: true });
+      } catch (error) {
+        ack?.(ackError(error));
+      }
+    });
+
     socket.on("presence.heartbeat", async (payload, ack) => {
       try {
         const { boardId } = boardRoomRequestSchema.parse(payload);
@@ -324,6 +366,7 @@ export function createRealtimeGateway(options: RealtimeGatewayOptions): Realtime
       const boards = [...socket.data.boards];
 
       socket.data.boards.clear();
+      socket.data.projects.clear();
 
       void Promise.all(
         boards.map(async (boardId) => {
@@ -349,6 +392,15 @@ export function createRealtimeGateway(options: RealtimeGatewayOptions): Realtime
     options.events?.subscribe("card.updated", (event) => broadcastBoardEvent(event)),
     options.events?.subscribe("card.moved", (event) => broadcastBoardEvent(event)),
     options.events?.subscribe("card.deleted", (event) => broadcastBoardEvent(event)),
+    options.events?.subscribe("card.sprint_changed", (event) => broadcastBoardEvent(event)),
+    options.events?.subscribe("card.backlog_reordered", (event) => broadcastBoardEvent(event)),
+    options.events?.subscribe("sprint.created", (event) => broadcastProjectEvent(event)),
+    options.events?.subscribe("sprint.updated", (event) => broadcastProjectEvent(event)),
+    options.events?.subscribe("sprint.deleted", (event) => broadcastProjectEvent(event)),
+    options.events?.subscribe("sprint.started", (event) => broadcastProjectEvent(event)),
+    options.events?.subscribe("sprint.completed", (event) => broadcastProjectEvent(event)),
+    options.events?.subscribe("card.sprint_changed", (event) => broadcastProjectEvent(event)),
+    options.events?.subscribe("card.backlog_reordered", (event) => broadcastProjectEvent(event)),
     options.events?.subscribe("notification.created", (event) => {
       const userId = event.payload["userId"];
 
@@ -374,6 +426,16 @@ export function createRealtimeGateway(options: RealtimeGatewayOptions): Realtime
     }
 
     io.to(boardRoom(envelope.boardId)).emit("board.event", envelope);
+  }
+
+  function broadcastProjectEvent(event: DomainEvent) {
+    const envelope = mapDomainEventToProjectRealtimeEvent(event);
+
+    if (envelope === null) {
+      return;
+    }
+
+    io.to(projectRoom(envelope.projectId)).emit("project.event", envelope);
   }
 
   async function close(): Promise<void> {

@@ -21,6 +21,17 @@ const METADATA_KEYS = [
   "favorite",
   "backgroundPreset",
   "color",
+  "sprintId",
+  "fromSprintId",
+  "sprintName",
+  "carryOver",
+  "carriedOver",
+  "targetSprintId",
+  "backlogRank",
+  "startDate",
+  "endDate",
+  "status",
+  "name",
 ] as const;
 
 const SKIPPED_EVENTS: ReadonlySet<string> = new Set([
@@ -59,6 +70,30 @@ export function mapDomainEventToActivity(event: DomainEvent): RecordActivityInpu
     return null;
   }
 
+  const entityId = payloadString(event.payload, "entityId");
+
+  if (entityId === null) {
+    return null;
+  }
+
+  const metadata = metadataFrom(event.payload);
+
+  if (event.name.startsWith("sprint.")) {
+    return {
+      eventId: event.id,
+      organizationId: event.organizationId,
+      boardId: null,
+      sprintId: entityId,
+      cardId: null,
+      actorId: event.actorId,
+      verb: event.name,
+      entityType: "sprint",
+      entityId,
+      metadata: metadata as Prisma.InputJsonValue,
+      createdAt: new Date(event.occurredAt),
+    };
+  }
+
   const boardId = payloadString(event.payload, "boardId");
 
   if (boardId === null) {
@@ -68,13 +103,7 @@ export function mapDomainEventToActivity(event: DomainEvent): RecordActivityInpu
   const parentCardId = payloadString(event.payload, "parentCardId");
   const payloadCardId = payloadString(event.payload, "cardId");
   const cardId = parentCardId ?? payloadCardId;
-  const entityId = payloadString(event.payload, "entityId");
-
-  if (entityId === null) {
-    return null;
-  }
-
-  const metadata = metadataFrom(event.payload);
+  const sprintId = payloadString(event.payload, "sprintId");
 
   if (parentCardId !== null) {
     metadata["subtaskId"] = entityId;
@@ -84,6 +113,7 @@ export function mapDomainEventToActivity(event: DomainEvent): RecordActivityInpu
     eventId: event.id,
     organizationId: event.organizationId,
     boardId,
+    sprintId,
     cardId: event.name.startsWith("card.") && parentCardId === null ? entityId : cardId,
     actorId: event.actorId,
     verb: event.name,

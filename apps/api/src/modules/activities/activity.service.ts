@@ -10,6 +10,7 @@ import type {
   ActivityCursorRecord,
   ActivityRecord,
   ActivityServiceRepository,
+  ActivitySprintRecord,
 } from "./activity.repository.js";
 
 export interface ActivityPage {
@@ -25,6 +26,11 @@ export interface ActivityServiceDeps {
 export interface ActivityService {
   listForCard(context: AuthContext, cardId: string, query: ActivityQuery): Promise<ActivityPage>;
   listForBoard(context: AuthContext, boardId: string, query: ActivityQuery): Promise<ActivityPage>;
+  listForSprint(
+    context: AuthContext,
+    sprintId: string,
+    query: ActivityQuery,
+  ): Promise<ActivityPage>;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -99,6 +105,10 @@ export function createActivityService(deps: ActivityServiceDeps): ActivityServic
     return requireTenantResource(await deps.repository.findBoard(context.tenant, boardId));
   }
 
+  async function loadSprint(context: AuthContext, sprintId: string): Promise<ActivitySprintRecord> {
+    return requireTenantResource(await deps.repository.findSprint(context.tenant, sprintId));
+  }
+
   return {
     async listForCard(context, cardId, query) {
       const card = await loadCard(context, cardId);
@@ -119,6 +129,19 @@ export function createActivityService(deps: ActivityServiceDeps): ActivityServic
       await deps.authorizer.authorize(context, board.projectId, "content:read");
 
       const rows = await deps.repository.listByBoard(context.tenant, boardId, {
+        limit: query.limit,
+        cursor: decodeActivityCursor(query.cursor),
+      });
+
+      return paginate(rows, query.limit);
+    },
+
+    async listForSprint(context, sprintId, query) {
+      const sprint = await loadSprint(context, sprintId);
+
+      await deps.authorizer.authorize(context, sprint.projectId, "content:read");
+
+      const rows = await deps.repository.listBySprint(context.tenant, sprintId, {
         limit: query.limit,
         cursor: decodeActivityCursor(query.cursor),
       });

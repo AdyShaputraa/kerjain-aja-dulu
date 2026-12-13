@@ -15,6 +15,8 @@ export interface ActivityRecord {
   verb: string;
   entityType: string;
   entityId: string;
+  boardId: string | null;
+  sprintId: string | null;
   cardId: string | null;
   metadata: Prisma.JsonValue;
   createdAt: Date;
@@ -33,6 +35,11 @@ export interface ActivityBoardRecord {
   projectId: string;
 }
 
+export interface ActivitySprintRecord {
+  id: string;
+  projectId: string;
+}
+
 export interface ActivityCursorRecord {
   createdAt: Date;
   id: string;
@@ -46,7 +53,8 @@ export interface ActivityPageOptions {
 export interface RecordActivityInput {
   eventId: string;
   organizationId: string;
-  boardId: string;
+  boardId: string | null;
+  sprintId: string | null;
   cardId: string | null;
   actorId: string;
   verb: string;
@@ -59,6 +67,12 @@ export interface RecordActivityInput {
 export interface ActivityServiceRepository {
   findCard(tenant: TenantContext, cardId: string): Promise<ActivityCardRecord | null>;
   findBoard(tenant: TenantContext, boardId: string): Promise<ActivityBoardRecord | null>;
+  findSprint(tenant: TenantContext, sprintId: string): Promise<ActivitySprintRecord | null>;
+  listBySprint(
+    tenant: TenantContext,
+    sprintId: string,
+    options: ActivityPageOptions,
+  ): Promise<ActivityRecord[]>;
   listByBoard(
     tenant: TenantContext,
     boardId: string,
@@ -77,6 +91,8 @@ const activitySelect = {
   verb: true,
   entityType: true,
   entityId: true,
+  boardId: true,
+  sprintId: true,
   cardId: true,
   metadata: true,
   createdAt: true,
@@ -135,11 +151,35 @@ export const activityServiceRepository: ActivityServiceRepository = {
     });
   },
 
+  findSprint(tenant, sprintId) {
+    return prisma.sprint.findFirst({
+      where: {
+        id: sprintId,
+        ...tenantWhere(tenant),
+        project: { deletedAt: null },
+      },
+      select: { id: true, projectId: true },
+    });
+  },
+
   listByBoard(tenant, boardId, options) {
     return prisma.activity.findMany({
       where: {
         ...tenantWhere(tenant),
         boardId,
+        ...cursorWhere(options.cursor),
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: options.limit + 1,
+      select: activitySelect,
+    });
+  },
+
+  listBySprint(tenant, sprintId, options) {
+    return prisma.activity.findMany({
+      where: {
+        ...tenantWhere(tenant),
+        sprintId,
         ...cursorWhere(options.cursor),
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],

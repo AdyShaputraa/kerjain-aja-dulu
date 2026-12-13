@@ -15,7 +15,12 @@ const CONSUMED_EVENTS = [
   "comment.created",
   "card.assignee_added",
   "card.due_soon",
+  "card.sprint_changed",
+  "sprint.started",
+  "sprint.completed",
 ] as const;
+
+type SprintNotificationEvent = "started" | "completed" | "moved";
 
 export interface NotificationConsumerDeps {
   repository: NotificationServiceRepository;
@@ -37,6 +42,8 @@ interface NotificationCopyVariables {
   cardTitle: string;
   boardName: string;
   dueDate?: string;
+  sprintName?: string;
+  sprintEvent?: SprintNotificationEvent;
 }
 
 function copy(
@@ -66,6 +73,23 @@ function copy(
           title: `${variables.cardTitle} is due soon`,
           body: `The card is due${variables.dueDate ? ` on ${variables.dueDate}` : " soon"}.`,
         };
+      case "sprint":
+        if (variables.sprintEvent === "moved") {
+          return {
+            title: `${variables.cardTitle} moved to ${variables.sprintName ?? "the backlog"}`,
+            body: `${variables.actorName} moved ${variables.cardTitle} in ${variables.boardName}.`,
+          };
+        }
+
+        return variables.sprintEvent === "completed"
+          ? {
+              title: `${variables.sprintName ?? variables.cardTitle} completed`,
+              body: `${variables.actorName} completed ${variables.sprintName ?? variables.cardTitle} in ${variables.boardName}.`,
+            }
+          : {
+              title: `${variables.sprintName ?? variables.cardTitle} started`,
+              body: `${variables.actorName} started ${variables.sprintName ?? variables.cardTitle} in ${variables.boardName}.`,
+            };
     }
   }
 
@@ -90,6 +114,23 @@ function copy(
         title: `Tenggat ${variables.cardTitle} mendekat`,
         body: `Card ini mendekati tenggat${variables.dueDate ? ` pada ${variables.dueDate}` : ""}.`,
       };
+    case "sprint":
+      if (variables.sprintEvent === "moved") {
+        return {
+          title: `${variables.cardTitle} dipindahkan ke ${variables.sprintName ?? "backlog"}`,
+          body: `${variables.actorName} memindahkan ${variables.cardTitle} di ${variables.boardName}.`,
+        };
+      }
+
+      return variables.sprintEvent === "completed"
+        ? {
+            title: `${variables.sprintName ?? variables.cardTitle} selesai`,
+            body: `${variables.actorName} menyelesaikan ${variables.sprintName ?? variables.cardTitle} di ${variables.boardName}.`,
+          }
+        : {
+            title: `${variables.sprintName ?? variables.cardTitle} dimulai`,
+            body: `${variables.actorName} memulai ${variables.sprintName ?? variables.cardTitle} di ${variables.boardName}.`,
+          };
   }
 }
 
@@ -147,9 +188,11 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
     userId: string;
     type: NotificationTypeValue;
     variables: NotificationCopyVariables;
-    boardId: string;
+    boardId: string | null;
     projectId: string;
-    cardId: string;
+    cardId: string | null;
+    sprintId?: string | null;
+    url: string;
     dedupeSuffix?: string;
   }): Promise<void> {
     if (input.userId === input.event.actorId && input.type !== "due_date") {
@@ -163,7 +206,7 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
     }
 
     const localized = copy(input.type, localeOrDefault(contact.locale), input.variables);
-    const url = `${deps.appUrl.replace(/\/$/, "")}/boards/${input.boardId}`;
+    const url = `${deps.appUrl.replace(/\/$/, "")}${input.url}`;
     const dedupeKey = `${input.event.name}:${input.event.id}:${input.userId}${input.dedupeSuffix ?? ""}`;
 
     await deps.service.createForUser({
@@ -174,9 +217,11 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
       title: localized.title,
       body: localized.body,
       data: {
-        boardId: input.boardId,
+        ...(input.boardId !== null ? { boardId: input.boardId } : {}),
         projectId: input.projectId,
-        cardId: input.cardId,
+        ...(input.cardId !== null ? { cardId: input.cardId } : {}),
+        ...(input.sprintId ? { sprintId: input.sprintId } : {}),
+        ...(input.variables.sprintName ? { sprintName: input.variables.sprintName } : {}),
         actorId: input.event.actorId,
         actorName: input.variables.actorName,
         cardTitle: input.variables.cardTitle,
@@ -193,6 +238,8 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
           boardName: input.variables.boardName,
           url,
           ...(input.variables.dueDate ? { dueDate: input.variables.dueDate } : {}),
+          ...(input.variables.sprintName ? { sprintName: input.variables.sprintName } : {}),
+          ...(input.variables.sprintEvent ? { sprintEvent: input.variables.sprintEvent } : {}),
         },
       },
     });
@@ -200,6 +247,49 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
 
   async function handle(event: DomainEvent): Promise<void> {
     const tenant = { organizationId: event.organizationId };
+    const actorName = await actorNameFor(event.actorId);
+
+    if (event.name === "sprint.started" || event.name === "sprint.completed") {
+      const sprintId = payloadString(event, "sprintId") ?? payloadString(event, "entityId");
+
+      if (sprintId === null) {
+        return;
+      }
+
+      const sprint = await deps.repository.findSprintContext(tenant, sprintId);
+
+      if (sprint === null) {
+        return;
+      }
+
+      for (const userId of sprint.assignees) {
+        if (!(await canReadBoard(tenant, userId, sprint.projectId))) {
+          continue;
+        }
+
+        await deliver({
+          event,
+          tenant,
+          userId,
+          type: "sprint",
+          variables: {
+            actorName,
+            cardTitle: sprint.name,
+            boardName: sprint.projectName,
+            sprintName: sprint.name,
+            sprintEvent: event.name === "sprint.started" ? "started" : "completed",
+          },
+          boardId: null,
+          projectId: sprint.projectId,
+          cardId: null,
+          sprintId: sprint.sprintId,
+          url: `/projects/${sprint.projectId}/sprints`,
+        });
+      }
+
+      return;
+    }
+
     const cardId = payloadString(event, "cardId") ?? payloadString(event, "entityId");
 
     if (cardId === null) {
@@ -209,6 +299,39 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
     const card = await deps.repository.findCardContext(tenant, cardId);
 
     if (card === null || card.listArchivedAt !== null) {
+      return;
+    }
+
+    if (event.name === "card.sprint_changed") {
+      const sprintId = payloadString(event, "sprintId");
+      const sprintName = payloadString(event, "sprintName");
+
+      for (const userId of card.assignees) {
+        if (!(await canReadBoard(tenant, userId, card.projectId))) {
+          continue;
+        }
+
+        await deliver({
+          event,
+          tenant,
+          userId,
+          type: "sprint",
+          variables: {
+            actorName,
+            cardTitle: card.title,
+            boardName: card.boardName,
+            ...(sprintName !== null ? { sprintName } : {}),
+            sprintEvent: "moved",
+          },
+          boardId: card.boardId,
+          projectId: card.projectId,
+          cardId: card.cardId,
+          sprintId,
+          url:
+            sprintId !== null ? `/projects/${card.projectId}/sprints` : `/boards/${card.boardId}`,
+        });
+      }
+
       return;
     }
 
@@ -227,7 +350,7 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
         userId,
         type: "due_date",
         variables: {
-          actorName: await actorNameFor(event.actorId),
+          actorName,
           cardTitle: payloadString(event, "cardTitle") ?? card.title,
           boardName: payloadString(event, "boardName") ?? card.boardName,
           ...(dueDate ? { dueDate } : {}),
@@ -235,6 +358,7 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
         boardId: card.boardId,
         projectId: card.projectId,
         cardId: card.cardId,
+        url: `/boards/${card.boardId}`,
         ...(dueDate ? { dedupeSuffix: `:${dueDate}` } : {}),
       });
 
@@ -256,13 +380,14 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
         userId,
         type,
         variables: {
-          actorName: await actorNameFor(event.actorId),
+          actorName,
           cardTitle: card.title,
           boardName: card.boardName,
         },
         boardId: card.boardId,
         projectId: card.projectId,
         cardId: card.cardId,
+        url: `/boards/${card.boardId}`,
       });
 
       return;
@@ -285,13 +410,14 @@ export function createNotificationConsumer(deps: NotificationConsumerDeps): Noti
           userId,
           type: "comment",
           variables: {
-            actorName: await actorNameFor(event.actorId),
+            actorName,
             cardTitle: card.title,
             boardName: card.boardName,
           },
           boardId: card.boardId,
           projectId: card.projectId,
           cardId: card.cardId,
+          url: `/boards/${card.boardId}`,
         });
       }
     }

@@ -51,6 +51,8 @@ function activity(index = 0, overrides: Partial<ActivityRecord> = {}): ActivityR
     verb: "card.updated",
     entityType: "card",
     entityId: cardId,
+    boardId,
+    sprintId: null,
     cardId,
     metadata: {},
     createdAt: new Date(`2026-01-0${index + 1}T00:00:00Z`),
@@ -65,7 +67,9 @@ function createRepository(
   return {
     findCard: vi.fn(async () => card()),
     findBoard: vi.fn(async () => board()),
+    findSprint: vi.fn(async () => ({ id: cardId, projectId })),
     listByBoard: vi.fn(async () => [activity(0)]),
+    listBySprint: vi.fn(async () => [activity(0)]),
     listByCard: vi.fn(async () => [activity(0)]),
     record: vi.fn(async () => undefined),
     ...overrides,
@@ -230,6 +234,59 @@ describe("activity event mapping", () => {
       cardId,
       entityId: subtaskId,
       metadata: { subtaskId, parentCardId: cardId },
+    });
+  });
+
+  it("maps sprint events to the sprint timeline without a board", () => {
+    const sprintId = "9f0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d77";
+    const mapped = mapDomainEventToActivity(
+      event({
+        name: "sprint.started",
+        payload: {
+          entityId: sprintId,
+          projectId,
+          sprintId,
+          version: "2026-01-01T00:00:00.000Z",
+          status: "active",
+          name: "Sprint 1",
+        },
+      }),
+    );
+
+    expect(mapped).toMatchObject({
+      boardId: null,
+      sprintId,
+      cardId: null,
+      verb: "sprint.started",
+      entityType: "sprint",
+      entityId: sprintId,
+      metadata: { status: "active", name: "Sprint 1" },
+    });
+  });
+
+  it("maps card sprint changes onto the board and sprint", () => {
+    const sprintId = "9f0c8f9e-4b7a-4f1e-9c0e-1f2a3b4c5d77";
+    const mapped = mapDomainEventToActivity(
+      event({
+        name: "card.sprint_changed",
+        payload: {
+          entityId: cardId,
+          boardId,
+          projectId,
+          cardId,
+          sprintId,
+          fromSprintId: null,
+          sprintName: "Sprint 1",
+        },
+      }),
+    );
+
+    expect(mapped).toMatchObject({
+      boardId,
+      sprintId,
+      cardId,
+      verb: "card.sprint_changed",
+      metadata: { sprintId, sprintName: "Sprint 1" },
     });
   });
 

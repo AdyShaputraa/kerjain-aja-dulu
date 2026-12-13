@@ -39,6 +39,13 @@ const VERB_KEYS: Record<string, string> = {
   "comment.mentioned": "commentMentioned",
   "attachment.uploaded": "attachmentUploaded",
   "attachment.deleted": "attachmentDeleted",
+  "card.sprint_changed": "cardSprintChanged",
+  "card.backlog_reordered": "cardBacklogReordered",
+  "sprint.created": "sprintCreated",
+  "sprint.updated": "sprintUpdated",
+  "sprint.deleted": "sprintDeleted",
+  "sprint.started": "sprintStarted",
+  "sprint.completed": "sprintCompleted",
 };
 
 function initials(name: string): string {

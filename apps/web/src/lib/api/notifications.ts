@@ -1,10 +1,12 @@
 import { authenticatedRequest, type NotificationFilter } from "@/lib/api/workspace";
 
-export type NotificationType = "mention" | "assignment" | "comment" | "due_date";
+export type NotificationType = "mention" | "assignment" | "comment" | "due_date" | "sprint";
 
 export interface NotificationData {
   boardId?: string;
   projectId?: string;
+  sprintId?: string;
+  sprintName?: string;
   cardId?: string;
   actorId?: string;
   actorName?: string;

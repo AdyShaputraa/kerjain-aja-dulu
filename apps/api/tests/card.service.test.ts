@@ -44,11 +44,14 @@ function card(overrides: Partial<CardRecord> = {}): CardRecord {
     id: cardId,
     boardId,
     listId,
+    sprintId: null,
     parentCardId: null,
     isSubtask: false,
+    type: "task",
     title: "Write tests",
     description: null,
     position: "i",
+    backlogRank: "000000000001",
     dueDate: null,
     completedAt: null,
     createdById: context().userId,
@@ -159,6 +162,7 @@ describe("card service", () => {
     expect(repository.create).toHaveBeenCalledWith(tenant, list(), context().userId, {
       title: "Ship it",
       description: "Details",
+      type: "task",
       dueDate: new Date(dueDate),
     });
     expect(created.listId).toBe(listId);
