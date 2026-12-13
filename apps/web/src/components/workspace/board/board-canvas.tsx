@@ -533,6 +533,7 @@ function BoardCanvas({ snapshot, canEdit, mutations, members = [] }: BoardCanvas
         <CardDetailDialog
           cardId={openCardId}
           boardId={snapshot.board.id}
+          projectId={snapshot.board.projectId}
           canEdit={canEdit}
           members={members}
           open

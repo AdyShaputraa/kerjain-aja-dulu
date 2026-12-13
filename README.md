@@ -210,6 +210,12 @@ Endpoint yang tersedia:
 | DELETE | `/api/v1/projects/:id/access/:userId`           | Hapus override role project.                           |
 | GET    | `/api/v1/projects/:id/boards`                   | Daftar board dalam project; filter arsip/favorit.      |
 | POST   | `/api/v1/projects/:id/boards`                   | Buat board dengan background preset.                   |
+| GET    | `/api/v1/projects/:id/custom-fields`            | Daftar definisi custom field project.                  |
+| POST   | `/api/v1/projects/:id/custom-fields`            | Buat custom field (Owner/Admin).                       |
+| PATCH  | `/api/v1/custom-fields/:id`                     | Ubah custom field (Owner/Admin).                       |
+| DELETE | `/api/v1/custom-fields/:id`                     | Hapus custom field dan nilainya.                       |
+| PUT    | `/api/v1/cards/:id/custom-fields/:fieldId`      | Simpan nilai custom field bertipe pada card.           |
+| DELETE | `/api/v1/cards/:id/custom-fields/:fieldId`      | Hapus nilai custom field opsional.                     |
 | GET    | `/api/v1/boards/:id`                            | Detail board dan status favorit pemanggil.             |
 | PATCH  | `/api/v1/boards/:id`                            | Ubah nama, deskripsi, atau background board.           |
 | DELETE | `/api/v1/boards/:id`                            | Soft delete board (Member ke atas).                    |
@@ -243,6 +249,8 @@ Endpoint tenant-scoped memakai `Authorization: Bearer <accessToken>`. Organisasi
 | Undang, ubah peran, hapus anggota |  ya   |  ya   | tidak  | tidak  |
 | Assign peran owner/admin          |  ya   | tidak | tidak  | tidak  |
 | CRUD konten                       |  ya   |  ya   |   ya   | tidak  |
+| Isi nilai custom field            |  ya   |  ya   |   ya   | tidak  |
+| Kelola definisi custom field      |  ya   |  ya   | tidak  | tidak  |
 | Hapus project                     |  ya   |  ya   | tidak  | tidak  |
 
 - Policy engine berada di `apps/api/src/modules/rbac` dan dipanggil di service layer, bukan hanya di route. Aksi yang tidak terdaftar ditolak dan dicatat sebagai warning.
@@ -315,6 +323,20 @@ Sprint adalah wadah perencanaan per project, sedangkan backlog menyimpan card ya
 - Event `sprint.created`, `sprint.updated`, `sprint.deleted`, `sprint.started`, `sprint.completed`, `card.sprint_changed`, dan `card.backlog_reordered` dicatat ke activity, notifikasi, dan realtime.
 - Halaman web `/projects/:projectId/sprints` menyediakan header sprint, board sprint, panel backlog, dialog create/edit/start/complete, serta pilihan carry-over.
 
+### Custom Field
+
+Custom field menambahkan informasi bertipe per project tanpa mengubah skema standar card. Tipe yang didukung: `text`, `number`, `date`, dan `select`.
+
+- `GET/POST /api/v1/projects/:projectId/custom-fields` dan `PATCH/DELETE /api/v1/custom-fields/:fieldId` mengelola definisi. Key unik per project, hanya huruf kecil/angka/underscore, dan select wajib punya minimal satu opsi unik.
+- Hanya Owner/Admin project yang dapat mengelola definisi. Member dapat mengisi nilai; Viewer hanya membaca. Project override tetap berlaku karena guard memakai role efektif.
+- `PUT /api/v1/cards/:cardId/custom-fields/:fieldId` menyimpan nilai sesuai tipe: teks (maksimal 2000 karakter), angka, tanggal `YYYY-MM-DD`, atau salah satu opsi select. Field harus berasal dari project card tersebut. Field `required` tidak boleh dikosongkan.
+- `DELETE` pada endpoint nilai yang sama menghapus nilai opsional. Menghapus definisi ikut menghapus seluruh nilainya, sehingga nilai lama tidak tampil lagi di detail card.
+- Tipe field tidak dapat diubah selama masih ada nilai. Opsi select yang masih dipakai card juga tidak dapat dihapus; kosongkan nilai terkait lebih dulu.
+- Detail card mengembalikan `customFields` berisi definisi dan nilai, diurutkan sesuai posisi field.
+- Snapshot board menerima filter `cf` berisi objek JSON key field ke nilai, misalnya `?cf={"priority":"High"}`. Teks difilter case-insensitive, select harus salah satu opsi, angka harus numerik, dan tanggal memakai `YYYY-MM-DD`. Key yang sudah tidak ada diabaikan agar URL lama tetap aman.
+- Event `custom_field.created`, `custom_field.updated`, `custom_field.deleted`, dan `card.custom_field_changed` dipublikasikan tanpa menyimpan nilai sensitif di log.
+- Halaman web `/projects/:projectId/custom-fields` menyediakan daftar, dialog create/edit, editor opsi, dan konfirmasi hapus. Detail card merender input dinamis; filter board mendukung tipe teks, angka, tanggal, dan select dengan state di URL.
+
 ### OAuth
 
 Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan state cookie berumur 10 menit.
@@ -330,21 +352,22 @@ Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan 
 
 Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN:
 
-| Route                           | Isi                                                             |
-| ------------------------------- | --------------------------------------------------------------- |
-| `/login`                        | Login email/password, tombol Google/GitHub, link reset.         |
-| `/register`                     | Registrasi, indikator kekuatan password, notice verifikasi.     |
-| `/forgot-password`              | Permintaan tautan reset dengan respons generik.                 |
-| `/reset-password?token=...`     | Password baru dan konfirmasi.                                   |
-| `/verify-email?token=...`       | Verifikasi otomatis, state sukses/gagal, kirim ulang.           |
-| `/auth/callback`                | Menyelesaikan sesi OAuth lalu redirect ke dashboard.            |
-| `/invitations/accept?token=...` | Detail undangan dan penerimaan untuk akun baru/lama.            |
-| `/team`                         | Manajemen anggota dan undangan (owner/admin).                   |
-| `/projects`                     | Daftar proyek aktif/arsip, favorit, dan pembuatan proyek.       |
-| `/projects/:projectId`          | Board dalam proyek, breadcrumb, favorit, dan pembuatan board.   |
-| `/projects/:projectId/settings` | Edit project, arsip, favorit, dan override akses anggota.       |
-| `/boards/:boardId`              | Kanvas board: list, card, drag-and-drop, dan navigasi keyboard. |
-| `/boards/:boardId/settings`     | Edit board, background picker, arsip, dan favorit.              |
+| Route                                | Isi                                                             |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `/login`                             | Login email/password, tombol Google/GitHub, link reset.         |
+| `/register`                          | Registrasi, indikator kekuatan password, notice verifikasi.     |
+| `/forgot-password`                   | Permintaan tautan reset dengan respons generik.                 |
+| `/reset-password?token=...`          | Password baru dan konfirmasi.                                   |
+| `/verify-email?token=...`            | Verifikasi otomatis, state sukses/gagal, kirim ulang.           |
+| `/auth/callback`                     | Menyelesaikan sesi OAuth lalu redirect ke dashboard.            |
+| `/invitations/accept?token=...`      | Detail undangan dan penerimaan untuk akun baru/lama.            |
+| `/team`                              | Manajemen anggota dan undangan (owner/admin).                   |
+| `/projects`                          | Daftar proyek aktif/arsip, favorit, dan pembuatan proyek.       |
+| `/projects/:projectId`               | Board dalam proyek, breadcrumb, favorit, dan pembuatan board.   |
+| `/projects/:projectId/settings`      | Edit project, arsip, favorit, dan override akses anggota.       |
+| `/projects/:projectId/custom-fields` | Kelola custom field, tipe, opsi, dan status wajib.              |
+| `/boards/:boardId`                   | Kanvas board: list, card, drag-and-drop, dan navigasi keyboard. |
+| `/boards/:boardId/settings`          | Edit board, background picker, arsip, dan favorit.              |
 
 - Access token disimpan di memori (bukan localStorage); refresh memakai cookie httpOnly dan otomatis dicoba saat halaman auth dibuka.
 - `kad_csrf` dibaca dari cookie atau dari respons login/refresh lalu dikirim sebagai `X-CSRF-Token`.

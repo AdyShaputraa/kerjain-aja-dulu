@@ -9,7 +9,7 @@ import { prisma } from "../../lib/prisma.js";
 import { tenantWhere } from "../tenancy/tenant-context.js";
 
 import type { TenantContext } from "../tenancy/tenant-context.js";
-import type { CardType, Prisma } from "@prisma/client";
+import type { CardType, CustomFieldType, Prisma } from "@prisma/client";
 
 export interface CardRecord {
   id: string;
@@ -65,11 +65,22 @@ export interface CardSubtaskRecord {
   assignees: CardAssigneeRecord[];
 }
 
+export interface CardCustomFieldRecord {
+  id: string;
+  key: string;
+  name: string;
+  type: CustomFieldType;
+  options: string[];
+  required: boolean;
+  value: string | number | null;
+}
+
 export interface CardDetailRecord extends CardWithListRecord {
   labels: CardLabelRecord[];
   assignees: CardAssigneeRecord[];
   checklistItems: CardChecklistItemRecord[];
   subtasks: CardSubtaskRecord[];
+  customFields: CardCustomFieldRecord[];
 }
 
 export interface CardMemberRecord {
@@ -287,11 +298,44 @@ async function findCardDetail(
     return null;
   }
 
+  const projectId = card.list.board.projectId;
+  const [customFieldDefinitions, customFieldValues] = await Promise.all([
+    prisma.customField.findMany({
+      where: {
+        ...tenantWhere(tenant),
+        projectId,
+      },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        key: true,
+        name: true,
+        type: true,
+        options: true,
+        required: true,
+      },
+    }),
+    prisma.customFieldValue.findMany({
+      where: {
+        ...tenantWhere(tenant),
+        cardId,
+      },
+      select: {
+        fieldId: true,
+        valueText: true,
+        valueNumber: true,
+        valueDate: true,
+        valueOption: true,
+      },
+    }),
+  ]);
+  const valueByField = new Map(customFieldValues.map((value) => [value.fieldId, value]));
+
   const { list, assignees, labels, checklistItems, subtasks, ...record } = card;
 
   return {
     ...record,
-    projectId: list.board.projectId,
+    projectId,
     listArchivedAt: list.archivedAt,
     assignees: assignees.map(mapAssignee),
     labels: labels.map(({ label }) => label),
@@ -304,7 +348,56 @@ async function findCardDetail(
       updatedAt: subtask.updatedAt,
       assignees: subtask.assignees.map(mapAssignee),
     })),
+    customFields: customFieldDefinitions.map((field) => {
+      const value = valueByField.get(field.id) ?? null;
+
+      return {
+        id: field.id,
+        key: field.key,
+        name: field.name,
+        type: field.type,
+        options: optionsFromJson(field.options),
+        required: field.required,
+        value: customFieldValue(field.type, value),
+      };
+    }),
   };
+}
+
+function optionsFromJson(value: Prisma.JsonValue): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.filter((entry): entry is string => typeof entry === "string");
+}
+
+function customFieldValue(
+  type: CustomFieldType,
+  value: {
+    valueText: string | null;
+    valueNumber: Prisma.Decimal | null;
+    valueDate: Date | null;
+    valueOption: string | null;
+  } | null,
+): string | number | null {
+  if (value === null) {
+    return null;
+  }
+
+  if (type === "text") {
+    return value.valueText;
+  }
+
+  if (type === "number") {
+    return value.valueNumber === null ? null : Number(value.valueNumber);
+  }
+
+  if (type === "date") {
+    return value.valueDate === null ? null : value.valueDate.toISOString().slice(0, 10);
+  }
+
+  return value.valueOption;
 }
 
 function mapAssignee(assignee: {

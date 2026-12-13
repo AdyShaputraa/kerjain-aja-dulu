@@ -6,6 +6,7 @@ import { CardDetailDialog } from "@/components/workspace/card-details/card-detai
 import { renderWithIntl } from "./test-utils";
 
 import type { CardDetail } from "@/lib/api/workspace";
+import type { ReactNode } from "react";
 
 const mocks = vi.hoisted(() => {
   const mutation = () => ({
@@ -32,9 +33,12 @@ const mocks = vi.hoisted(() => {
       assignees: [],
       checklistItems: [],
       subtasks: [],
+      customFields: [] as [],
     },
     updateCard: mutation(),
     setAssignees: mutation(),
+    setCustomFieldValue: mutation(),
+    clearCustomFieldValue: mutation(),
     createLabel: mutation(),
     updateLabel: mutation(),
     deleteLabel: mutation(),
@@ -52,6 +56,14 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/",
 }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {

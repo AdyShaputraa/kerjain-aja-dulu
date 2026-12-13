@@ -6,6 +6,7 @@ import { getAccessToken } from "@/lib/auth/session";
 import {
   boardFilterKey,
   EMPTY_BOARD_FILTERS,
+  filtersToSearchParams,
   type BoardSnapshotFilters,
 } from "@/lib/board/filters";
 
@@ -15,6 +16,46 @@ export type NotificationFilter = "all" | "unread";
 export type CardType = "task" | "bug" | "story";
 export type SprintStatus = "planned" | "active" | "completed";
 export type SprintCarryOverTarget = "backlog" | "sprint";
+export type CustomFieldType = "text" | "number" | "date" | "select";
+
+export interface WorkspaceCustomField {
+  id: string;
+  projectId: string;
+  name: string;
+  key: string;
+  type: CustomFieldType;
+  options: string[];
+  required: boolean;
+  position: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CardCustomField {
+  id: string;
+  key: string;
+  name: string;
+  type: CustomFieldType;
+  options: string[];
+  required: boolean;
+  value: string | number | null;
+}
+
+export interface CreateCustomFieldInput {
+  name: string;
+  key: string;
+  type: CustomFieldType;
+  options: string[];
+  required: boolean;
+}
+
+export interface UpdateCustomFieldInput {
+  name?: string;
+  key?: string;
+  type?: CustomFieldType;
+  options?: string[];
+  required?: boolean;
+}
 
 export interface WorkspaceProject {
   id: string;
@@ -147,6 +188,7 @@ export interface CardDetail extends WorkspaceCard {
   assignees: CardAssignee[];
   checklistItems: ChecklistItem[];
   subtasks: CardSubtask[];
+  customFields: CardCustomField[];
 }
 
 export interface CommentAuthor {
@@ -377,6 +419,8 @@ export const workspaceKeys = {
     ["workspace", "board", boardId, "snapshot", filterKey] as const,
   boardLabels: (boardId: string) => ["workspace", "board", boardId, "labels"] as const,
   projectSprints: (projectId: string) => ["workspace", "project-sprints", projectId] as const,
+  projectCustomFields: (projectId: string) =>
+    ["workspace", "project-custom-fields", projectId] as const,
   projectBacklog: (projectId: string) => ["workspace", "project-backlog", projectId] as const,
   sprintBoard: (sprintId: string) => ["workspace", "sprint-board", sprintId] as const,
   sprintActivities: (sprintId: string) => ["workspace", "sprint-activities", sprintId] as const,
@@ -557,23 +601,9 @@ export function fetchBoard(organizationId: string, boardId: string): Promise<Wor
 export function fetchBoardSnapshot(
   organizationId: string,
   boardId: string,
-  filters: BoardSnapshotFilters = { assignee: [], label: [] },
+  filters: BoardSnapshotFilters = EMPTY_BOARD_FILTERS,
 ): Promise<BoardSnapshot> {
-  const params = new URLSearchParams();
-
-  if (filters.assignee.length > 0) {
-    params.set("assignee", filters.assignee.join(","));
-  }
-
-  if (filters.label.length > 0) {
-    params.set("label", filters.label.join(","));
-  }
-
-  if (filters.due !== undefined) {
-    params.set("due", filters.due);
-  }
-
-  const query = params.toString();
+  const query = filtersToSearchParams(filters).toString();
 
   return authenticatedRequest<{ snapshot: BoardSnapshot }>(
     organizationId,
@@ -1036,6 +1066,80 @@ export function fetchCardActivities(
   return authenticatedRequest<ActivityPage>(
     organizationId,
     `/api/v1/cards/${cardId}/activities?${params.toString()}`,
+  );
+}
+
+export function fetchProjectCustomFields(
+  organizationId: string,
+  projectId: string,
+): Promise<WorkspaceCustomField[]> {
+  return authenticatedRequest<{ customFields: WorkspaceCustomField[] }>(
+    organizationId,
+    `/api/v1/projects/${projectId}/custom-fields`,
+  ).then((response) => response.customFields);
+}
+
+export function createCustomField(
+  organizationId: string,
+  projectId: string,
+  input: CreateCustomFieldInput,
+): Promise<WorkspaceCustomField> {
+  return authenticatedRequest<{ customField: WorkspaceCustomField }>(
+    organizationId,
+    `/api/v1/projects/${projectId}/custom-fields`,
+    {
+      method: "POST",
+      body: input,
+    },
+  ).then((response) => response.customField);
+}
+
+export function updateCustomField(
+  organizationId: string,
+  fieldId: string,
+  input: UpdateCustomFieldInput,
+): Promise<WorkspaceCustomField> {
+  return authenticatedRequest<{ customField: WorkspaceCustomField }>(
+    organizationId,
+    `/api/v1/custom-fields/${fieldId}`,
+    {
+      method: "PATCH",
+      body: input,
+    },
+  ).then((response) => response.customField);
+}
+
+export function deleteCustomField(organizationId: string, fieldId: string): Promise<void> {
+  return authenticatedRequest<void>(organizationId, `/api/v1/custom-fields/${fieldId}`, {
+    method: "DELETE",
+  });
+}
+
+export function setCardCustomFieldValue(
+  organizationId: string,
+  cardId: string,
+  fieldId: string,
+  value: string | number,
+): Promise<CardCustomField> {
+  return authenticatedRequest<{ customField: CardCustomField }>(
+    organizationId,
+    `/api/v1/cards/${cardId}/custom-fields/${fieldId}`,
+    {
+      method: "PUT",
+      body: { value },
+    },
+  ).then((response) => response.customField);
+}
+
+export function clearCardCustomFieldValue(
+  organizationId: string,
+  cardId: string,
+  fieldId: string,
+): Promise<void> {
+  return authenticatedRequest<void>(
+    organizationId,
+    `/api/v1/cards/${cardId}/custom-fields/${fieldId}`,
+    { method: "DELETE" },
   );
 }
 

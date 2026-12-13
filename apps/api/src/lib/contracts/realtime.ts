@@ -11,6 +11,7 @@ export const REAL_TIME_EVENT_TYPES = [
   "card.deleted",
   "card.sprint_changed",
   "card.backlog_reordered",
+  "card.custom_field_changed",
 ] as const;
 
 export const PROJECT_REAL_TIME_EVENT_TYPES = [

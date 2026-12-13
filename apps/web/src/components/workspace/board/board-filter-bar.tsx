@@ -7,19 +7,28 @@ import { Button } from "@/components/ui/button";
 import {
   BOARD_FILTER_DUE_VALUES,
   hasActiveBoardFilters,
+  setCustomFilter,
   setDueFilter,
   setSingleFilter,
+  sortedCustomFilters,
   type BoardFilterDue,
   type BoardSnapshotFilters,
 } from "@/lib/board/filters";
 import { cn } from "@/lib/utils";
 
-import type { ProjectAccessMember, WorkspaceLabel } from "@/lib/api/workspace";
+import { CustomFieldFilter } from "./custom-field-filter";
+
+import type {
+  ProjectAccessMember,
+  WorkspaceCustomField,
+  WorkspaceLabel,
+} from "@/lib/api/workspace";
 
 interface BoardFilterBarProps {
   filters: BoardSnapshotFilters;
   members: ProjectAccessMember[];
   labels: WorkspaceLabel[];
+  customFields?: WorkspaceCustomField[];
   isFiltering: boolean;
   onChange: (filters: BoardSnapshotFilters) => void;
   onClear: () => void;
@@ -36,6 +45,7 @@ function BoardFilterBar({
   filters,
   members,
   labels,
+  customFields = [],
   isFiltering,
   onChange,
   onClear,
@@ -130,6 +140,22 @@ function BoardFilterBar({
         </span>
       </div>
 
+      {customFields.length > 0 ? (
+        <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2">
+          <span className="pb-2 text-xs font-medium text-muted-foreground">
+            {t("customFieldsHeading")}
+          </span>
+          {customFields.map((field) => (
+            <CustomFieldFilter
+              key={field.id}
+              field={field}
+              value={filters.custom[field.key] ?? ""}
+              onChange={(value) => onChange(setCustomFilter(filters, field.key, value))}
+            />
+          ))}
+        </div>
+      ) : null}
+
       {active ? (
         <ul className="flex flex-wrap items-center gap-1.5" aria-label={t("activeFilters")}>
           {assignee ? (
@@ -180,6 +206,25 @@ function BoardFilterBar({
               </Button>
             </li>
           ) : null}
+          {sortedCustomFilters(filters.custom).map(([key, value]) => {
+            const field = customFields.find((entry) => entry.key === key);
+            const name = field?.name ?? key;
+
+            return (
+              <li key={`cf:${key}`}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  aria-label={t("removeFilter", { name: `${name}: ${value}` })}
+                  onClick={() => onChange(setCustomFilter(filters, key, null))}
+                >
+                  {t("customFieldChip", { name, value })}
+                  <X aria-hidden="true" />
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
     </section>

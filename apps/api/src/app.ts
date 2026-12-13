@@ -15,6 +15,7 @@ import { createBoardRouter } from "./modules/boards/board.routes.js";
 import { createCardRouter } from "./modules/cards/card.routes.js";
 import { createChecklistRouter } from "./modules/checklists/checklist.routes.js";
 import { createCommentRouter } from "./modules/comments/comment.routes.js";
+import { createCustomFieldRouter } from "./modules/custom-fields/custom-field.routes.js";
 import { docsRouter } from "./modules/docs/docs.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import { createInvitationRouter } from "./modules/invitations/invitation.routes.js";
@@ -110,6 +111,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1", createBoardRouter());
   app.use("/api/v1", createListRouter());
   app.use("/api/v1", createCardRouter());
+  app.use("/api/v1", createCustomFieldRouter());
   app.use("/api/v1", createSprintRouter());
   app.use("/api/v1", createBacklogRouter());
   app.use("/api/v1", createLabelRouter());

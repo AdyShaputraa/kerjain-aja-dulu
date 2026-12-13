@@ -211,8 +211,9 @@ Pelanggaran menggagalkan `pnpm lint`. Test `apps/api/tests/boundaries.test.js` m
 
 ## Event, Notifikasi, dan Realtime
 
-- Event domain (`project.*`, `board.*`, `list.*`, `card.*`, `sprint.*`, `comment.*`, `attachment.*`) dipublikasikan setelah transaksi selesai.
+- Event domain (`project.*`, `board.*`, `list.*`, `card.*`, `sprint.*`, `custom_field.*`, `comment.*`, `attachment.*`) dipublikasikan setelah transaksi selesai.
 - Event sprint (`sprint.created`, `sprint.updated`, `sprint.deleted`, `sprint.started`, `sprint.completed`) dan perubahan backlog (`card.sprint_changed`, `card.backlog_reordered`) dicatat ke activity. Event sprint disimpan dengan `sprint_id` dan `board_id` nullable.
+- Perubahan nilai custom field (`card.custom_field_changed`) dikirim ke room board dan invalidasi detail card. Event hanya membawa `fieldId`/`fieldKey`, bukan nilai, agar log tidak menyimpan data sensitif.
 - Consumer notifikasi membuat notifikasi in-app dan job email; deduplikasi memakai `dedupe_key`. Aksi yang dilakukan user sendiri tidak menghasilkan notifikasi.
 - Email dikirim lewat BullMQ + Nodemailer. Tanpa Redis/SMTP, notifikasi in-app tetap tersimpan.
 - Socket.IO memakai access token dan `organizationId`; room board dan room project hanya bisa di-join setelah otorisasi.
@@ -227,6 +228,7 @@ Pelanggaran menggagalkan `pnpm lint`. Test `apps/api/tests/boundaries.test.js` m
 - Setiap perubahan route, schema request/response, atau status code harus memperbarui kontrak dan test `apps/api/tests/docs.test.ts`.
 - Endpoint sprint: `GET/POST /api/v1/projects/{projectId}/sprints`, `PATCH/DELETE /api/v1/sprints/{sprintId}`, `POST /api/v1/sprints/{sprintId}/start`, `POST /api/v1/sprints/{sprintId}/complete`, `GET /api/v1/sprints/{sprintId}/board`, `GET /api/v1/sprints/{sprintId}/activities`.
 - Endpoint backlog: `GET /api/v1/projects/{projectId}/backlog`, `POST /api/v1/cards/{cardId}/sprint`, `POST /api/v1/cards/{cardId}/backlog`, `POST /api/v1/cards/{cardId}/backlog/move`.
+- Endpoint custom field: `GET/POST /api/v1/projects/{projectId}/custom-fields`, `PATCH/DELETE /api/v1/custom-fields/{fieldId}`, `PUT/DELETE /api/v1/cards/{cardId}/custom-fields/{fieldId}`. Filter snapshot board memakai query `cf` berisi JSON key ke nilai.
 - Backlog rank memakai fractional indexing dan dialokasikan di bawah lock transaksi project agar dua request tidak mendapat rank yang sama.
 
 ## CI

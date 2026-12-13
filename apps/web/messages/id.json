@@ -205,7 +205,8 @@
       "CONFLICT": "Perubahan bertentangan dengan data saat ini. Muat ulang lalu coba lagi.",
       "VALIDATION_ERROR": "Periksa kembali data yang kamu isi."
     },
-    "sprints": "Sprint"
+    "sprints": "Sprint",
+    "customFields": "Custom field"
   },
   "BoardPage": {
     "metaTitle": "Board",
@@ -417,7 +418,10 @@
     "labelChip": "Label: {name}",
     "dueChip": "Tenggat: {name}",
     "emptyTitle": "Tidak ada card yang cocok",
-    "emptyDescription": "Hapus salah satu filter atau hapus semua untuk melihat seluruh card."
+    "emptyDescription": "Hapus salah satu filter atau hapus semua untuk melihat seluruh card.",
+    "customFieldsHeading": "Custom field",
+    "anyCustomValue": "Semua {name}",
+    "customFieldChip": "{name}: {value}"
   },
   "Search": {
     "open": "Cari di ruang kerja",
@@ -1036,7 +1040,13 @@
       "ATTACHMENT_FORBIDDEN": "Anda tidak dapat mengelola lampiran ini.",
       "COMMENT_FORBIDDEN": "Hanya penulis, admin, atau owner yang dapat mengubah komentar ini.",
       "MENTION_NOT_MEMBER": "Mention harus merujuk anggota aktif organisasi ini.",
-      "INVALID_CURSOR": "Halaman aktivitas kedaluwarsa. Muat ulang timeline."
+      "INVALID_CURSOR": "Halaman aktivitas kedaluwarsa. Muat ulang timeline.",
+      "CUSTOM_FIELD_REQUIRED": "Custom field ini wajib diisi.",
+      "CUSTOM_FIELD_VALUE_INVALID": "Nilai tidak sesuai dengan tipe field.",
+      "CUSTOM_FIELD_PROJECT_MISMATCH": "Field ini milik project lain.",
+      "CUSTOM_FIELD_TYPE_LOCKED": "Tipe field tidak dapat diubah selama masih ada nilai.",
+      "CUSTOM_FIELD_OPTION_IN_USE": "Opsi yang dihapus masih dipakai card.",
+      "CUSTOM_FIELD_KEY_TAKEN": "Key field ini sudah dipakai di project."
     },
     "commentsHeading": "Komentar",
     "commentsLoading": "Memuat komentar",
@@ -1129,7 +1139,8 @@
       "sprintUpdated": "memperbarui sprint",
       "sprintDeleted": "menghapus sprint",
       "sprintStarted": "memulai sprint",
-      "sprintCompleted": "menyelesaikan sprint"
+      "sprintCompleted": "menyelesaikan sprint",
+      "customFieldChanged": "mengubah custom field"
     },
     "typeHeading": "Tipe",
     "typeUpdated": "Tipe card diperbarui.",
@@ -1137,7 +1148,15 @@
       "task": "Task",
       "bug": "Bug",
       "story": "Story"
-    }
+    },
+    "customFieldsHeading": "Custom field",
+    "customFieldsEmpty": "Belum ada custom field di project ini.",
+    "customFieldsManage": "Kelola custom field",
+    "customFieldNotSet": "Belum diisi",
+    "customFieldClear": "Hapus nilai",
+    "customFieldSaved": "{name} diperbarui.",
+    "customFieldRequiredError": "Field ini wajib diisi.",
+    "customFieldNumberError": "Masukkan angka yang valid."
   },
   "Sprints": {
     "metaTitle": "Sprint dan backlog",
@@ -1282,6 +1301,99 @@
       "connected": "Terkoneksi",
       "reconnecting": "Menyambung ulang",
       "polling": "Polling"
+    }
+  },
+  "CustomFields": {
+    "metaTitle": "Custom field",
+    "loading": "Memuat custom field",
+    "unauthenticatedTitle": "Masuk untuk mengelola custom field",
+    "unauthenticatedDescription": "Sesi Anda berakhir atau Anda tidak memiliki keanggotaan organisasi aktif.",
+    "signIn": "Masuk",
+    "notFoundTitle": "Project tidak ditemukan",
+    "notFoundDescription": "Project ini tidak ada atau bukan milik organisasi yang aktif.",
+    "backToProjects": "Kembali ke project",
+    "errorTitle": "Gagal memuat custom field",
+    "errorDescription": "Custom field tidak dapat dimuat. Periksa koneksi lalu coba lagi.",
+    "retry": "Coba lagi",
+    "breadcrumbsLabel": "Breadcrumb",
+    "dashboard": "Dasbor",
+    "projects": "Project",
+    "eyebrow": "Custom field · {key}",
+    "heading": "Custom field",
+    "description": "Definisikan field bertipe yang tampil di card dan dapat dipakai filter board di project ini.",
+    "backToProject": "Kembali ke project",
+    "create": "Buat field",
+    "createFirst": "Buat field pertama",
+    "readOnlyNotice": "Anda dapat melihat field, tetapi hanya Owner dan Admin project yang dapat mengubahnya.",
+    "listHeading": "Field project",
+    "listLabel": "Daftar custom field",
+    "emptyTitle": "Belum ada custom field",
+    "emptyDescription": "Tambahkan field seperti prioritas, estimasi, atau tanggal rilis untuk menangkap informasi khusus project.",
+    "nameLabel": "Nama field",
+    "keyLabel": "Key",
+    "keyHint": "Huruf kecil, angka, dan underscore. Dipakai oleh filter board.",
+    "typeLabel": "Tipe",
+    "typeLockedHint": "Tipe field tidak dapat diubah setelah dibuat.",
+    "requiredLabel": "Wajib diisi",
+    "requiredBadge": "Wajib",
+    "optionsLabel": "Opsi",
+    "optionLabel": "Opsi {number}",
+    "addOption": "Tambah opsi",
+    "optionsEmpty": "Belum ada opsi. Tambahkan minimal satu.",
+    "optionsHint": "Card memilih tepat satu opsi. Gunakan panah untuk mengubah urutan.",
+    "moveOptionUp": "Naikkan opsi {number}",
+    "moveOptionDown": "Turunkan opsi {number}",
+    "removeOption": "Hapus opsi {number}",
+    "createTitle": "Custom field baru",
+    "createDescription": "Pilih nama, key, tipe, dan opsi bila diperlukan.",
+    "editTitle": "Ubah custom field",
+    "editDescription": "Perbarui nama, key, opsi, atau status wajib field.",
+    "cancel": "Batal",
+    "save": "Simpan field",
+    "saving": "Menyimpan…",
+    "editAction": "Ubah {name}",
+    "deleteAction": "Hapus {name}",
+    "deleteTitle": "Hapus custom field ini?",
+    "deleteDescription": "Hapus {name} beserta seluruh nilai pada card? Tindakan ini tidak dapat dibatalkan.",
+    "deleteConfirm": "Hapus field",
+    "deleting": "Menghapus…",
+    "createdMessage": "Field {name} dibuat.",
+    "updatedMessage": "Field {name} diperbarui.",
+    "deletedMessage": "Field {name} dihapus.",
+    "savedAnnouncement": "Daftar custom field diperbarui.",
+    "optionsFor": "Opsi untuk {name}",
+    "types": {
+      "text": "Teks",
+      "number": "Angka",
+      "date": "Tanggal",
+      "select": "Pilihan"
+    },
+    "validation": {
+      "nameRequired": "Nama field wajib diisi.",
+      "nameTooLong": "Nama field maksimal 80 karakter.",
+      "keyRequired": "Key wajib diisi.",
+      "keyFormat": "Gunakan hanya huruf kecil, angka, dan underscore.",
+      "optionsRequired": "Field pilihan membutuhkan minimal satu opsi.",
+      "optionsUnique": "Opsi harus unik."
+    },
+    "errors": {
+      "generic": "Terjadi kesalahan. Coba lagi.",
+      "network": "API tidak dapat dijangkau. Periksa koneksi lalu coba lagi.",
+      "UNAUTHENTICATED": "Sesi Anda berakhir. Masuk kembali.",
+      "FORBIDDEN": "Hanya Owner dan Admin project yang dapat mengubah custom field.",
+      "NOT_FOUND": "Project atau field tidak ditemukan di organisasi ini.",
+      "CONFLICT": "Perubahan bertentangan dengan nilai yang ada. Muat ulang lalu coba lagi.",
+      "VALIDATION_ERROR": "Periksa nilai field lalu coba lagi.",
+      "CUSTOM_FIELD_KEY_TAKEN": "Key ini sudah dipakai field lain di project ini.",
+      "CUSTOM_FIELD_OPTION_IN_USE": "Hapus nilai card yang memakai opsi tersebut lebih dulu.",
+      "CUSTOM_FIELD_TYPE_LOCKED": "Hapus nilai tersimpan sebelum mengubah tipe field.",
+      "CUSTOM_FIELD_OPTIONS_REQUIRED": "Field pilihan membutuhkan minimal satu opsi.",
+      "CUSTOM_FIELD_OPTIONS_NOT_ALLOWED": "Hanya field pilihan yang boleh memiliki opsi.",
+      "CUSTOM_FIELD_OPTION_DUPLICATE": "Opsi harus unik.",
+      "CUSTOM_FIELD_OPTION_INVALID": "Periksa panjang dan nilai opsi.",
+      "CUSTOM_FIELD_KEY_INVALID": "Gunakan hanya huruf kecil, angka, dan underscore.",
+      "CUSTOM_FIELD_NAME_INVALID": "Periksa nama field.",
+      "PROJECT_ARCHIVED": "Project ini diarsipkan."
     }
   }
 }

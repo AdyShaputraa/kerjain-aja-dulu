@@ -35,6 +35,15 @@ vi.mock("@/lib/workspace/use-workspace", () => ({
   useProject,
   useProjectAccess,
   useWorkspaceMutations,
+  useWorkspaceSession: () => ({
+    data: {
+      membership: { organizationId: "org-1", role: "member" },
+      session: { user: { id: "user-1" } },
+    },
+    isLoading: false,
+    isError: false,
+    error: null,
+  }),
   BOARD_BACKGROUND_CLASSES: {
     ocean: "bg-ocean",
     sunset: "bg-sunset",
@@ -48,6 +57,16 @@ vi.mock("@/lib/workspace/use-workspace", () => ({
 vi.mock("@/lib/board/use-card-details", () => ({
   useBoardLabels: () => ({
     labels: [],
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}));
+
+vi.mock("@/lib/custom-fields/use-custom-fields", () => ({
+  useProjectCustomFields: () => ({
+    customFields: [],
     isLoading: false,
     isError: false,
     error: null,

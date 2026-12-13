@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, CalendarRange, LogIn, Plus, Settings } from "lucide-react";
+import { Archive, CalendarRange, LogIn, Plus, Settings, SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -167,6 +167,12 @@ function ProjectBoardsView({ projectId }: { projectId: string }) {
             <Link href={`/projects/${project.id}/sprints`}>
               <CalendarRange aria-hidden="true" />
               {t("sprints")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`/projects/${project.id}/custom-fields`}>
+              <SlidersHorizontal aria-hidden="true" />
+              {t("customFields")}
             </Link>
           </Button>
           <Button asChild variant="outline">

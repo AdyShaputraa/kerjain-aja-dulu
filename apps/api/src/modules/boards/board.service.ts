@@ -1,4 +1,5 @@
 import { AppError } from "../../lib/app-error.js";
+import { CUSTOM_FIELD_NUMBER_MAX } from "../../lib/contracts/custom-fields.js";
 import { addLocalDays, startOfLocalDay } from "../../lib/timezone.js";
 import { requireTenantResource } from "../tenancy/tenant-context.js";
 
@@ -12,6 +13,7 @@ import type { DomainEventName, DomainEventPublisher } from "../../lib/domain-eve
 import type { ProjectAuthorizer } from "../rbac/project-authorization.js";
 import type { AuthContext } from "../tenancy/tenant.service.js";
 import type {
+  BoardCustomFieldFilter,
   BoardListFilters,
   BoardRecord,
   BoardServiceRepository,
@@ -92,17 +94,109 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
   const events = deps.events;
   const now = deps.now ?? (() => new Date());
 
+  function invalidCustomFieldFilter(message: string): AppError {
+    return new AppError(400, "Validation Error", message, {
+      code: "FILTER_CUSTOM_FIELD_INVALID",
+      errors: [{ path: "cf", message }],
+    });
+  }
+
+  function parseCustomFieldFilter(
+    field: { id: string; type: string; options: string[] },
+    raw: string,
+  ): BoardCustomFieldFilter | null {
+    const value = raw.trim();
+
+    if (value.length === 0) {
+      return null;
+    }
+
+    if (field.type === "number") {
+      const parsed = Number(value);
+
+      if (!Number.isFinite(parsed) || Math.abs(parsed) > CUSTOM_FIELD_NUMBER_MAX) {
+        throw invalidCustomFieldFilter("The custom field number filter is invalid.");
+      }
+
+      return { fieldId: field.id, type: "number", value: parsed };
+    }
+
+    if (field.type === "date") {
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+        Number.isNaN(parsed.getTime()) ||
+        parsed.toISOString().slice(0, 10) !== value
+      ) {
+        throw invalidCustomFieldFilter("The custom field date filter must use YYYY-MM-DD.");
+      }
+
+      return { fieldId: field.id, type: "date", value };
+    }
+
+    if (field.type === "select") {
+      if (!field.options.includes(value)) {
+        throw invalidCustomFieldFilter("The custom field select filter is not a valid option.");
+      }
+
+      return { fieldId: field.id, type: "select", value };
+    }
+
+    return { fieldId: field.id, type: "text", value };
+  }
+
+  async function resolveCustomFieldFilters(
+    context: AuthContext,
+    projectId: string,
+    input: Record<string, string> | undefined,
+  ): Promise<BoardCustomFieldFilter[]> {
+    if (input === undefined) {
+      return [];
+    }
+
+    const entries = Object.entries(input);
+
+    if (entries.length === 0) {
+      return [];
+    }
+
+    const fields = await deps.repository.findProjectCustomFields(context.tenant, projectId);
+    const byKey = new Map(fields.map((field) => [field.key, field]));
+    const filters: BoardCustomFieldFilter[] = [];
+
+    for (const [key, raw] of entries) {
+      const field = byKey.get(key);
+
+      // A saved board URL may reference a field that was deleted. Ignoring the
+      // stale key keeps the board usable instead of failing every request.
+      if (field === undefined) {
+        continue;
+      }
+
+      const filter = parseCustomFieldFilter(field, raw);
+
+      if (filter !== null) {
+        filters.push(filter);
+      }
+    }
+
+    return filters;
+  }
+
   async function resolveSnapshotFilters(
     context: AuthContext,
     boardId: string,
+    projectId: string,
     query: BoardSnapshotQuery | undefined,
   ): Promise<SnapshotCardFilters> {
     if (query === undefined) {
-      return { assigneeIds: [], labelIds: [] };
+      return { assigneeIds: [], labelIds: [], customFields: [] };
     }
 
     const assigneeIds = [...new Set(query.assignee ?? [])];
     const labelIds = [...new Set(query.label ?? [])];
+    const customFields = await resolveCustomFieldFilters(context, projectId, query.cf);
     const activeMembers = await deps.repository.findActiveMemberIds(context.tenant, assigneeIds);
 
     if (activeMembers.length !== assigneeIds.length) {
@@ -124,23 +218,24 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
     }
 
     if (query.due === undefined) {
-      return { assigneeIds, labelIds };
+      return { assigneeIds, labelIds, customFields };
     }
 
     if (query.due === "none") {
-      return { assigneeIds, labelIds, due: { none: true } };
+      return { assigneeIds, labelIds, customFields, due: { none: true } };
     }
 
     const timezone = await deps.repository.findOrganizationTimezone(context.tenant);
     const start = startOfLocalDay(now(), timezone);
 
     if (query.due === "overdue") {
-      return { assigneeIds, labelIds, due: { from: new Date(0), to: start } };
+      return { assigneeIds, labelIds, customFields, due: { from: new Date(0), to: start } };
     }
 
     return {
       assigneeIds,
       labelIds,
+      customFields,
       due: {
         from: start,
         to: addLocalDays(start, query.due === "today" ? 1 : 7, timezone),
@@ -201,13 +296,17 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
 
       await deps.authorizer.authorize(context, board.projectId, "content:read");
 
-      const filters = await resolveSnapshotFilters(context, boardId, query);
+      const filters = await resolveSnapshotFilters(context, boardId, board.projectId, query);
       const content = await deps.repository.snapshotContent(context.tenant, boardId, filters);
       const version = snapshotVersion(board, content);
       const filterKey = [
         [...filters.assigneeIds].sort().join(","),
         [...filters.labelIds].sort().join(","),
         filters.due === undefined ? "" : "none" in filters.due ? "none" : "window",
+        filters.customFields
+          .map((filter) => `${filter.fieldId}:${String(filter.value)}`)
+          .sort()
+          .join(","),
       ].join("|");
 
       return {

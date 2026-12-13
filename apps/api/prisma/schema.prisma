@@ -54,6 +54,13 @@ enum SprintStatus {
   completed
 }
 
+enum CustomFieldType {
+  text
+  number
+  date
+  select
+}
+
 enum ThemePreference {
   light
   dark
@@ -71,21 +78,23 @@ model Organization {
   updatedAt           DateTime       @updatedAt @map("updated_at")
   deletedAt           DateTime?      @map("deleted_at")
 
-  memberships    Membership[]
-  invitations    Invitation[]
-  projects       Project[]
-  boards         Board[]
-  lists          List[]
-  cards          Card[]
-  sprints        Sprint[]
-  labels         Label[]
-  cardAssignees  CardAssignee[]
-  cardLabels     CardLabel[]
-  checklistItems ChecklistItem[]
-  comments       Comment[]
-  attachments    Attachment[]
-  activities     Activity[]
-  notifications  Notification[]
+  memberships       Membership[]
+  invitations       Invitation[]
+  projects          Project[]
+  boards            Board[]
+  lists             List[]
+  cards             Card[]
+  sprints           Sprint[]
+  customFields      CustomField[]
+  customFieldValues CustomFieldValue[]
+  labels            Label[]
+  cardAssignees     CardAssignee[]
+  cardLabels        CardLabel[]
+  checklistItems    ChecklistItem[]
+  comments          Comment[]
+  attachments       Attachment[]
+  activities        Activity[]
+  notifications     Notification[]
 
   @@map("organizations")
 }
@@ -237,6 +246,7 @@ model Project {
   favorites    ProjectFavorite[]
   boards       Board[]
   sprints      Sprint[]
+  customFields CustomField[]
 
   @@unique([organizationId, key])
   @@index([organizationId])
@@ -310,6 +320,52 @@ model Sprint {
   @@map("sprints")
 }
 
+model CustomField {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  projectId      String          @map("project_id") @db.Uuid
+  name           String
+  key            String
+  type           CustomFieldType
+  options        Json            @default("[]")
+  required       Boolean         @default(false)
+  position       String
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  values       CustomFieldValue[]
+
+  @@unique([projectId, key])
+  @@index([organizationId])
+  @@index([projectId, position])
+  @@map("custom_fields")
+}
+
+model CustomFieldValue {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  cardId         String    @map("card_id") @db.Uuid
+  fieldId        String    @map("field_id") @db.Uuid
+  valueText      String?   @map("value_text")
+  valueNumber    Decimal?  @map("value_number") @db.Decimal(20, 6)
+  valueDate      DateTime? @map("value_date")
+  valueOption    String?   @map("value_option")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  card         Card         @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  field        CustomField  @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@unique([cardId, fieldId])
+  @@index([organizationId])
+  @@index([fieldId])
+  @@index([cardId])
+  @@map("custom_field_values")
+}
+
 model List {
   id             String    @id @default(uuid()) @db.Uuid
   organizationId String    @map("organization_id") @db.Uuid
@@ -350,19 +406,20 @@ model Card {
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
 
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  board          Board           @relation(fields: [boardId], references: [id], onDelete: Cascade)
-  list           List            @relation(fields: [listId], references: [id], onDelete: Cascade)
-  sprint         Sprint?         @relation(fields: [sprintId], references: [id], onDelete: SetNull)
-  createdBy      User?           @relation("CardCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  parentCard     Card?           @relation("CardSubtasks", fields: [parentCardId], references: [id], onDelete: Cascade)
-  subtasks       Card[]          @relation("CardSubtasks")
-  assignees      CardAssignee[]
-  labels         CardLabel[]
-  checklistItems ChecklistItem[]
-  comments       Comment[]
-  attachments    Attachment[]
-  activities     Activity[]
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  board             Board              @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  list              List               @relation(fields: [listId], references: [id], onDelete: Cascade)
+  sprint            Sprint?            @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  createdBy         User?              @relation("CardCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  parentCard        Card?              @relation("CardSubtasks", fields: [parentCardId], references: [id], onDelete: Cascade)
+  subtasks          Card[]             @relation("CardSubtasks")
+  assignees         CardAssignee[]
+  labels            CardLabel[]
+  checklistItems    ChecklistItem[]
+  comments          Comment[]
+  attachments       Attachment[]
+  activities        Activity[]
+  customFieldValues CustomFieldValue[]
 
   @@unique([listId, position])
   @@index([organizationId])

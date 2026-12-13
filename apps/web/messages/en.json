@@ -205,7 +205,8 @@
       "CONFLICT": "The change conflicts with current data. Reload and try again.",
       "VALIDATION_ERROR": "Check the data you entered."
     },
-    "sprints": "Sprints"
+    "sprints": "Sprints",
+    "customFields": "Custom fields"
   },
   "BoardPage": {
     "metaTitle": "Board",
@@ -417,7 +418,10 @@
     "labelChip": "Label: {name}",
     "dueChip": "Due: {name}",
     "emptyTitle": "No cards match these filters",
-    "emptyDescription": "Try removing a filter or clear them all to see every card."
+    "emptyDescription": "Try removing a filter or clear them all to see every card.",
+    "customFieldsHeading": "Custom fields",
+    "anyCustomValue": "Any {name}",
+    "customFieldChip": "{name}: {value}"
   },
   "Search": {
     "open": "Search workspace",
@@ -1036,7 +1040,13 @@
       "ATTACHMENT_FORBIDDEN": "You cannot manage this attachment.",
       "COMMENT_FORBIDDEN": "Only the author, an admin, or the owner can change this comment.",
       "MENTION_NOT_MEMBER": "Mentions must reference active members of this organization.",
-      "INVALID_CURSOR": "The activity page expired. Reload the timeline."
+      "INVALID_CURSOR": "The activity page expired. Reload the timeline.",
+      "CUSTOM_FIELD_REQUIRED": "This custom field is required.",
+      "CUSTOM_FIELD_VALUE_INVALID": "The value does not match the field type.",
+      "CUSTOM_FIELD_PROJECT_MISMATCH": "This field belongs to another project.",
+      "CUSTOM_FIELD_TYPE_LOCKED": "The field type cannot change while values exist.",
+      "CUSTOM_FIELD_OPTION_IN_USE": "A removed option is still used by cards.",
+      "CUSTOM_FIELD_KEY_TAKEN": "This field key is already used in the project."
     },
     "commentsHeading": "Comments",
     "commentsLoading": "Loading comments",
@@ -1129,7 +1139,8 @@
       "sprintUpdated": "updated a sprint",
       "sprintDeleted": "deleted a sprint",
       "sprintStarted": "started the sprint",
-      "sprintCompleted": "completed the sprint"
+      "sprintCompleted": "completed the sprint",
+      "customFieldChanged": "changed a custom field"
     },
     "typeHeading": "Type",
     "typeUpdated": "Card type updated.",
@@ -1137,7 +1148,15 @@
       "task": "Task",
       "bug": "Bug",
       "story": "Story"
-    }
+    },
+    "customFieldsHeading": "Custom fields",
+    "customFieldsEmpty": "No custom fields configured for this project yet.",
+    "customFieldsManage": "Manage custom fields",
+    "customFieldNotSet": "Not set",
+    "customFieldClear": "Clear",
+    "customFieldSaved": "{name} updated.",
+    "customFieldRequiredError": "This field is required.",
+    "customFieldNumberError": "Enter a valid number."
   },
   "Sprints": {
     "metaTitle": "Sprints and backlog",
@@ -1282,6 +1301,99 @@
       "connected": "Connected",
       "reconnecting": "Reconnecting",
       "polling": "Polling"
+    }
+  },
+  "CustomFields": {
+    "metaTitle": "Custom fields",
+    "loading": "Loading custom fields",
+    "unauthenticatedTitle": "Sign in to manage custom fields",
+    "unauthenticatedDescription": "Your session ended or you do not have an active organization membership.",
+    "signIn": "Sign in",
+    "notFoundTitle": "Project not found",
+    "notFoundDescription": "This project does not exist or does not belong to the active organization.",
+    "backToProjects": "Back to projects",
+    "errorTitle": "Failed to load custom fields",
+    "errorDescription": "Custom fields could not be loaded. Check the connection and try again.",
+    "retry": "Try again",
+    "breadcrumbsLabel": "Breadcrumb",
+    "dashboard": "Dashboard",
+    "projects": "Projects",
+    "eyebrow": "Custom fields · {key}",
+    "heading": "Custom fields",
+    "description": "Define typed fields that cards can show and board filters can use across this project.",
+    "backToProject": "Back to project",
+    "create": "Create field",
+    "createFirst": "Create the first field",
+    "readOnlyNotice": "You can view the fields, but only project Owners and Admins can change them.",
+    "listHeading": "Project fields",
+    "listLabel": "Custom field list",
+    "emptyTitle": "No custom fields yet",
+    "emptyDescription": "Add fields such as priority, estimate, or launch date to capture project-specific information.",
+    "nameLabel": "Field name",
+    "keyLabel": "Key",
+    "keyHint": "Lowercase letters, numbers, and underscores. Used by board filters.",
+    "typeLabel": "Type",
+    "typeLockedHint": "The field type cannot change after creation.",
+    "requiredLabel": "Required",
+    "requiredBadge": "Required",
+    "optionsLabel": "Options",
+    "optionLabel": "Option {number}",
+    "addOption": "Add option",
+    "optionsEmpty": "No options yet. Add at least one.",
+    "optionsHint": "Cards choose exactly one option. Use the arrows to reorder them.",
+    "moveOptionUp": "Move option {number} up",
+    "moveOptionDown": "Move option {number} down",
+    "removeOption": "Remove option {number}",
+    "createTitle": "New custom field",
+    "createDescription": "Choose a name, key, type, and options when needed.",
+    "editTitle": "Edit custom field",
+    "editDescription": "Update the field name, key, options, or required state.",
+    "cancel": "Cancel",
+    "save": "Save field",
+    "saving": "Saving…",
+    "editAction": "Edit {name}",
+    "deleteAction": "Delete {name}",
+    "deleteTitle": "Delete this custom field?",
+    "deleteDescription": "Delete {name} and every value stored for it on cards? This cannot be undone.",
+    "deleteConfirm": "Delete field",
+    "deleting": "Deleting…",
+    "createdMessage": "Field {name} created.",
+    "updatedMessage": "Field {name} updated.",
+    "deletedMessage": "Field {name} deleted.",
+    "savedAnnouncement": "The custom field list was updated.",
+    "optionsFor": "Options for {name}",
+    "types": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date",
+      "select": "Select"
+    },
+    "validation": {
+      "nameRequired": "Field name is required.",
+      "nameTooLong": "Field name must be at most 80 characters.",
+      "keyRequired": "Field key is required.",
+      "keyFormat": "Use only lowercase letters, numbers, and underscores.",
+      "optionsRequired": "Select fields need at least one option.",
+      "optionsUnique": "Options must be unique."
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "network": "The API is unreachable. Check your connection and try again.",
+      "UNAUTHENTICATED": "Your session expired. Sign in again.",
+      "FORBIDDEN": "Only project Owners and Admins can change custom fields.",
+      "NOT_FOUND": "The project or field was not found in this organization.",
+      "CONFLICT": "The change conflicts with existing values. Refresh and try again.",
+      "VALIDATION_ERROR": "Check the field values and try again.",
+      "CUSTOM_FIELD_KEY_TAKEN": "This key is already used by another field in this project.",
+      "CUSTOM_FIELD_OPTION_IN_USE": "Clear the cards that use a removed option first.",
+      "CUSTOM_FIELD_TYPE_LOCKED": "Delete the stored values before changing the field type.",
+      "CUSTOM_FIELD_OPTIONS_REQUIRED": "Select fields need at least one option.",
+      "CUSTOM_FIELD_OPTIONS_NOT_ALLOWED": "Only select fields can define options.",
+      "CUSTOM_FIELD_OPTION_DUPLICATE": "Options must be unique.",
+      "CUSTOM_FIELD_OPTION_INVALID": "Check the option length and values.",
+      "CUSTOM_FIELD_KEY_INVALID": "Use only lowercase letters, numbers, and underscores.",
+      "CUSTOM_FIELD_NAME_INVALID": "Check the field name.",
+      "PROJECT_ARCHIVED": "This project is archived."
     }
   }
 }

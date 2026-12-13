@@ -7,7 +7,11 @@ import { BoardFilterBar } from "@/components/workspace/board/board-filter-bar";
 import { renderWithIntl } from "./test-utils";
 
 import type { BoardSnapshotFilters } from "@/lib/board/filters";
-import type { ProjectAccessMember, WorkspaceLabel } from "@/lib/api/workspace";
+import type {
+  ProjectAccessMember,
+  WorkspaceCustomField,
+  WorkspaceLabel,
+} from "@/lib/api/workspace";
 
 const member: ProjectAccessMember = {
   userId: "user-1",
@@ -29,7 +33,7 @@ const label: WorkspaceLabel = {
 };
 
 function filters(overrides: Partial<BoardSnapshotFilters> = {}): BoardSnapshotFilters {
-  return { assignee: [], label: [], ...overrides };
+  return { assignee: [], label: [], custom: {}, ...overrides };
 }
 
 describe("BoardFilterBar", () => {
@@ -101,5 +105,42 @@ describe("BoardFilterBar", () => {
 
     await userEvent.click(within(region).getByRole("button", { name: "Hapus filter" }));
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it("filters by a custom field and shows a removable chip", async () => {
+    const onChange = vi.fn();
+    const field: WorkspaceCustomField = {
+      id: "field-1",
+      projectId: "project-1",
+      name: "Prioritas",
+      key: "priority",
+      type: "select",
+      options: ["Low", "High"],
+      required: false,
+      position: "a0",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+
+    renderWithIntl(
+      <BoardFilterBar
+        filters={filters({ custom: { priority: "High" } })}
+        members={[]}
+        labels={[]}
+        customFields={[field]}
+        isFiltering={false}
+        onChange={onChange}
+        onClear={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Prioritas: High")).toBeInTheDocument();
+    expect(screen.getByLabelText("Prioritas")).toHaveValue("High");
+
+    await userEvent.selectOptions(screen.getByLabelText("Prioritas"), "Low");
+    expect(onChange).toHaveBeenLastCalledWith(filters({ custom: { priority: "Low" } }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Hapus filter Prioritas: High" }));
+    expect(onChange).toHaveBeenLastCalledWith(filters());
   });
 });

@@ -13,6 +13,7 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/client";
 import { useBoardLabels } from "@/lib/board/use-card-details";
 import { useBoardMutations, useBoardSnapshot } from "@/lib/board/use-board";
+import { useProjectCustomFields } from "@/lib/custom-fields/use-custom-fields";
 import {
   filtersToSearchParams,
   EMPTY_BOARD_FILTERS,
@@ -54,6 +55,7 @@ function BoardView({
   const accessQuery = useProjectAccess(board?.projectId ?? "");
   const snapshotQuery = useBoardSnapshot(boardId, filters);
   const labelsQuery = useBoardLabels(membership?.organizationId, boardId);
+  const customFieldsQuery = useProjectCustomFields(board?.projectId ?? "");
   const mutations = useWorkspaceMutations(membership?.organizationId);
   const boardMutations = useBoardMutations(membership?.organizationId, boardId, filters);
   const realtime = useBoardRealtime({
@@ -216,6 +218,7 @@ function BoardView({
         filters={filters}
         members={accessQuery.members}
         labels={labelsQuery.labels}
+        customFields={customFieldsQuery.customFields}
         isFiltering={snapshotQuery.isFetching && !snapshotQuery.isLoading}
         onChange={updateFilters}
         onClear={() => router.replace(pathname, { scroll: false })}

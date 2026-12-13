@@ -87,6 +87,15 @@ function publicCardDetail(card: CardDetailRecord) {
       createdAt: subtask.createdAt.toISOString(),
       updatedAt: subtask.updatedAt.toISOString(),
     })),
+    customFields: card.customFields.map((field) => ({
+      id: field.id,
+      key: field.key,
+      name: field.name,
+      type: field.type,
+      options: field.options,
+      required: field.required,
+      value: field.value,
+    })),
   };
 }
 

@@ -394,6 +394,7 @@ export function createRealtimeGateway(options: RealtimeGatewayOptions): Realtime
     options.events?.subscribe("card.deleted", (event) => broadcastBoardEvent(event)),
     options.events?.subscribe("card.sprint_changed", (event) => broadcastBoardEvent(event)),
     options.events?.subscribe("card.backlog_reordered", (event) => broadcastBoardEvent(event)),
+    options.events?.subscribe("card.custom_field_changed", (event) => broadcastBoardEvent(event)),
     options.events?.subscribe("sprint.created", (event) => broadcastProjectEvent(event)),
     options.events?.subscribe("sprint.updated", (event) => broadcastProjectEvent(event)),
     options.events?.subscribe("sprint.deleted", (event) => broadcastProjectEvent(event)),

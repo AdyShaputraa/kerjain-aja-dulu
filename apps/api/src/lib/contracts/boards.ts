@@ -99,10 +99,35 @@ const csvUuidSchema = z.preprocess(
     .optional(),
 );
 
+export const customFieldFilterQuerySchema = z.preprocess(
+  (value) => {
+    if (value === undefined || value === null || value === "") {
+      return undefined;
+    }
+
+    if (typeof value !== "string") {
+      return value;
+    }
+
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      return value;
+    }
+  },
+  z
+    .record(z.string().min(1).max(64), z.string().max(200))
+    .refine((value) => Object.keys(value).length <= 20, {
+      message: "Use at most 20 custom field filters.",
+    })
+    .optional(),
+);
+
 export const boardSnapshotQuerySchema = z.object({
   assignee: csvUuidSchema,
   label: csvUuidSchema,
   due: z.enum(BOARD_FILTER_DUE_VALUES).optional(),
+  cf: customFieldFilterQuerySchema,
 });
 
 export type BoardFilterDue = (typeof BOARD_FILTER_DUE_VALUES)[number];

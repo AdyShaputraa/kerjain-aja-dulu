@@ -2,6 +2,7 @@ import { z } from "../zod.js";
 
 import { cardSchema } from "./cards.js";
 import { checklistItemSchema } from "./checklists.js";
+import { cardCustomFieldEntrySchema } from "./custom-fields.js";
 import { labelSchema } from "./labels.js";
 
 export const CARD_ASSIGNEES_MAX = 50;
@@ -26,6 +27,7 @@ export const cardDetailSchema = cardSchema.extend({
   assignees: z.array(cardAssigneeSchema),
   checklistItems: z.array(checklistItemSchema),
   subtasks: z.array(subtaskSchema),
+  customFields: z.array(cardCustomFieldEntrySchema),
 });
 
 export const cardDetailResponseSchema = z.object({

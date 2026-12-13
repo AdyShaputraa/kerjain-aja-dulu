@@ -65,6 +65,7 @@ function createRepository(overrides: Partial<BoardServiceRepository> = {}): Boar
     snapshotContent: vi.fn(async () => ({ lists: [], cards: [], version: board().updatedAt })),
     findActiveMemberIds: vi.fn(async (_tenant, userIds) => userIds),
     findBoardLabelIds: vi.fn(async (_tenant, _boardId, labelIds) => labelIds),
+    findProjectCustomFields: vi.fn(async () => []),
     findOrganizationTimezone: vi.fn(async () => "UTC"),
     ...overrides,
   };
@@ -379,9 +380,10 @@ describe("board service", () => {
     expect(repository.snapshotContent).toHaveBeenCalledWith(tenant, board().id, {
       assigneeIds: [],
       labelIds: [],
+      customFields: [],
     });
     expect(snapshot.version).toBe(newest.toISOString());
-    expect(snapshot.etag).toBe(`"${board().id}-${newest.getTime()}-1-1-||"`);
+    expect(snapshot.etag).toBe(`"${board().id}-${newest.getTime()}-1-1-|||"`);
     expect(snapshot.lists).toHaveLength(1);
     expect(snapshot.cards).toHaveLength(1);
   });
@@ -405,6 +407,7 @@ describe("board service", () => {
     expect(repository.snapshotContent).toHaveBeenCalledWith(tenant, board().id, {
       assigneeIds: [assigneeId],
       labelIds: [labelId],
+      customFields: [],
       due: {
         from: new Date("2026-12-12T17:00:00.000Z"),
         to: new Date("2026-12-13T17:00:00.000Z"),
@@ -422,6 +425,7 @@ describe("board service", () => {
     expect(repository.snapshotContent).toHaveBeenLastCalledWith(tenant, board().id, {
       assigneeIds: [],
       labelIds: [],
+      customFields: [],
       due: { none: true },
     });
 
@@ -429,6 +433,7 @@ describe("board service", () => {
     expect(repository.snapshotContent).toHaveBeenLastCalledWith(tenant, board().id, {
       assigneeIds: [],
       labelIds: [],
+      customFields: [],
       due: { from: new Date(0), to: new Date("2026-12-13T00:00:00.000Z") },
     });
   });
