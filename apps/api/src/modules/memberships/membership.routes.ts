@@ -1,7 +1,11 @@
 import { Router } from "express";
 
+import { domainEvents } from "../../lib/domain-events.js";
 import { readBearerToken, readOrganizationHeader } from "../../lib/http.js";
 import { logger as defaultLogger } from "../../lib/logger.js";
+import { auditServiceRepository } from "../audit/audit.repository.js";
+import { createAuditService } from "../audit/audit.service.js";
+import { createRbacPolicy } from "../rbac/rbac.policy.js";
 import { createDefaultTenantService } from "../tenancy/tenant.factory.js";
 
 import { createMembershipController } from "./membership.controller.js";
@@ -21,6 +25,11 @@ async function getServices() {
     const service = createMembershipService({
       repository: membershipServiceRepository,
       logger: defaultLogger,
+      audit: createAuditService({
+        repository: auditServiceRepository,
+        policy: createRbacPolicy({ logger: defaultLogger }),
+        events: domainEvents,
+      }),
     });
 
     return {

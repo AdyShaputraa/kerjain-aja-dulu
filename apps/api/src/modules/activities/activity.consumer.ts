@@ -40,6 +40,20 @@ const SKIPPED_EVENTS: ReadonlySet<string> = new Set([
   "board.favorited",
   "project.favorited",
   "card.due_soon",
+  "automation.triggered",
+  "automation.job_enqueued",
+  "auth.2fa.enabled",
+  "auth.2fa.disabled",
+  "auth.2fa.challenge_failed",
+  "audit.recorded",
+  "privacy.export_requested",
+  "privacy.export_ready",
+  "privacy.export_failed",
+  "privacy.deletion_requested",
+  "privacy.deletion_cancelled",
+  "privacy.account_deleted",
+  "privacy.retention_updated",
+  "privacy.cleanup_completed",
 ]);
 
 function payloadString(payload: DomainEventPayload, key: string): string | null {

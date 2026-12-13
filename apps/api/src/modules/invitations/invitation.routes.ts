@@ -1,7 +1,11 @@
 import { Router } from "express";
 
+import { domainEvents } from "../../lib/domain-events.js";
 import { readBearerToken, readOrganizationHeader } from "../../lib/http.js";
 import { logger as defaultLogger } from "../../lib/logger.js";
+import { auditServiceRepository } from "../audit/audit.repository.js";
+import { createAuditService } from "../audit/audit.service.js";
+import { createRbacPolicy } from "../rbac/rbac.policy.js";
 import { createDefaultTenantService } from "../tenancy/tenant.factory.js";
 
 import { createInvitationController } from "./invitation.controller.js";
@@ -44,6 +48,11 @@ export function createInvitationRouter(options: InvitationRouterOptions = {}): E
       const service = createInvitationService({
         repository: invitationServiceRepository,
         mailer,
+        audit: createAuditService({
+          repository: auditServiceRepository,
+          policy: createRbacPolicy({ logger: defaultLogger }),
+          events: domainEvents,
+        }),
         logger: options.logger ?? defaultLogger,
         appUrl: env.APP_URL,
       });

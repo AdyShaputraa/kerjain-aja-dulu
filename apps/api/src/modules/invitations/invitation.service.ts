@@ -10,6 +10,7 @@ import type {
   AcceptInvitationRequest,
 } from "../../lib/contracts/organizations.js";
 import type { Mailer } from "../../lib/mailer.js";
+import type { AuditWriter } from "../audit/audit.service.js";
 import type { AuthContext } from "../tenancy/tenant.service.js";
 import type {
   AcceptedInvitationRecord,
@@ -49,6 +50,7 @@ export interface InvitationDetails {
 export interface InvitationServiceDeps {
   repository: InvitationServiceRepository;
   mailer: Mailer;
+  audit?: AuditWriter;
   logger: Pick<Logger, "info">;
   appUrl: string;
   policy?: RbacPolicy;
@@ -224,6 +226,14 @@ export function createInvitationService(deps: InvitationServiceDeps): Invitation
         },
         "Invitation event",
       );
+      await deps.audit?.record({
+        organizationId: context.organizationId,
+        actorId: context.userId,
+        action: "invitation.created",
+        entityType: "invitation",
+        entityId: invitation.id,
+        metadata: { role },
+      });
 
       return invitation;
     },
@@ -404,6 +414,14 @@ export function createInvitationService(deps: InvitationServiceDeps): Invitation
         },
         "Invitation event",
       );
+      await deps.audit?.record({
+        organizationId: context.organizationId,
+        actorId: context.userId,
+        action: "invitation.revoked",
+        entityType: "invitation",
+        entityId: record.id,
+        metadata: { role: record.role },
+      });
     },
   };
 }

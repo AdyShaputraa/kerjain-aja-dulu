@@ -1,5 +1,6 @@
 import { env } from "@/env";
 import { apiRequest, ApiError } from "@/lib/api/client";
+import { TwoFactorRequiredError } from "@/lib/api/two-factor";
 
 export interface AuthUser {
   id: string;
@@ -23,13 +24,21 @@ export interface Session {
   memberships: AuthMembership[];
 }
 
-interface LoginResponse {
+interface AuthenticatedLoginResponse {
   accessToken: string;
   tokenType: "Bearer";
   expiresIn: number;
   csrfToken: string;
   user: AuthUser;
 }
+
+interface TwoFactorChallengeResponse {
+  twoFactorRequired: true;
+  challengeToken: string;
+  expiresAt: string;
+}
+
+type LoginResponse = AuthenticatedLoginResponse | TwoFactorChallengeResponse;
 
 interface RefreshResponse {
   accessToken: string;
@@ -142,6 +151,24 @@ export async function login(email: string, password: string): Promise<AuthUser> 
   const response = await apiRequest<LoginResponse>("/api/v1/auth/login", {
     method: "POST",
     body: { email, password },
+  });
+
+  if ("twoFactorRequired" in response) {
+    throw new TwoFactorRequiredError(response);
+  }
+
+  setSessionTokens(response);
+
+  return response.user;
+}
+
+export async function completeTwoFactorLogin(
+  challengeToken: string,
+  input: { code?: string; recoveryCode?: string },
+): Promise<AuthUser> {
+  const response = await apiRequest<AuthenticatedLoginResponse>("/api/v1/auth/2fa/challenge", {
+    method: "POST",
+    body: { challengeToken, ...input },
   });
 
   setSessionTokens(response);

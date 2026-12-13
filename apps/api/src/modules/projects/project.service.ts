@@ -8,6 +8,7 @@ import type {
   UpdateProjectRequest,
 } from "../../lib/contracts/projects.js";
 import type { DomainEventName, DomainEventPublisher } from "../../lib/domain-events.js";
+import type { AuditWriter } from "../audit/audit.service.js";
 import type { ProjectAuthorizer } from "../rbac/project-authorization.js";
 import type { AuthContext } from "../tenancy/tenant.service.js";
 import type {
@@ -43,6 +44,7 @@ export interface ProjectServiceDeps {
   repository: ProjectServiceRepository;
   authorizer: ProjectAuthorizer;
   events?: DomainEventPublisher;
+  audit?: AuditWriter;
   policy?: RbacPolicy;
   now?: () => Date;
 }
@@ -233,6 +235,14 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       }
 
       publishEvent("project.deleted", context, current);
+      await deps.audit?.record({
+        organizationId: context.organizationId,
+        actorId: context.userId,
+        action: "project.deleted",
+        entityType: "project",
+        entityId: current.id,
+        metadata: { name: current.name, key: current.key },
+      });
     },
   };
 }

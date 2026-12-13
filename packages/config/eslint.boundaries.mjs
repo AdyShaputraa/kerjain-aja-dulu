@@ -76,6 +76,20 @@ export const boundariesConfig = {
             },
           },
           {
+            from: { element: { type: "api-module" } },
+            allow: {
+              to: { element: { type: "api-module", captured: { module: "audit" } } },
+            },
+          },
+          {
+            from: {
+              element: { type: "api-module", captured: { module: "auth" } },
+            },
+            allow: {
+              to: { element: { type: "api-module", captured: { module: "two-factor" } } },
+            },
+          },
+          {
             from: { element: { type: "api-lib" } },
             allow: { to: { element: { type: "api-lib" } } },
           },

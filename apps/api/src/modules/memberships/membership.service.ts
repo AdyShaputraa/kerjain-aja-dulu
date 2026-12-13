@@ -1,6 +1,7 @@
 import { AppError } from "../../lib/app-error.js";
 import { requireTenantResource } from "../tenancy/tenant-context.js";
 
+import type { AuditWriter } from "../audit/audit.service.js";
 import type { TenantContext } from "../tenancy/tenant-context.js";
 import type {
   MembershipServiceRepository,
@@ -78,6 +79,7 @@ export interface MembershipActor {
 export interface MembershipServiceDeps {
   repository: MembershipServiceRepository;
   logger?: Pick<Logger, "info">;
+  audit?: AuditWriter;
 }
 
 export interface MembershipService {
@@ -158,6 +160,18 @@ export function createMembershipService(deps: MembershipServiceDeps): Membership
         },
         "Membership event",
       );
+      await deps.audit?.record({
+        organizationId: context.tenant.organizationId,
+        actorId: context.userId,
+        action: "membership.role_changed",
+        entityType: "membership",
+        entityId: target.id,
+        metadata: {
+          targetUserId: target.userId,
+          previousRole: target.role,
+          role,
+        },
+      });
 
       return { ...target, role };
     },
@@ -192,6 +206,14 @@ export function createMembershipService(deps: MembershipServiceDeps): Membership
         },
         "Membership event",
       );
+      await deps.audit?.record({
+        organizationId: context.tenant.organizationId,
+        actorId: context.userId,
+        action: "membership.removed",
+        entityType: "membership",
+        entityId: target.id,
+        metadata: { targetUserId: target.userId, role: target.role },
+      });
     },
   };
 }

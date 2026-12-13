@@ -519,7 +519,7 @@ describe("AuthService login", () => {
     ).rejects.toMatchObject({ status: 403, code: "EMAIL_NOT_VERIFIED" });
   });
 
-  it("rejects a deleted account as invalid credentials", async () => {
+  it("returns a deletion-pending error for a verified password on a deleted account", async () => {
     const repository = createRepository({
       findUserCredentialsByEmail: async () => ({ ...verifiedCredentials, deletedAt: now }),
     });
@@ -527,7 +527,7 @@ describe("AuthService login", () => {
 
     await expect(
       service.login({ email: user.email, password: loginPassword }),
-    ).rejects.toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" });
+    ).rejects.toMatchObject({ status: 403, code: "ACCOUNT_DELETION_PENDING" });
   });
 });
 

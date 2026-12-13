@@ -10,7 +10,8 @@
       "dashboard": "Dashboard",
       "projects": "Projects",
       "team": "Team",
-      "settings": "Settings"
+      "settings": "Settings",
+      "reports": "Reports"
     },
     "navLabel": "Main navigation",
     "navLabelMobile": "Main navigation mobile",
@@ -208,7 +209,9 @@
     "sprints": "Sprints",
     "customFields": "Custom fields",
     "listView": "List",
-    "calendarView": "Calendar"
+    "calendarView": "Calendar",
+    "automation": "Automation",
+    "reports": "Reports"
   },
   "BoardPage": {
     "metaTitle": "Board",
@@ -299,7 +302,10 @@
       "profile": "Profile",
       "preferences": "Preferences",
       "notifications": "Notifications",
-      "organization": "Organization"
+      "organization": "Organization",
+      "security": "Security",
+      "privacy": "Privacy",
+      "audit": "Audit log"
     },
     "loading": "Loading settings",
     "locales": {
@@ -397,7 +403,10 @@
       "profile": "Profile settings",
       "preferences": "Preferences",
       "notifications": "Notification settings",
-      "organization": "Organization settings"
+      "organization": "Organization settings",
+      "security": "Security settings",
+      "privacy": "Privacy settings",
+      "audit": "Audit log"
     }
   },
   "BoardFilters": {
@@ -602,7 +611,10 @@
       "register": "Create one",
       "or": "or continue with",
       "google": "Google",
-      "github": "GitHub"
+      "github": "GitHub",
+      "cancelDeletion": "Cancel account deletion",
+      "cancellingDeletion": "Cancelling deletion…",
+      "deletionCancelled": "Account deletion cancelled. You can sign in again."
     },
     "register": {
       "title": "Create an account",
@@ -681,7 +693,8 @@
       "INVALID_CSRF_TOKEN": "The security session is invalid. Reload the page.",
       "UNAUTHENTICATED": "You need to sign in first.",
       "OAUTH_NOT_CONFIGURED": "This sign-in provider is not configured.",
-      "INVALID_OAUTH_STATE": "The OAuth session is invalid. Try again."
+      "INVALID_OAUTH_STATE": "The OAuth session is invalid. Try again.",
+      "ACCOUNT_DELETION_PENDING": "This account is pending deletion. Cancel the deletion to sign in again."
     },
     "meta": {
       "login": "Sign in",
@@ -690,6 +703,18 @@
       "reset": "Reset password",
       "verify": "Verify email",
       "callback": "Completing sign in"
+    },
+    "twoFactor": {
+      "title": "Two-factor verification",
+      "subtitle": "Enter the code from your authenticator app to finish signing in.",
+      "code": "Authentication code",
+      "recoveryCode": "Recovery code",
+      "hint": "The code changes every 30 seconds.",
+      "submit": "Verify and sign in",
+      "submitting": "Verifying…",
+      "useRecoveryCode": "Use a recovery code",
+      "useCode": "Use the authenticator code",
+      "back": "Back to sign in"
     }
   },
   "Team": {
@@ -1511,5 +1536,337 @@
     "notFoundDescription": "This project does not exist or does not belong to the active organization.",
     "errorTitle": "Failed to load the calendar view",
     "errorDescription": "Check the connection and try again."
+  },
+  "Reports": {
+    "meta": {
+      "title": "Reports"
+    },
+    "eyebrow": "Insights",
+    "title": "Reports",
+    "description": "Track project health with summary cards, workload, burndown, and sprint throughput.",
+    "loading": "Loading reports",
+    "errorTitle": "Reports could not be loaded",
+    "errorDescription": "The metrics request failed. Check the connection and try again.",
+    "retry": "Try again",
+    "emptyTitle": "No report data yet",
+    "emptyDescription": "Create cards and complete a sprint to populate these metrics.",
+    "noProjectsTitle": "No projects yet",
+    "noProjectsDescription": "Create a project before opening its reports.",
+    "openProjects": "Open projects",
+    "openProject": "Open project",
+    "summary": {
+      "cards": "Cards",
+      "completed": "Completed",
+      "overdue": "Overdue",
+      "unassigned": "Unassigned"
+    },
+    "filters": {
+      "project": "Project",
+      "selectProject": "Select a project",
+      "sprint": "Sprint",
+      "allSprints": "Active or latest sprint",
+      "from": "From",
+      "to": "To"
+    },
+    "workload": {
+      "title": "Workload by member",
+      "description": "Assigned cards per active member in the selected range.",
+      "empty": "No assigned cards in this range.",
+      "assigned": "{assigned} cards · {completed} done · {overdue} overdue",
+      "barLabel": "{name} has {assigned} assigned cards",
+      "tableCaption": "Workload by member",
+      "member": "Member",
+      "assignedHeader": "Assigned",
+      "completedHeader": "Completed",
+      "overdueHeader": "Overdue",
+      "unassigned": "{count} cards are unassigned"
+    },
+    "burndown": {
+      "title": "Burndown",
+      "description": "{remaining} cards remaining at the latest point.",
+      "empty": "Start a sprint and record a snapshot to see the burndown.",
+      "chartLabel": "Burndown from {from} to {to}",
+      "chartDescription": "Remaining cards per day. Projected days are estimated.",
+      "tableCaption": "Burndown data",
+      "date": "Date",
+      "remaining": "Remaining",
+      "completed": "Completed",
+      "total": "Total"
+    },
+    "throughput": {
+      "title": "Throughput",
+      "description": "Completed cards per completed sprint.",
+      "empty": "Complete a sprint to see throughput.",
+      "chartLabel": "Throughput for {count} sprints",
+      "tableCaption": "Throughput by sprint",
+      "sprint": "Sprint",
+      "completedHeader": "Completed",
+      "totalHeader": "Total"
+    },
+    "metrics": {
+      "byList": "Cards by list",
+      "byAssignee": "Cards by assignee",
+      "empty": "No cards to show.",
+      "list": "List",
+      "member": "Member",
+      "cards": "Cards",
+      "completed": "Completed"
+    }
+  },
+  "Automation": {
+    "meta": {
+      "title": "Automation"
+    },
+    "breadcrumbProjects": "Projects",
+    "breadcrumbLabel": "Breadcrumb",
+    "eyebrow": "Automation",
+    "title": "Automation rules",
+    "description": "Run safe actions automatically when a card moves to a list.",
+    "readOnly": "Only project admins can manage automation rules.",
+    "newRule": "New rule",
+    "loading": "Loading automation rules",
+    "errorTitle": "Automation could not be loaded",
+    "errorDescription": "The rules request failed. Check the connection and try again.",
+    "optionsErrorTitle": "Automation options could not be loaded",
+    "optionsErrorDescription": "Lists, labels, or members are unavailable.",
+    "retry": "Try again",
+    "emptyTitle": "No automation rules yet",
+    "emptyDescription": "Create a rule to assign, label, or notify when cards move.",
+    "created": "Automation rule created.",
+    "updated": "Automation rule updated.",
+    "deleted": "Automation rule deleted.",
+    "enabledMessage": "Automation rule enabled.",
+    "disabledMessage": "Automation rule disabled.",
+    "trigger": "When a card moves to list {listId}",
+    "actions": "Actions: {actions}",
+    "viewRuns": "View runs for {name}",
+    "runLog": "Run log",
+    "enable": "Enable",
+    "disable": "Disable",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save rule",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "deleting": "Deleting…",
+    "deleteTitle": "Delete this rule?",
+    "deleteDescription": "{name} will stop running. Existing run logs are kept.",
+    "status": {
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "success": "Success",
+      "failed": "Failed",
+      "all": "All"
+    },
+    "builder": {
+      "createTitle": "Create automation rule",
+      "editTitle": "Edit automation rule",
+      "description": "Choose when the rule runs and what it should do.",
+      "name": "Rule name",
+      "fromList": "From list",
+      "anyList": "Any list",
+      "toList": "To list",
+      "selectList": "Select a list",
+      "actions": "Actions",
+      "actionType": "Action",
+      "addAction": "Add action",
+      "removeAction": "Remove action",
+      "member": "Member",
+      "selectMember": "Select a member",
+      "label": "Label",
+      "selectLabel": "Select a label",
+      "notificationTitle": "Notification title",
+      "notificationBody": "Notification body",
+      "enabled": "Rule is enabled"
+    },
+    "actionTypes": {
+      "set_assignee": "Assign a member",
+      "add_label": "Add a label",
+      "remove_label": "Remove a label",
+      "send_notification": "Send a notification"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "nameRequired": "Enter a rule name.",
+      "toListRequired": "Choose the destination list.",
+      "sameList": "The source and destination lists must differ.",
+      "targetRequired": "Choose a member or label for every action."
+    },
+    "runLogTitle": "Run log · {name}",
+    "runLogDescription": "Every execution is recorded with its action results.",
+    "runStatus": "Status",
+    "runLoading": "Loading run log",
+    "runErrorTitle": "Run log could not be loaded",
+    "runErrorDescription": "The execution log request failed.",
+    "runEmptyTitle": "No runs yet",
+    "runEmptyDescription": "Move a matching card to see an execution here.",
+    "runTable": {
+      "status": "Status",
+      "card": "Card",
+      "finished": "Finished",
+      "detail": "Detail"
+    },
+    "loadMore": "Load more"
+  },
+  "Security": {
+    "meta": {
+      "title": "Security settings"
+    },
+    "title": "Two-factor authentication",
+    "description": "Protect your account with a time-based one-time code from an authenticator app.",
+    "loading": "Loading security settings",
+    "errorTitle": "Security settings could not be loaded",
+    "errorDescription": "The two-factor status request failed. Try again.",
+    "retry": "Try again",
+    "emptyTitle": "Sign in to manage security",
+    "emptyDescription": "An active session is required to change two-factor settings.",
+    "active": "Active",
+    "statusEnabled": "Two-factor authentication is on",
+    "recoveryRemaining": "{count} recovery codes remaining",
+    "regenerateLabel": "Confirm with a current code to regenerate recovery codes",
+    "regenerate": "Regenerate codes",
+    "disable": "Disable two-factor",
+    "disableTitle": "Disable two-factor authentication?",
+    "disableDescription": "Confirm with your password or a current authenticator code.",
+    "disablePassword": "Password",
+    "disableCode": "Authenticator code",
+    "enable": "Enable two-factor",
+    "notEnabled": "Two-factor authentication is not active for this account.",
+    "working": "Working…",
+    "cancel": "Cancel",
+    "enabledMessage": "Two-factor authentication enabled.",
+    "disabledMessage": "Two-factor authentication disabled.",
+    "recoveryCodes": {
+      "title": "Save your recovery codes",
+      "description": "Each code works once. Store them somewhere safe and offline.",
+      "copy": "Copy codes",
+      "copied": "Recovery codes copied.",
+      "regenerated": "Recovery codes regenerated. Previous codes no longer work."
+    },
+    "enrollment": {
+      "title": "Scan the QR code",
+      "description": "Add the account to your authenticator app, then enter the generated code.",
+      "qrAlt": "QR code for authenticator enrollment",
+      "secretLabel": "Manual setup secret",
+      "codeLabel": "Authenticator code",
+      "verify": "Verify and enable"
+    },
+    "errors": {
+      "generic": "The security request failed. Try again.",
+      "invalidCode": "The code is invalid or has expired.",
+      "invalidConfirmation": "Confirm with a valid password or code."
+    }
+  },
+  "Audit": {
+    "meta": {
+      "title": "Audit log"
+    },
+    "title": "Audit log",
+    "description": "Sensitive actions in this organization, newest first. Owners and admins only.",
+    "loading": "Loading audit log",
+    "errorTitle": "Audit log could not be loaded",
+    "errorDescription": "The audit request failed. Check the filters and try again.",
+    "retry": "Try again",
+    "forbiddenTitle": "Audit log is restricted",
+    "forbiddenDescription": "Only organization owners and admins can read the audit log.",
+    "emptyTitle": "No audit entries",
+    "emptyDescription": "Sensitive actions will appear here after they happen.",
+    "loadMore": "Load more",
+    "filters": {
+      "actor": "Actor",
+      "allActors": "All actors",
+      "action": "Action",
+      "allActions": "All actions",
+      "from": "From",
+      "to": "To"
+    },
+    "table": {
+      "time": "Time",
+      "actor": "Actor",
+      "action": "Action",
+      "entity": "Entity",
+      "detail": "Detail",
+      "systemActor": "System",
+      "view": "View",
+      "openDetail": "View {action} detail"
+    },
+    "detail": {
+      "title": "Audit entry",
+      "actor": "Actor",
+      "entity": "Entity",
+      "ip": "IP address",
+      "userAgent": "User agent",
+      "metadata": "Metadata"
+    }
+  },
+  "Privacy": {
+    "meta": {
+      "title": "Privacy settings"
+    },
+    "title": "Privacy",
+    "description": "Export your personal data, review retention, and delete your account.",
+    "loading": "Loading privacy settings",
+    "emptyTitle": "Sign in to manage privacy",
+    "emptyDescription": "An active session is required.",
+    "working": "Working…",
+    "saving": "Saving…",
+    "retry": "Try again",
+    "docsLink": "Read the data handling document",
+    "errors": {
+      "generic": "The privacy request failed. Try again."
+    },
+    "export": {
+      "title": "Export your data",
+      "description": "Request a JSON archive of your profile, cards, comments, and notifications.",
+      "request": "Request export",
+      "requesting": "Requesting…",
+      "loading": "Loading exports",
+      "errorTitle": "Exports could not be loaded",
+      "errorDescription": "The export request failed. Try again.",
+      "emptyTitle": "No exports requested",
+      "emptyDescription": "Your export history will appear here.",
+      "created": "Requested {date}",
+      "expires": "Download before {date}",
+      "download": "Download",
+      "status": {
+        "queued": "Queued",
+        "processing": "Processing",
+        "ready": "Ready",
+        "failed": "Failed"
+      }
+    },
+    "delete": {
+      "sectionTitle": "Delete account",
+      "sectionDescription": "Disable your account, anonymize your profile after the grace period, and remove access.",
+      "open": "Delete my account",
+      "title": "Delete account",
+      "description": "This request has a 30 day grace period.",
+      "consequences": "You will be signed out, your profile is anonymized when the grace period ends, and your authored references will no longer show your name or email.",
+      "confirmLabel": "Type {word} to confirm",
+      "confirmWord": "DELETE",
+      "confirmError": "Type the confirmation word exactly.",
+      "confirmRequired": "Provide your password or a valid 2FA code.",
+      "password": "Password",
+      "code": "2FA code",
+      "reason": "Reason (optional)",
+      "submit": "Request deletion",
+      "pending": "Requesting…",
+      "cancel": "Cancel deletion",
+      "pendingTitle": "Account deletion is pending",
+      "pendingDescription": "The account will be anonymized on {date}. You can cancel before then."
+    },
+    "retention": {
+      "title": "Data retention",
+      "description": "Choose how long activity, notifications, and export files are kept. Cleanup runs daily.",
+      "memberDescription": "Only organization owners can change retention settings.",
+      "loading": "Loading retention settings",
+      "errorTitle": "Retention settings could not be loaded",
+      "errorDescription": "The retention request failed. Try again.",
+      "activityDays": "Activity (days)",
+      "notificationDays": "Notifications (days)",
+      "exportHours": "Exports (hours)",
+      "save": "Save retention"
+    },
+    "cancel": "Cancel"
   }
 }

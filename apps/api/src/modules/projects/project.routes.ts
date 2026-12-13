@@ -3,6 +3,8 @@ import { Router } from "express";
 import { domainEvents } from "../../lib/domain-events.js";
 import { readBearerToken, readOrganizationHeader } from "../../lib/http.js";
 import { logger as defaultLogger } from "../../lib/logger.js";
+import { auditServiceRepository } from "../audit/audit.repository.js";
+import { createAuditService } from "../audit/audit.service.js";
 import { createProjectAuthorizer } from "../rbac/project-authorization.js";
 import { createRbacPolicy } from "../rbac/rbac.policy.js";
 import { projectRbacRepository } from "../rbac/rbac.repository.js";
@@ -29,6 +31,11 @@ async function getServices() {
         policy,
       }),
       events: domainEvents,
+      audit: createAuditService({
+        repository: auditServiceRepository,
+        policy,
+        events: domainEvents,
+      }),
     });
 
     return {

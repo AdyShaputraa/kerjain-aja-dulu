@@ -4,6 +4,7 @@ import {
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
+  ServerSideEncryption,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -39,6 +40,12 @@ export interface ObjectStorage {
     expiresInSeconds: number;
   }): Promise<PresignedDownload>;
   headObject(key: string): Promise<ObjectMetadata | null>;
+  putObject(input: {
+    key: string;
+    body: string;
+    contentType: string;
+    encrypt?: boolean;
+  }): Promise<void>;
   deleteObject(key: string): Promise<void>;
 }
 
@@ -128,6 +135,18 @@ export function createS3ObjectStorage(
 
         throw error;
       }
+    },
+
+    async putObject({ key, body, contentType, encrypt }) {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: env.S3_BUCKET,
+          Key: key,
+          Body: body,
+          ContentType: contentType,
+          ...(encrypt ? { ServerSideEncryption: ServerSideEncryption.AES256 } : {}),
+        }),
+      );
     },
 
     async deleteObject(key) {

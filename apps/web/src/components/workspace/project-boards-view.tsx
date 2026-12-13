@@ -9,6 +9,8 @@ import {
   Plus,
   Settings,
   SlidersHorizontal,
+  BarChart3,
+  Workflow,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -188,6 +190,18 @@ function ProjectBoardsView({ projectId }: { projectId: string }) {
             <Link href={`/projects/${project.id}/sprints`}>
               <CalendarRange aria-hidden="true" />
               {t("sprints")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`/projects/${project.id}/automation`}>
+              <Workflow aria-hidden="true" />
+              {t("automation")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`/reports?project=${project.id}`}>
+              <BarChart3 aria-hidden="true" />
+              {t("reports")}
             </Link>
           </Button>
           <Button asChild variant="outline">

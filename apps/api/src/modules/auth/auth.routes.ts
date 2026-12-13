@@ -3,6 +3,7 @@ import { Router } from "express";
 import { logger as defaultLogger } from "../../lib/logger.js";
 import { createRedisRateLimiter } from "../../lib/rate-limit.js";
 import { requireCsrf } from "../../middleware/csrf.js";
+import { getTwoFactorServices } from "../two-factor/two-factor.routes.js";
 
 import { createAuthController } from "./auth.controller.js";
 import { createAccessTokenService } from "./auth.jwt.js";
@@ -85,6 +86,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
             ? { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET }
             : undefined,
       });
+    const { service: twoFactor } = await getTwoFactorServices();
     const service = createAuthService({
       repository: authRepository,
       mailer,
@@ -92,6 +94,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
       appUrl: env.APP_URL,
       accessTokens: createAccessTokenService({ secret: env.JWT_ACCESS_SECRET }),
       oauthClients,
+      twoFactor,
     });
 
     return createAuthController(service, {
@@ -100,6 +103,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
       oauthClients,
       webUrl: env.APP_URL,
       apiPublicUrl: env.API_PUBLIC_URL,
+      twoFactor,
     });
   }
 
@@ -137,6 +141,12 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
     const controller = await getController();
 
     await controller.login(request, response);
+  });
+
+  router.post("/2fa/challenge", rateLimit("login"), async (request, response) => {
+    const controller = await getController();
+
+    await controller.twoFactorChallenge(request, response);
   });
 
   router.post("/logout", requireCsrf, async (request, response) => {

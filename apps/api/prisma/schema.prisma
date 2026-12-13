@@ -67,6 +67,24 @@ enum ThemePreference {
   system
 }
 
+enum AutomationRunStatus {
+  success
+  failed
+}
+
+enum DataExportStatus {
+  queued
+  processing
+  ready
+  failed
+}
+
+enum AccountDeletionStatus {
+  pending
+  completed
+  cancelled
+}
+
 model Organization {
   id                  String         @id @default(uuid()) @db.Uuid
   name                String
@@ -95,6 +113,13 @@ model Organization {
   attachments       Attachment[]
   activities        Activity[]
   notifications     Notification[]
+  sprintSnapshots   SprintSnapshot[]
+  automationRules   AutomationRule[]
+  automationRuns    AutomationRun[]
+  auditLogs         AuditLog[]
+  dataExports       DataExport[]
+  accountDeletions  AccountDeletion[]
+  retention         OrganizationRetention?
 
   @@map("organizations")
 }
@@ -141,6 +166,12 @@ model User {
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   preference              UserPreference?
+  totp                    UserTotp?
+  twoFactorChallenges     TwoFactorChallenge[]
+  auditLogs               AuditLog[]               @relation("AuditLogActor")
+  automationRulesCreated  AutomationRule[]         @relation("AutomationRuleCreator")
+  dataExports             DataExport[]
+  accountDeletions        AccountDeletion[]
 
   @@map("users")
 }
@@ -240,13 +271,14 @@ model Project {
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
 
-  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdBy    User?               @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  memberships  ProjectMembership[]
-  favorites    ProjectFavorite[]
-  boards       Board[]
-  sprints      Sprint[]
-  customFields CustomField[]
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy       User?               @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  memberships     ProjectMembership[]
+  favorites       ProjectFavorite[]
+  boards          Board[]
+  sprints         Sprint[]
+  customFields    CustomField[]
+  automationRules AutomationRule[]
 
   @@unique([organizationId, key])
   @@index([organizationId])
@@ -308,11 +340,12 @@ model Sprint {
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  createdBy    User?        @relation("SprintCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy    User?            @relation("SprintCreator", fields: [createdById], references: [id], onDelete: SetNull)
   cards        Card[]
   activities   Activity[]
+  snapshots    SprintSnapshot[]
 
   @@index([organizationId])
   @@index([projectId, status])
@@ -420,6 +453,7 @@ model Card {
   attachments       Attachment[]
   activities        Activity[]
   customFieldValues CustomFieldValue[]
+  automationRuns    AutomationRun[]
 
   @@unique([listId, position])
   @@index([organizationId])
@@ -673,4 +707,174 @@ model NotificationPreference {
   @@unique([userId, type])
   @@index([userId])
   @@map("notification_preferences")
+}
+
+model SprintSnapshot {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  sprintId        String   @map("sprint_id") @db.Uuid
+  snapshotDate    DateTime @map("snapshot_date") @db.Date
+  remainingPoints Int      @map("remaining_points")
+  completedCards  Int      @map("completed_cards")
+  totalCards      Int      @map("total_cards")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sprint       Sprint       @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+
+  @@unique([sprintId, snapshotDate])
+  @@index([organizationId, sprintId, snapshotDate])
+  @@map("sprint_snapshots")
+}
+
+model AutomationRule {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  name           String
+  triggerType    String   @default("card.moved") @map("trigger_type")
+  triggerConfig  Json     @default("{}") @map("trigger_config")
+  actions        Json     @default("[]")
+  enabled        Boolean  @default(true)
+  createdById    String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy    User?           @relation("AutomationRuleCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  runs         AutomationRun[]
+
+  @@index([organizationId, projectId])
+  @@index([createdById])
+  @@map("automation_rules")
+}
+
+model AutomationRun {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  ruleId         String              @map("rule_id") @db.Uuid
+  cardId         String?             @map("card_id") @db.Uuid
+  eventId        String              @map("event_id")
+  status         AutomationRunStatus
+  actionsResult  Json                @default("[]") @map("actions_result")
+  error          String?
+  startedAt      DateTime            @map("started_at")
+  finishedAt     DateTime            @map("finished_at")
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rule         AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  card         Card?          @relation(fields: [cardId], references: [id], onDelete: SetNull)
+
+  @@unique([ruleId, eventId])
+  @@index([organizationId])
+  @@index([ruleId, createdAt, id])
+  @@index([cardId])
+  @@map("automation_runs")
+}
+
+model UserTotp {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @unique @map("user_id") @db.Uuid
+  secretEncrypted   String    @map("secret_encrypted")
+  enabledAt         DateTime? @map("enabled_at")
+  recoveryCodesHash String[]  @default([]) @map("recovery_codes_hash")
+  lastUsedAt        DateTime? @map("last_used_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_totp")
+}
+
+model TwoFactorChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("two_factor_challenges")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  actorId        String?  @map("actor_id") @db.Uuid
+  action         String
+  entityType     String   @map("entity_type")
+  entityId       String?  @map("entity_id")
+  metadata       Json     @default("{}")
+  ip             String?
+  userAgent      String?  @map("user_agent")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt, id])
+  @@index([organizationId, action, createdAt])
+  @@index([organizationId, actorId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model DataExport {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  status         DataExportStatus @default(queued)
+  storageKey     String?          @map("storage_key")
+  error          String?
+  expiresAt      DateTime?        @map("expires_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([organizationId])
+  @@index([status, expiresAt])
+  @@map("data_exports")
+}
+
+model AccountDeletion {
+  id             String                @id @default(uuid()) @db.Uuid
+  organizationId String                @map("organization_id") @db.Uuid
+  userId         String                @map("user_id") @db.Uuid
+  requestedAt    DateTime              @default(now()) @map("requested_at")
+  scheduledFor   DateTime              @map("scheduled_for")
+  status         AccountDeletionStatus @default(pending)
+  reason         String?
+  completedAt    DateTime?             @map("completed_at")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  updatedAt      DateTime              @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([organizationId, status])
+  @@index([status, scheduledFor])
+  @@map("account_deletions")
+}
+
+model OrganizationRetention {
+  organizationId   String   @id @map("organization_id") @db.Uuid
+  activityDays     Int      @default(365) @map("activity_days")
+  notificationDays Int      @default(180) @map("notification_days")
+  exportHours      Int      @default(24) @map("export_hours")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("organization_retention")
 }
