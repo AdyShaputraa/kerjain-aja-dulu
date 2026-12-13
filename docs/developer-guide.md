@@ -168,9 +168,10 @@ pnpm test:e2e
 
 `apps/e2e/global-setup.ts` melakukan:
 
-1. build `@kad/shared` dan `@kad/ui`,
-2. `db:migrate:deploy`,
-3. reset dan seed organisasi `kerjain-e2e` (tanpa board 500 card).
+1. `db:migrate:deploy`,
+2. reset dan seed organisasi `kerjain-e2e` (tanpa board 500 card).
+
+Script root `pnpm test:e2e` membangun `@kad/shared` dan `@kad/ui` terlebih dahulu agar dev server API dan web bisa start dari clone bersih.
 
 Konfigurasi `playwright.config.ts` menjalankan API dan web sebagai `webServer`, retry 1, trace/screenshot/video saat gagal, dan artifact HTML report. Pada CI, artifact diunggah dengan nama `playwright-artifacts`.
 

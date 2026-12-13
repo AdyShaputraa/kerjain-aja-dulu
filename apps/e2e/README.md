@@ -10,7 +10,7 @@ pnpm --filter @kad/e2e install:browsers
 pnpm test:e2e
 ```
 
-Prasyarat: PostgreSQL dan Redis lokal berjalan (`docker compose up -d --wait postgres redis`) dan `apps/api/.env` berisi secret yang valid. Global setup akan membangun paket workspace, menjalankan migrasi, lalu reset + seed organisasi E2E.
+Prasyarat: PostgreSQL dan Redis lokal berjalan (`docker compose up -d --wait postgres redis`) dan `apps/api/.env` berisi secret yang valid. Script root membangun `@kad/shared` dan `@kad/ui` lebih dulu; global setup menjalankan migrasi lalu reset + seed organisasi E2E.
 
 Perintah lain:
 

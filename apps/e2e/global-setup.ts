@@ -28,8 +28,6 @@ function run(command: string, env: NodeJS.ProcessEnv = process.env): void {
 }
 
 export default function globalSetup(): void {
-  run("pnpm --filter @kad/shared build");
-  run("pnpm --filter @kad/ui build");
   run("pnpm --filter @kad/api db:migrate:deploy");
   run("pnpm --filter @kad/api db:seed:reset", seedEnvironment);
   run("pnpm --filter @kad/api db:seed", seedEnvironment);
