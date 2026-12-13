@@ -229,6 +229,7 @@ Pelanggaran menggagalkan `pnpm lint`. Test `apps/api/tests/boundaries.test.js` m
 - Endpoint sprint: `GET/POST /api/v1/projects/{projectId}/sprints`, `PATCH/DELETE /api/v1/sprints/{sprintId}`, `POST /api/v1/sprints/{sprintId}/start`, `POST /api/v1/sprints/{sprintId}/complete`, `GET /api/v1/sprints/{sprintId}/board`, `GET /api/v1/sprints/{sprintId}/activities`.
 - Endpoint backlog: `GET /api/v1/projects/{projectId}/backlog`, `POST /api/v1/cards/{cardId}/sprint`, `POST /api/v1/cards/{cardId}/backlog`, `POST /api/v1/cards/{cardId}/backlog/move`.
 - Endpoint custom field: `GET/POST /api/v1/projects/{projectId}/custom-fields`, `PATCH/DELETE /api/v1/custom-fields/{fieldId}`, `PUT/DELETE /api/v1/cards/{cardId}/custom-fields/{fieldId}`. Filter snapshot board memakai query `cf` berisi JSON key ke nilai.
+- Endpoint views: `GET /api/v1/projects/{projectId}/views/filters`, `GET .../views/list`, dan `GET .../views/calendar`. List memakai cursor opaque, shared filter Zod, dan sort `title|due_date|assignee|status|updated_at`; calendar mengelompokkan due date per hari memakai timezone pengguna/organisasi dengan rentang maksimal 366 hari.
 - Backlog rank memakai fractional indexing dan dialokasikan di bawah lock transaksi project agar dua request tidak mendapat rank yang sama.
 
 ## CI

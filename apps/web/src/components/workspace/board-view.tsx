@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, LogIn, Settings } from "lucide-react";
+import { CalendarDays, LayoutDashboard, List, LogIn, Settings } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/api/client";
 import { useBoardLabels } from "@/lib/board/use-card-details";
 import { useBoardMutations, useBoardSnapshot } from "@/lib/board/use-board";
 import { useProjectCustomFields } from "@/lib/custom-fields/use-custom-fields";
+import { filtersToSearchParams as viewFiltersToSearchParams } from "@/lib/views/filters";
 import {
   filtersToSearchParams,
   EMPTY_BOARD_FILTERS,
@@ -132,6 +133,8 @@ function BoardView({
   const self = accessQuery.members.find((member) => member.userId === accessQuery.session?.user.id);
   const canEdit = (self?.effectiveRole ?? accessQuery.membership?.role ?? "viewer") !== "viewer";
   const snapshot = snapshotQuery.snapshot;
+  const viewQuery = viewFiltersToSearchParams(filters).toString();
+  const viewSuffix = viewQuery ? `?${viewQuery}` : "";
 
   function updateFilters(next: BoardSnapshotFilters): void {
     const query = filtersToSearchParams(next).toString();
@@ -197,6 +200,28 @@ function BoardView({
               onToggle={() => void handleFavorite()}
               className="text-white hover:bg-white/15 hover:text-white"
             />
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="text-white hover:bg-white/15 hover:text-white"
+            >
+              <Link href={`/projects/${board.projectId}/views/list${viewSuffix}`}>
+                <List aria-hidden="true" />
+                {t("listView")}
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="text-white hover:bg-white/15 hover:text-white"
+            >
+              <Link href={`/projects/${board.projectId}/views/calendar${viewSuffix}`}>
+                <CalendarDays aria-hidden="true" />
+                {t("calendarView")}
+              </Link>
+            </Button>
             <Button
               asChild
               variant="ghost"

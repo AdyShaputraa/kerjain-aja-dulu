@@ -32,6 +32,7 @@ import { createSprintRouter } from "./modules/sprints/sprint.routes.js";
 import { createSubtaskRouter } from "./modules/subtasks/subtask.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 import { createUserRouter } from "./modules/users/user.routes.js";
+import { createViewRouter } from "./modules/views/view.routes.js";
 
 import type { Mailer } from "./lib/mailer.js";
 import type { OAuthClients } from "./modules/auth/auth.oauth.js";
@@ -124,6 +125,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use("/api/v1", createNotificationRouter());
   app.use("/api/v1", createSearchRouter());
   app.use("/api/v1", createUserRouter());
+  app.use("/api/v1", createViewRouter());
   app.use("/api/v1/projects", createProjectAccessRouter());
   app.use("/api/v1/projects", createProjectRouter());
   app.use(notFoundHandler);

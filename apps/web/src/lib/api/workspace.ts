@@ -256,6 +256,75 @@ export interface BoardSnapshot {
   version: string;
 }
 
+export type ViewSortField = "title" | "due_date" | "assignee" | "status" | "updated_at";
+export type ViewSortDirection = "asc" | "desc";
+export type ViewDue = "overdue" | "today" | "week" | "none";
+
+export interface ViewFiltersMetadata {
+  members: ProjectAccessMember[];
+  labels: WorkspaceLabel[];
+  customFields: WorkspaceCustomField[];
+}
+
+export interface ViewListCard {
+  id: string;
+  title: string;
+  boardId: string;
+  boardName: string;
+  listId: string;
+  listName: string;
+  type: CardType;
+  dueDate: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+  assignees: Array<{ userId: string; name: string | null; email: string }>;
+  labels: WorkspaceLabel[];
+  customFields: CardCustomField[];
+}
+
+export interface ViewListPage {
+  cards: ViewListCard[];
+  nextCursor: string | null;
+  total: number;
+  sort: ViewSortField;
+  direction: ViewSortDirection;
+}
+
+export interface ViewCalendarDay {
+  date: string;
+  cards: ViewListCard[];
+}
+
+export interface ViewCalendarPage {
+  timezone: string;
+  from: string;
+  to: string;
+  days: ViewCalendarDay[];
+}
+
+export interface ViewQueryFilters {
+  assignee: string[];
+  label: string[];
+  due?: ViewDue;
+  custom: Record<string, string>;
+}
+
+export interface ListViewInput {
+  filters: ViewQueryFilters;
+  sort: ViewSortField;
+  direction: ViewSortDirection;
+  limit?: number;
+  cursor?: string;
+  timezone: string;
+}
+
+export interface CalendarViewInput {
+  filters: ViewQueryFilters;
+  from: string;
+  to: string;
+  timezone: string;
+}
+
 export interface PresenceUser {
   userId: string;
   name: string | null;
@@ -421,6 +490,11 @@ export const workspaceKeys = {
   projectSprints: (projectId: string) => ["workspace", "project-sprints", projectId] as const,
   projectCustomFields: (projectId: string) =>
     ["workspace", "project-custom-fields", projectId] as const,
+  viewFilters: (projectId: string) => ["workspace", "view-filters", projectId] as const,
+  projectListView: (projectId: string, filterKey: string, sortKey: string) =>
+    ["workspace", "project-list-view", projectId, filterKey, sortKey] as const,
+  projectCalendarView: (projectId: string, month: string, filterKey: string) =>
+    ["workspace", "project-calendar-view", projectId, month, filterKey] as const,
   projectBacklog: (projectId: string) => ["workspace", "project-backlog", projectId] as const,
   sprintBoard: (sprintId: string) => ["workspace", "sprint-board", sprintId] as const,
   sprintActivities: (sprintId: string) => ["workspace", "sprint-activities", sprintId] as const,
@@ -1140,6 +1214,81 @@ export function clearCardCustomFieldValue(
     organizationId,
     `/api/v1/cards/${cardId}/custom-fields/${fieldId}`,
     { method: "DELETE" },
+  );
+}
+
+export function fetchViewFilters(
+  organizationId: string,
+  projectId: string,
+): Promise<ViewFiltersMetadata> {
+  return authenticatedRequest<ViewFiltersMetadata>(
+    organizationId,
+    `/api/v1/projects/${projectId}/views/filters`,
+  );
+}
+
+function appendViewFilters(params: URLSearchParams, filters: ViewQueryFilters): void {
+  if (filters.assignee.length > 0) {
+    params.set("assignee", filters.assignee.join(","));
+  }
+
+  if (filters.label.length > 0) {
+    params.set("label", filters.label.join(","));
+  }
+
+  if (filters.due !== undefined) {
+    params.set("due", filters.due);
+  }
+
+  if (Object.keys(filters.custom).length > 0) {
+    const sorted = Object.fromEntries(
+      Object.entries(filters.custom).sort(([left], [right]) => left.localeCompare(right)),
+    );
+
+    params.set("custom", JSON.stringify(sorted));
+  }
+}
+
+export function fetchListView(
+  organizationId: string,
+  projectId: string,
+  input: ListViewInput,
+): Promise<ViewListPage> {
+  const params = new URLSearchParams({
+    sort: input.sort,
+    direction: input.direction,
+    limit: String(input.limit ?? 50),
+    timezone: input.timezone,
+  });
+
+  appendViewFilters(params, input.filters);
+
+  if (input.cursor) {
+    params.set("cursor", input.cursor);
+  }
+
+  return authenticatedRequest<ViewListPage>(
+    organizationId,
+    `/api/v1/projects/${projectId}/views/list?${params.toString()}`,
+  );
+}
+
+export function fetchCalendarView(
+  organizationId: string,
+  projectId: string,
+  input: CalendarViewInput,
+): Promise<ViewCalendarPage> {
+  const params = new URLSearchParams({
+    from: input.from,
+    to: input.to,
+    timezone: input.timezone,
+  });
+
+  appendViewFilters(params, input.filters);
+
+  return authenticatedRequest<ViewCalendarPage>(
+    organizationId,
+    `/api/v1/projects/${projectId}/views/calendar?${params.toString()}`,
   );
 }
 

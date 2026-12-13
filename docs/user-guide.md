@@ -117,6 +117,15 @@ Jika ada perubahan yang belum disimpan, menutup dialog akan meminta konfirmasi.
 - Filter board mendukung setiap custom field. Filter teks mencari sebagian kata tanpa membedakan huruf besar/kecil, pilihan mencocokkan opsi, angka harus numerik, dan tanggal memakai format `YYYY-MM-DD`. Filter disimpan di URL.
 - Menghapus field juga menghapus seluruh nilainya di card.
 
+## Tampilan Daftar dan Kalender
+
+- Buka **Proyek → Daftar** atau **Proyek → Kalender**. Kedua tampilan juga bisa dibuka dari header board dan membawa filter yang sedang aktif.
+- Filter bersama mencakup penerima tugas, label, tenggat, dan custom field. Filter disimpan di URL sehingga bisa dibagikan dan tetap sama saat berpindah antara daftar dan kalender.
+- **Daftar** menampilkan card dari seluruh board aktif dalam project. Klik judul kolom untuk mengurutkan berdasarkan card, penerima, tenggat, status, atau waktu diperbarui. Gunakan **Muat lebih banyak** untuk halaman berikutnya.
+- **Kalender** menampilkan card berdasarkan due date pada bulan berjalan. Di desktop tampil grid bulanan; di mobile tampil agenda per tanggal. Gunakan tombol bulan sebelumnya/berikutnya atau **Hari ini**.
+- Kartu tanpa due date hanya muncul di tampilan daftar. Tanggal kalender mengikuti timezone aplikasi/organisasi.
+- Klik card di daftar maupun kalender untuk membuka detail card.
+
 ## Pencarian dan Filter
 
 - Tekan `Ctrl/Cmd + K` atau klik tombol cari di topbar.

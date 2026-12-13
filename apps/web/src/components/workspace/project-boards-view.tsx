@@ -1,6 +1,15 @@
 "use client";
 
-import { Archive, CalendarRange, LogIn, Plus, Settings, SlidersHorizontal } from "lucide-react";
+import {
+  Archive,
+  CalendarDays,
+  CalendarRange,
+  List,
+  LogIn,
+  Plus,
+  Settings,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -163,6 +172,18 @@ function ProjectBoardsView({ projectId }: { projectId: string }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={`/projects/${project.id}/views/list`}>
+              <List aria-hidden="true" />
+              {t("listView")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`/projects/${project.id}/views/calendar`}>
+              <CalendarDays aria-hidden="true" />
+              {t("calendarView")}
+            </Link>
+          </Button>
           <Button asChild variant="outline">
             <Link href={`/projects/${project.id}/sprints`}>
               <CalendarRange aria-hidden="true" />
