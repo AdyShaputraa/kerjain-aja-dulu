@@ -22,6 +22,16 @@ command -v "$PSQL_BIN" >/dev/null 2>&1 || {
   exit 1
 }
 
+SERVER_VERSION_NUM="$("$PSQL_BIN" "$DATABASE_URL" --no-psqlrc -At -c "SHOW server_version_num;")"
+SERVER_MAJOR="$((SERVER_VERSION_NUM / 10000))"
+PG_DUMP_MAJOR="$("$PG_DUMP_BIN" --version | awk '{print $3}' | cut -d. -f1)"
+
+if [ "$PG_DUMP_MAJOR" != "$SERVER_MAJOR" ]; then
+  echo "backup: pg_dump major ($PG_DUMP_MAJOR) must match PostgreSQL server major ($SERVER_MAJOR)" >&2
+  echo "backup: set PG_DUMP and PSQL to the matching PostgreSQL client binaries" >&2
+  exit 1
+fi
+
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"

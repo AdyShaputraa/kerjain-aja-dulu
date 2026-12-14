@@ -15,5 +15,8 @@ export BACKUP_ENCRYPTION_PASSPHRASE_FILE='/run/secrets/kad-backup-passphrase'
 sh scripts/backup/backup.sh
 ```
 
+Use PostgreSQL client binaries with the same major version as the server. Override
+`PG_DUMP`, `PG_RESTORE`, and `PSQL` when multiple client versions are installed.
+
 Full documentation, RPO/RTO, drill results, and failure modes:
 [docs/operations/backup-restore.md](../../docs/operations/backup-restore.md).
