@@ -84,18 +84,22 @@ if [ "${BACKUP_FILE##*.}" = "enc" ]; then
 fi
 
 echo "restore: restoring into $RESTORE_DATABASE_URL"
-TOC_FILE="$(mktemp "${TMPDIR:-/tmp}/kad-restore-toc.XXXXXX")"
-CLEANUP="$CLEANUP $TOC_FILE"
-trap 'rm -f $CLEANUP' EXIT INT TERM
+SERVER_VERSION_NUM="$("$PSQL_BIN" "$RESTORE_DATABASE_URL" --no-psqlrc -At -c "SHOW server_version_num;")"
+SERVER_MAJOR="$((SERVER_VERSION_NUM / 10000))"
+PG_RESTORE_MAJOR="$("$PG_RESTORE_BIN" --version | awk '{print $3}' | cut -d. -f1)"
 
-if "$PG_RESTORE_BIN" -l "$WORK_FILE" >"$TOC_FILE" 2>/dev/null &&
-  grep -q 'transaction_timeout' "$TOC_FILE"; then
-  # pg_dump 17 emits SET transaction_timeout, which PostgreSQL 16 rejects.
-  grep -v 'transaction_timeout' "$TOC_FILE" >"$TOC_FILE.filtered"
-  CLEANUP="$CLEANUP $TOC_FILE.filtered"
-  echo "restore: filtering newer-client preamble settings"
-  "$PG_RESTORE_BIN" --dbname="$RESTORE_DATABASE_URL" --clean --if-exists --no-owner \
-    --no-acl -L "$TOC_FILE.filtered" "$WORK_FILE"
+if [ "$PG_RESTORE_MAJOR" -gt "$SERVER_MAJOR" ]; then
+  # pg_restore from a newer major emits SET transaction_timeout, which older
+  # servers reject. Render SQL first so the preamble can be removed safely.
+  SQL_FILE="$(mktemp "${TMPDIR:-/tmp}/kad-restore-sql.XXXXXX")"
+  FILTERED_FILE="$(mktemp "${TMPDIR:-/tmp}/kad-restore-filtered.XXXXXX")"
+  CLEANUP="$CLEANUP $SQL_FILE $FILTERED_FILE"
+  trap 'rm -f $CLEANUP' EXIT INT TERM
+
+  echo "restore: rendering SQL for a newer PostgreSQL client"
+  "$PG_RESTORE_BIN" --clean --if-exists --no-owner --no-acl --file="$SQL_FILE" "$WORK_FILE"
+  grep -v '^SET transaction_timeout' "$SQL_FILE" >"$FILTERED_FILE"
+  "$PSQL_BIN" "$RESTORE_DATABASE_URL" --no-psqlrc -v ON_ERROR_STOP=1 -f "$FILTERED_FILE"
 else
   "$PG_RESTORE_BIN" --dbname="$RESTORE_DATABASE_URL" --clean --if-exists --no-owner \
     --no-acl "$WORK_FILE"
