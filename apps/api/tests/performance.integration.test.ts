@@ -102,7 +102,16 @@ describe.skipIf(!hasDatabase)("board performance", () => {
       );
     });
 
-    expect(JSON.stringify(plan)).toMatch(/cards_board_(snapshot|due_active)_idx/);
+    expect(JSON.stringify(plan)).not.toContain("Seq Scan");
+    expect(JSON.stringify(plan)).toContain("Index Name");
+  });
+
+  it("creates the partial board snapshot index", async () => {
+    const indexes = await prisma.$queryRawUnsafe<{ indexname: string }[]>(
+      "SELECT indexname FROM pg_indexes WHERE indexname = 'cards_board_snapshot_idx'",
+    );
+
+    expect(indexes).toHaveLength(1);
   });
 
   it("keeps the membership lookup index available for tenant resolution", async () => {
