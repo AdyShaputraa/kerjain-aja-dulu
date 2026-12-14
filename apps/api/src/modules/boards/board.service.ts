@@ -3,6 +3,7 @@ import { CUSTOM_FIELD_NUMBER_MAX } from "../../lib/contracts/custom-fields.js";
 import { addLocalDays, startOfLocalDay } from "../../lib/timezone.js";
 import { requireTenantResource } from "../tenancy/tenant-context.js";
 
+import type { JsonCache } from "../../lib/cache.js";
 import type {
   BoardSnapshotQuery,
   CreateBoardRequest,
@@ -40,6 +41,8 @@ export interface BoardServiceDeps {
   repository: BoardServiceRepository;
   authorizer: ProjectAuthorizer;
   events?: DomainEventPublisher;
+  cache?: JsonCache;
+  cacheTtlSeconds?: number;
   now?: () => Date;
 }
 
@@ -53,6 +56,44 @@ export interface BoardSnapshot {
 
 function snapshotVersion(board: BoardRecord, content: BoardSnapshotContent): Date {
   return new Date(Math.max(board.updatedAt.getTime(), content.version.getTime()));
+}
+
+function isoDate(value: unknown): Date {
+  return value instanceof Date ? value : new Date(String(value));
+}
+
+function rehydrateSnapshotContent(value: unknown): BoardSnapshotContent | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+
+  const record = value as {
+    lists?: unknown;
+    cards?: unknown;
+    version?: unknown;
+  };
+
+  if (!Array.isArray(record.lists) || !Array.isArray(record.cards) || !record.version) {
+    return null;
+  }
+
+  const lists = record.lists as SnapshotListRecord[];
+  const cards = record.cards as SnapshotCardRecord[];
+
+  return {
+    lists: lists.map((list) => ({
+      ...list,
+      createdAt: isoDate(list.createdAt),
+      updatedAt: isoDate(list.updatedAt),
+    })),
+    cards: cards.map((card) => ({
+      ...card,
+      dueDate: card.dueDate === null || card.dueDate === undefined ? null : isoDate(card.dueDate),
+      createdAt: isoDate(card.createdAt),
+      updatedAt: isoDate(card.updatedAt),
+    })),
+    version: isoDate(record.version),
+  };
 }
 
 export interface BoardService {
@@ -297,8 +338,6 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
       await deps.authorizer.authorize(context, board.projectId, "content:read");
 
       const filters = await resolveSnapshotFilters(context, boardId, board.projectId, query);
-      const content = await deps.repository.snapshotContent(context.tenant, boardId, filters);
-      const version = snapshotVersion(board, content);
       const filterKey = [
         [...filters.assigneeIds].sort().join(","),
         [...filters.labelIds].sort().join(","),
@@ -308,6 +347,22 @@ export function createBoardService(deps: BoardServiceDeps): BoardService {
           .sort()
           .join(","),
       ].join("|");
+      const cacheTtlSeconds = deps.cacheTtlSeconds ?? 0;
+      const cacheKey = `board:snapshot:${context.organizationId}:${boardId}:${filterKey}`;
+      let content =
+        deps.cache && cacheTtlSeconds > 0
+          ? rehydrateSnapshotContent(await deps.cache.get<unknown>(cacheKey))
+          : null;
+
+      if (!content) {
+        content = await deps.repository.snapshotContent(context.tenant, boardId, filters);
+
+        if (deps.cache && cacheTtlSeconds > 0) {
+          await deps.cache.set(cacheKey, content, cacheTtlSeconds);
+        }
+      }
+
+      const version = snapshotVersion(board, content);
 
       return {
         board,

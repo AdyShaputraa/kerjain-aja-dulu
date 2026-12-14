@@ -18,3 +18,9 @@ const defaults: Record<string, string> = {
 for (const [key, value] of Object.entries(defaults)) {
   process.env[key] ??= value;
 }
+
+// Tests must be deterministic: disable the hot-read caches and keep every worker's
+// connection pool small enough for the shared PostgreSQL service.
+process.env["READ_CACHE_SECONDS"] = "0";
+process.env["DATABASE_CONNECTION_LIMIT"] = "20";
+process.env["DATABASE_POOL_TIMEOUT"] = "10";

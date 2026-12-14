@@ -25,6 +25,11 @@ pnpm-debug.log*
 playwright-report/
 test-results/
 
+# Local observability and backup artifacts
+docker/observability/metrics-token
+backups/
+load-test/results/
+
 # Editors and OS
 .DS_Store
 Thumbs.db

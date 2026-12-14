@@ -1,0 +1,2 @@
+# Copy this file to docker/observability/metrics-token and paste the same value
+# as METRICS_TOKEN in apps/api/.env. Keep the file out of version control.

@@ -1,11 +1,12 @@
 import { z } from "zod";
 
 import { AppError } from "../../lib/app-error.js";
+import { createTtlCache } from "../../lib/ttl-cache.js";
 
 import { createTenantContext, type TenantContext } from "./tenant-context.js";
 
 import type { AccessTokenService } from "../../lib/access-token.js";
-import type { TenantRepository } from "./tenant.repository.js";
+import type { TenantMembershipRecord, TenantRepository } from "./tenant.repository.js";
 
 export type TenantRole = "owner" | "admin" | "member" | "viewer";
 
@@ -31,6 +32,13 @@ export interface TenantService {
 }
 
 const organizationHeaderSchema = z.uuid("X-Organization-Id must be a valid UUID.");
+
+const membershipCache = createTtlCache<TenantMembershipRecord>({ maxEntries: 5_000 });
+const membershipCacheSeconds = Number(process.env["READ_CACHE_SECONDS"] ?? 0);
+
+export function clearTenantMembershipCache(): void {
+  membershipCache.clear();
+}
 
 const unauthenticatedError = (): AppError =>
   new AppError(401, "Unauthorized", "Authentication is required.", {
@@ -65,10 +73,15 @@ export function createTenantService(deps: TenantServiceDeps): TenantService {
         organizationHeader && organizationHeader.length > 0
           ? organizationHeaderSchema.parse(organizationHeader)
           : undefined;
-      const membership = await deps.repository.findActiveMembership(
-        userId,
-        requestedOrganizationId,
-      );
+      const cacheKey = `${userId}:${requestedOrganizationId ?? "auto"}`;
+      const cachedMembership = membershipCacheSeconds > 0 ? membershipCache.get(cacheKey) : null;
+      const membership =
+        cachedMembership ??
+        (await deps.repository.findActiveMembership(userId, requestedOrganizationId));
+
+      if (membership && membershipCacheSeconds > 0 && !cachedMembership) {
+        membershipCache.set(cacheKey, membership, membershipCacheSeconds);
+      }
 
       if (!membership || membership.userDeletedAt !== null) {
         if (requestedOrganizationId) {

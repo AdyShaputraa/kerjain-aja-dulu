@@ -2,6 +2,7 @@ import { AppError } from "../../lib/app-error.js";
 import { createRbacPolicy, type RbacPolicy } from "../rbac/rbac.policy.js";
 import { requireTenantResource } from "../tenancy/tenant-context.js";
 
+import type { JsonCache } from "../../lib/cache.js";
 import type {
   CreateProjectRequest,
   FavoriteProjectRequest,
@@ -45,6 +46,8 @@ export interface ProjectServiceDeps {
   authorizer: ProjectAuthorizer;
   events?: DomainEventPublisher;
   audit?: AuditWriter;
+  cache?: JsonCache;
+  cacheTtlSeconds?: number;
   policy?: RbacPolicy;
   now?: () => Date;
 }
@@ -75,6 +78,26 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
   const policy = deps.policy ?? createRbacPolicy();
   const events = deps.events;
   const now = deps.now ?? (() => new Date());
+
+  function rehydrateProjects(value: unknown): ProjectWithFavoriteRecord[] | null {
+    if (!Array.isArray(value)) {
+      return null;
+    }
+
+    return value.map((entry) => {
+      const project = entry as ProjectWithFavoriteRecord;
+
+      return {
+        ...project,
+        archivedAt:
+          project.archivedAt === null || project.archivedAt === undefined
+            ? null
+            : new Date(project.archivedAt),
+        createdAt: new Date(project.createdAt),
+        updatedAt: new Date(project.updatedAt),
+      };
+    });
+  }
 
   async function loadProject(
     context: AuthContext,
@@ -112,7 +135,25 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     async list(context, filters) {
       policy.authorize(context.role, "project:read");
 
-      return deps.repository.list(context.tenant, context.userId, filters);
+      const cacheTtlSeconds = deps.cacheTtlSeconds ?? 0;
+      const favorite = filters.favorite === undefined ? "all" : String(filters.favorite);
+      const cacheKey = `projects:list:${context.organizationId}:${context.userId}:${String(filters.archived)}:${favorite}`;
+
+      if (deps.cache && cacheTtlSeconds > 0) {
+        const cached = rehydrateProjects(await deps.cache.get<unknown>(cacheKey));
+
+        if (cached) {
+          return cached;
+        }
+      }
+
+      const projects = await deps.repository.list(context.tenant, context.userId, filters);
+
+      if (deps.cache && cacheTtlSeconds > 0) {
+        await deps.cache.set(cacheKey, projects, cacheTtlSeconds);
+      }
+
+      return projects;
     },
 
     async get(context, projectId) {

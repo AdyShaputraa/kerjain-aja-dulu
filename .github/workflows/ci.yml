@@ -64,6 +64,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
       - name: Audit dependencies
         run: pnpm audit --audit-level high
 
@@ -81,6 +84,9 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      - name: Backup and restore drill
+        run: RUN_BACKUP_TEST=1 pnpm --filter @kad/api exec vitest run tests/backup-restore.integration.test.ts
 
       - name: Build
         run: pnpm build

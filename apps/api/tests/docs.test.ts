@@ -28,6 +28,7 @@ describe("OpenAPI documentation", () => {
         "/health",
         "/ready",
         "/api/v1/ping",
+        "/api/v1/metrics",
         "/api/v1/auth/register",
         "/api/v1/auth/verify-email",
         "/api/v1/auth/resend-verification",
@@ -248,6 +249,10 @@ describe("OpenAPI documentation", () => {
       type: "http",
       scheme: "bearer",
       bearerFormat: "JWT",
+    });
+    expect(components.securitySchemes["metricsBearerAuth"]).toMatchObject({
+      type: "http",
+      scheme: "bearer",
     });
   });
 

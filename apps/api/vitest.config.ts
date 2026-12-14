@@ -5,6 +5,7 @@ export default defineConfig({
     setupFiles: ["./tests/setup-env.ts"],
     testTimeout: 60_000,
     hookTimeout: 60_000,
+    maxWorkers: 4,
     coverage: {
       provider: "v8",
       include: ["src/modules/**/*.service.ts"],

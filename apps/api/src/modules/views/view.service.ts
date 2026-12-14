@@ -9,6 +9,7 @@ import {
 } from "../../lib/timezone.js";
 import { resolveEffectiveRole } from "../rbac/rbac.service.js";
 
+import type { JsonCache } from "../../lib/cache.js";
 import type { ProjectAccessMember } from "../../lib/contracts/projects.js";
 import type {
   ViewCalendarQuery,
@@ -31,6 +32,8 @@ import type {
 export interface ViewServiceDeps {
   repository: ViewServiceRepository;
   authorizer: ProjectAuthorizer;
+  cache?: JsonCache;
+  cacheTtlSeconds?: number;
   now?: () => Date;
 }
 
@@ -222,6 +225,42 @@ function compareByAssignee(
   return left.title.localeCompare(right.title);
 }
 
+function rehydrateDate(value: unknown): Date {
+  return value instanceof Date ? value : new Date(String(value));
+}
+
+function rehydrateNullableDate(value: unknown): Date | null {
+  return value === null || value === undefined ? null : rehydrateDate(value);
+}
+
+function rehydrateViewPage(value: unknown): ViewListPage | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+
+  const page = value as ViewListPage;
+
+  if (!Array.isArray(page.cards)) {
+    return null;
+  }
+
+  return {
+    ...page,
+    cards: page.cards.map((card) => ({
+      ...card,
+      dueDate: rehydrateNullableDate(card.dueDate),
+      completedAt: rehydrateNullableDate(card.completedAt),
+      updatedAt: rehydrateDate(card.updatedAt),
+      labels: card.labels.map((label) => ({
+        ...label,
+        createdAt: rehydrateDate(label.createdAt),
+        updatedAt: rehydrateDate(label.updatedAt),
+      })),
+      customFields: card.customFields.map((field) => ({ ...field })),
+    })),
+  };
+}
+
 export function createViewService(deps: ViewServiceDeps): ViewService {
   const now = deps.now ?? (() => new Date());
 
@@ -348,6 +387,17 @@ export function createViewService(deps: ViewServiceDeps): ViewService {
 
     async list(context, projectId, query) {
       const authorizedProjectId = await authorize(context, projectId);
+      const cacheTtlSeconds = deps.cacheTtlSeconds ?? 0;
+      const cacheKey = `views:list:${context.organizationId}:${context.userId}:${authorizedProjectId}:${JSON.stringify(query)}`;
+
+      if (deps.cache && cacheTtlSeconds > 0) {
+        const cached = rehydrateViewPage(await deps.cache.get<unknown>(cacheKey));
+
+        if (cached) {
+          return cached;
+        }
+      }
+
       const timezone = await resolveTimezone(context, query.timezone);
       const filters = await resolveFilters(context, authorizedProjectId, query, timezone);
       const offset = decodeViewCursor(query.cursor);
@@ -366,7 +416,7 @@ export function createViewService(deps: ViewServiceDeps): ViewService {
           .slice(offset, offset + query.limit);
       }
 
-      return {
+      const page: ViewListPage = {
         cards,
         total: result.total,
         nextCursor:
@@ -374,6 +424,12 @@ export function createViewService(deps: ViewServiceDeps): ViewService {
         sort: query.sort,
         direction: query.direction,
       };
+
+      if (deps.cache && cacheTtlSeconds > 0) {
+        await deps.cache.set(cacheKey, page, cacheTtlSeconds);
+      }
+
+      return page;
     },
 
     async calendar(context, projectId, query) {
