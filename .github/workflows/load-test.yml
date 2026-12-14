@@ -1,0 +1,126 @@
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      users:
+        description: Browse virtual users
+        required: true
+        default: "100"
+      board_users:
+        description: Virtual users opening the 500-card board
+        required: true
+        default: "5"
+  schedule:
+    - cron: "0 2 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    name: k6 read scenario
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_ENV: development
+      APP_URL: http://localhost:3000
+      API_PUBLIC_URL: http://localhost:4000
+      CORS_ORIGIN: http://localhost:3000
+      DATABASE_URL: postgresql://kerjain:kerjain@localhost:5432/kerjain_aja_dulu
+      DATABASE_CONNECTION_LIMIT: "20"
+      REDIS_URL: redis://localhost:6379
+      READ_CACHE_SECONDS: "10"
+      JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters
+      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters
+      S3_ENDPOINT: http://localhost:9000
+      S3_BUCKET: kerjain-aja-dulu-ci
+      S3_ACCESS_KEY_ID: ci-access-key
+      S3_SECRET_ACCESS_KEY: ci-secret-key
+      SMTP_HOST: localhost
+      METRICS_TOKEN: ci-metrics-token-at-least-32-characters
+      SENTRY_DSN: https://public@example.invalid/1
+      SEED_OWNER_EMAIL: owner@kerjain-aja-dulu.local
+      SEED_OWNER_PASSWORD: correct horse battery staple
+      SEED_DEMO_EMAIL_DOMAIN: kerjain-aja-dulu.local
+      SEED_DEMO_PASSWORD: correct horse battery staple
+      SEED_DEMO_PERFORMANCE_BOARD: "true"
+      HUSKY: "0"
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kerjain
+          POSTGRES_PASSWORD: kerjain
+          POSTGRES_DB: kerjain_aja_dulu
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kerjain -d kerjain_aja_dulu"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply migrations and seed
+        run: |
+          pnpm --filter @kad/api db:migrate:deploy
+          pnpm --filter @kad/api db:seed
+
+      - name: Build API
+        run: pnpm --filter @kad/api build
+
+      - name: Run k6 read scenario
+        run: |
+          nohup pnpm --filter @kad/api start > /tmp/kad-api.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:4000/ready > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:4000/ready
+          mkdir -p load-test/results
+          docker run --rm --network host \
+            -v "$PWD/load-test:/scripts" \
+            -e BASE_URL=http://localhost:4000 \
+            -e USERS="${{ inputs.users || '100' }}" \
+            -e BOARD_USERS="${{ inputs.board_users || '5' }}" \
+            -e RAMP_UP=15s -e HOLD=30s -e RAMP_DOWN=15s \
+            grafana/k6 run --summary-export /scripts/results/ci-read.json /scripts/k6/read.js
+
+      - name: Upload result summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-read-summary
+          path: load-test/results/ci-read.json
+          retention-days: 14
+
+      - name: API logs on failure
+        if: failure()
+        run: cat /tmp/kad-api.log

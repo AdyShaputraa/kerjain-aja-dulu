@@ -1,8 +1,10 @@
 import { Router } from "express";
 
+import { env } from "../../env.js";
 import { domainEvents } from "../../lib/domain-events.js";
 import { readBearerToken, readOrganizationHeader } from "../../lib/http.js";
 import { logger as defaultLogger } from "../../lib/logger.js";
+import { createMemoryJsonCache } from "../../lib/ttl-cache.js";
 import { createProjectAuthorizer } from "../rbac/project-authorization.js";
 import { createRbacPolicy } from "../rbac/rbac.policy.js";
 import { projectRbacRepository } from "../rbac/rbac.repository.js";
@@ -29,6 +31,8 @@ async function getServices() {
         policy,
       }),
       events: domainEvents,
+      cache: createMemoryJsonCache(),
+      cacheTtlSeconds: env.READ_CACHE_SECONDS ?? 0,
     });
 
     return {

@@ -9,6 +9,21 @@ const optionalString = z.preprocess(
 
 const port = z.coerce.number().int().min(1).max(65535);
 
+const optionalPositiveInt = z.preprocess(
+  (value) => (value === "" || value === undefined ? undefined : Number(value)),
+  z.number().int().positive().optional(),
+);
+
+const optionalNonNegativeInt = z.preprocess(
+  (value) => (value === "" || value === undefined ? undefined : Number(value)),
+  z.number().int().min(0).optional(),
+);
+
+const optionalRate = z.preprocess(
+  (value) => (value === "" || value === undefined ? undefined : Number(value)),
+  z.number().min(0).max(1).optional(),
+);
+
 const corsOrigin = z
   .string()
   .min(1)
@@ -30,7 +45,10 @@ export const serverEnvSchema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   CORS_ORIGIN: corsOrigin,
   DATABASE_URL: z.url(),
+  DATABASE_CONNECTION_LIMIT: optionalPositiveInt,
+  DATABASE_POOL_TIMEOUT: optionalPositiveInt,
   REDIS_URL: z.url(),
+  READ_CACHE_SECONDS: optionalNonNegativeInt,
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
   TWO_FACTOR_ENCRYPTION_KEY: optionalString,
@@ -52,6 +70,8 @@ export const serverEnvSchema = z.object({
   SMTP_FROM: z.email().default("noreply@kerjain-aja-dulu.local"),
   SENTRY_DSN: optionalUrl,
   SENTRY_RELEASE: optionalString,
+  SENTRY_TRACES_SAMPLE_RATE: optionalRate,
+  METRICS_TOKEN: optionalString,
 });
 
 export const webEnvSchema = z.object({

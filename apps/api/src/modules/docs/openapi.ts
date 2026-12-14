@@ -565,6 +565,12 @@ registry.registerComponent("securitySchemes", "bearerAuth", {
   bearerFormat: "JWT",
 });
 
+registry.registerComponent("securitySchemes", "metricsBearerAuth", {
+  type: "http",
+  scheme: "bearer",
+  description: "Static token from METRICS_TOKEN.",
+});
+
 const problemContent = {
   "application/problem+json": {
     schema: problemDetails,
@@ -641,6 +647,32 @@ registry.registerPath({
     },
     500: {
       description: "An unexpected error occurred.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/metrics",
+  tags: ["Observability"],
+  summary: "Read Prometheus metrics",
+  description:
+    "Requires the static METRICS_TOKEN bearer token. Returns HTTP, dependency, and background queue metrics.",
+  security: [{ metricsBearerAuth: [] }],
+  responses: {
+    200: {
+      description: "Prometheus text exposition.",
+      content: {
+        "text/plain": { schema: z.string() },
+      },
+    },
+    401: {
+      description: "The metrics token is missing or invalid.",
+      content: problemContent,
+    },
+    404: {
+      description: "Metrics are disabled because METRICS_TOKEN is not configured.",
       content: problemContent,
     },
   },

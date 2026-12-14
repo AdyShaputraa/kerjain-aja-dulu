@@ -3,9 +3,13 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 
+import { env } from "./env.js";
+import { domainEvents } from "./lib/domain-events.js";
 import { createLogger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { createMetricsMiddleware } from "./middleware/metrics.js";
 import { createRequestLogger } from "./middleware/request-logger.js";
+import { createResponseCache } from "./middleware/response-cache.js";
 import { startActivityConsumer } from "./modules/activities/activity.consumer.js";
 import { createActivityRouter } from "./modules/activities/activity.routes.js";
 import { createAttachmentRouter } from "./modules/attachments/attachment.routes.js";
@@ -25,6 +29,7 @@ import { createLabelRouter } from "./modules/labels/label.routes.js";
 import { createListRouter } from "./modules/lists/list.routes.js";
 import { createMembershipRouter } from "./modules/memberships/membership.routes.js";
 import { createNotificationRouter } from "./modules/notifications/notification.routes.js";
+import { createObservabilityRouter } from "./modules/observability/observability.routes.js";
 import { createOrganizationRouter } from "./modules/organizations/organization.routes.js";
 import { createPrivacyRouter } from "./modules/privacy/privacy.routes.js";
 import { createProjectAccessRouter } from "./modules/project-access/project-access.routes.js";
@@ -56,6 +61,9 @@ export interface CreateAppOptions {
   oauthClients?: OAuthClients;
   rateLimiters?: AuthRateLimiters | false;
   sso?: SsoGate;
+  metricsToken?: string | undefined;
+  metricsChecks?: ReadinessChecks | undefined;
+  responseCacheTtlSeconds?: number;
   trustProxyHops?: number;
 }
 
@@ -78,6 +86,13 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }),
   );
   app.use(createRequestLogger(logger));
+  app.use(createMetricsMiddleware());
+  app.use(
+    createResponseCache({
+      ttlSeconds: options.responseCacheTtlSeconds ?? env.READ_CACHE_SECONDS ?? 0,
+      events: domainEvents,
+    }),
+  );
   app.use(cookieParser());
 
   if (options.corsOrigins && options.corsOrigins.length > 0) {
@@ -106,6 +121,13 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use(createHealthRouter(options.readinessChecks));
   app.use("/api/v1", docsRouter);
   app.use("/api/v1", systemRouter);
+  app.use(
+    "/api/v1",
+    createObservabilityRouter({
+      token: options.metricsToken ?? env.METRICS_TOKEN,
+      checks: options.metricsChecks ?? options.readinessChecks,
+    }),
+  );
   app.use(
     "/api/v1/auth",
     createAuthRouter({

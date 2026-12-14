@@ -98,6 +98,14 @@ export const boundariesConfig = {
             },
           },
           {
+            from: {
+              element: { type: "api-module", captured: { module: "observability" } },
+            },
+            allow: {
+              to: { element: { type: "api-module", captured: { module: "health" } } },
+            },
+          },
+          {
             from: { element: { type: "api-lib" } },
             allow: { to: { element: { type: "api-lib" } } },
           },

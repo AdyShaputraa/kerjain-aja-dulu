@@ -1,0 +1,175 @@
+{
+  "issueAlerts": [
+    {
+      "name": "KAD API high error volume",
+      "actionMatch": "any",
+      "filterMatch": "all",
+      "conditions": [
+        {
+          "id": "sentry.rules.conditions.event_frequency.EventFrequencyCondition",
+          "value": 100,
+          "interval": "5m"
+        }
+      ],
+      "filters": [
+        {
+          "id": "sentry.rules.filters.level.LevelFilter",
+          "comparison": "gte",
+          "level": "40"
+        }
+      ],
+      "actions": [
+        {
+          "id": "sentry.mail.actions.NotifyEmailAction",
+          "targetType": "IssueOwners",
+          "targetIdentifier": ""
+        }
+      ],
+      "frequency": 30
+    },
+    {
+      "name": "KAD background job failures",
+      "actionMatch": "any",
+      "filterMatch": "all",
+      "conditions": [
+        {
+          "id": "sentry.rules.conditions.event_frequency.EventFrequencyCondition",
+          "value": 5,
+          "interval": "10m"
+        }
+      ],
+      "filters": [
+        {
+          "id": "sentry.rules.filters.tagged_event.TaggedEventFilter",
+          "key": "queue",
+          "match": "is_set"
+        }
+      ],
+      "actions": [
+        {
+          "id": "sentry.mail.actions.NotifyEmailAction",
+          "targetType": "IssueOwners",
+          "targetIdentifier": ""
+        }
+      ],
+      "frequency": 30
+    },
+    {
+      "name": "KAD new error issue",
+      "actionMatch": "any",
+      "filterMatch": "all",
+      "conditions": [
+        {
+          "id": "sentry.rules.conditions.first_seen_event.FirstSeenEventCondition"
+        }
+      ],
+      "filters": [],
+      "actions": [
+        {
+          "id": "sentry.mail.actions.NotifyEmailAction",
+          "targetType": "IssueOwners",
+          "targetIdentifier": ""
+        }
+      ],
+      "frequency": 30
+    }
+  ],
+  "metricAlerts": [
+    {
+      "name": "KAD API error rate above 5%",
+      "dataset": "transactions",
+      "query": "transaction.op:http.server",
+      "aggregate": "failure_rate()",
+      "timeWindow": "5m",
+      "thresholdType": 0,
+      "resolveThreshold": 2,
+      "environment": "production",
+      "owner": "__TEAM__",
+      "triggers": [
+        {
+          "label": "critical",
+          "alertThreshold": 5,
+          "actions": [
+            {
+              "type": "email",
+              "targetType": "team",
+              "targetIdentifier": "__TEAM_SLUG__"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "KAD API p95 latency above 500ms",
+      "dataset": "transactions",
+      "query": "transaction.op:http.server",
+      "aggregate": "p95(transaction.duration)",
+      "timeWindow": "5m",
+      "thresholdType": 0,
+      "resolveThreshold": 300,
+      "environment": "production",
+      "owner": "__TEAM__",
+      "triggers": [
+        {
+          "label": "critical",
+          "alertThreshold": 500,
+          "actions": [
+            {
+              "type": "email",
+              "targetType": "team",
+              "targetIdentifier": "__TEAM_SLUG__"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "KAD job failures above 5 in 10m",
+      "dataset": "events",
+      "query": "event.type:error",
+      "aggregate": "count()",
+      "timeWindow": "10m",
+      "thresholdType": 0,
+      "resolveThreshold": 0,
+      "environment": "production",
+      "owner": "__TEAM__",
+      "triggers": [
+        {
+          "label": "critical",
+          "alertThreshold": 5,
+          "actions": [
+            {
+              "type": "email",
+              "targetType": "team",
+              "targetIdentifier": "__TEAM_SLUG__"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "KAD release error regression",
+      "dataset": "events",
+      "query": "event.type:error release:latest",
+      "aggregate": "count()",
+      "timeWindow": "5m",
+      "thresholdType": 0,
+      "resolveThreshold": 10,
+      "environment": "production",
+      "owner": "__TEAM__",
+      "triggers": [
+        {
+          "label": "critical",
+          "alertThreshold": 50,
+          "actions": [
+            {
+              "type": "email",
+              "targetType": "team",
+              "targetIdentifier": "__TEAM_SLUG__"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

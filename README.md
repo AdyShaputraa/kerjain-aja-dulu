@@ -12,6 +12,10 @@ Open-source project and task management for internal teams: Trello-like simplici
 - [Review keamanan ASVS Level 2](docs/security/asvs-level-2-review.md): temuan, perbaikan, dan risiko yang diterima.
 - [Pemulihan 2FA dan lockout](docs/security/two-factor-recovery.md): enrollment, recovery code, dan batas percobaan.
 - [Administrasi SSO](docs/sso-administrator-guide.md): setup OIDC/SAML, pemetaan peran, enforcement, dan break-glass.
+- [Observability](docs/observability/README.md): metrik Prometheus, dashboard Grafana, Sentry alert, dan escalation.
+- [Operasi dan runbook](docs/operations/README.md): insiden, database/Redis/queue, rollback, backup, dan checklist produksi.
+- [Load test](load-test/README.md): skenario k6 400–1.000 pengguna dan baseline.
+- [Hardening produksi](docs/security/production-hardening.md): audit konfigurasi, perbaikan, dan pengecualian.
 - [Penanganan data pribadi](docs/privacy/data-handling.md): ekspor data, penghapusan akun, dan retensi.
 
 ## Quickstart
@@ -115,6 +119,7 @@ Catatan:
 - API memvalidasi environment saat startup dan gagal cepat dengan daftar variabel yang bermasalah.
 - Ganti nilai placeholder, terutama `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, serta kredensial S3 dan SMTP.
 - `SSO_ENCRYPTION_KEY` opsional untuk mengenkripsi client secret SSO; bila kosong, API memakai `TWO_FACTOR_ENCRYPTION_KEY` atau turunan `JWT_REFRESH_SECRET`.
+- `METRICS_TOKEN` mengaktifkan `GET /api/v1/metrics` (Prometheus). `READ_CACHE_SECONDS` mengaktifkan cache hot-read; `DATABASE_CONNECTION_LIMIT` mengatur pool Prisma per instance.
 - Seed membaca `SEED_*` dari `apps/api/.env`; nilai default hanya untuk lokal.
 
 ## Local Infrastructure
@@ -200,6 +205,7 @@ Endpoint yang tersedia:
 | GET    | `/api/v1/organizations/current/sso`             | Baca konfigurasi SSO tanpa secret (owner).             |
 | PUT    | `/api/v1/organizations/current/sso`             | Simpan konfigurasi OIDC/SAML (owner).                  |
 | POST   | `/api/v1/organizations/current/sso/test`        | Uji discovery/JWKS atau metadata/sertifikat (owner).   |
+| GET    | `/api/v1/metrics`                               | Metrik Prometheus (Bearer `METRICS_TOKEN`).            |
 | GET    | `/api/v1/auth/me`                               | Profil user dan membership aktif dari access token.    |
 | GET    | `/api/v1/organizations/current`                 | Baca settings organisasi aktif.                        |
 | PATCH  | `/api/v1/organizations/current`                 | Ubah nama, slug, domain, dan default role (owner).     |
@@ -495,7 +501,31 @@ Test web mencakup login, validasi dan submit ganda, kekuatan password, registras
 pnpm --filter @kad/web test
 ```
 
-### Rate Limit, CSRF, dan Security Headers
+### Production Readiness
+
+Fitur observability dan operasi produksi:
+
+- **Metrik**: `GET /api/v1/metrics` mengembalikan request rate, error class, histogram latency, queue depth/failures, dan status database/Redis. Endpoint hanya aktif bila `METRICS_TOKEN` diisi dan wajib Bearer token.
+- **Dashboard**: `docker compose -f docker-compose.observability.yml up -d` menjalankan Prometheus (9090) dan Grafana (3001) dengan dashboard provisioning dan token file.
+- **Sentry**: plan alert ada di `docs/observability/sentry-alerts.json`; terapkan idempoten dengan `pnpm --filter @kad/api obs:sentry-alerts` (butuh `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_TEAM`).
+- **Backup**: `scripts/backup/backup.sh` membuat dump terenkripsi + manifest + checksum, dan `restore.sh` memverifikasi row count/checksum ke database scratch. Drill dan RPO/RTO ada di `docs/operations/backup-restore.md`.
+- **Load test**: `load-test/k6/read.js` (400 VU browse + board 500 card), `write.js`, dan `websocket.js` (100 koneksi). Baseline dan hasil tuning ada di `load-test/README.md`.
+- **Performance**: partial index migrasi `20261214140000_performance_indexes`, pool Prisma `DATABASE_CONNECTION_LIMIT`, cache hot-read `READ_CACHE_SECONDS`, dan response cache dengan invalidasi mutation. Detail di `docs/operations/performance-tuning.md`.
+- **Hardening**: startup production menolak HTTP/localhost/placeholder secret/MinIO default/metrics token lemah. Checklist go-live ada di `docs/operations/production-checklist.md` dan temuan audit di `docs/security/production-hardening.md`.
+- **Runbook**: API, database, Redis, queue, SMTP/S3, deploy rollback, insiden, dan postmortem ada di `docs/operations/`.
+
+Verifikasi cepat:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm audit --audit-level high
+pnpm --filter @kad/api exec vitest run tests/observability.test.ts tests/response-cache.test.ts tests/performance.integration.test.ts
+```
+
+## Rate Limit, CSRF, dan Security Headers
 
 Rate limit memakai Redis dengan fixed window dan dihitung per IP serta per email (email di-hash sebelum dijadikan key):
 

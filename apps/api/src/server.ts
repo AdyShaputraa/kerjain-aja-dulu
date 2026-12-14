@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { env } from "./env.js";
 import { createLogger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
+import { assessProductionReadiness } from "./lib/production-readiness.js";
 import { initSentry } from "./lib/sentry.js";
 import { createAutomationServer } from "./modules/automation/automation.server.js";
 import { createNotificationServer } from "./modules/notifications/notification.server.js";
@@ -22,11 +23,28 @@ export async function startServer(): Promise<Server> {
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
 
+  if (env.NODE_ENV === "production") {
+    const assessment = assessProductionReadiness(env);
+
+    for (const warning of assessment.warnings) {
+      logger.warn({ check: warning.key }, warning.message);
+    }
+
+    if (!assessment.ready) {
+      throw new Error(
+        `Production configuration is not ready:\n${assessment.errors
+          .map((issue) => `- ${issue.key}: ${issue.message}`)
+          .join("\n")}`,
+      );
+    }
+  }
+
   initSentry(
     {
       dsn: env.SENTRY_DSN,
       environment: env.NODE_ENV,
       release: env.SENTRY_RELEASE,
+      tracesSampleRate: env.SENTRY_TRACES_SAMPLE_RATE,
     },
     logger,
   );

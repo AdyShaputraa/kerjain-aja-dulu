@@ -82,6 +82,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Backup and restore drill
+        run: RUN_BACKUP_TEST=1 pnpm --filter @kad/api exec vitest run tests/backup-restore.integration.test.ts
+
       - name: Build
         run: pnpm build
 

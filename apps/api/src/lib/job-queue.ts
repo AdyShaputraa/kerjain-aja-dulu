@@ -1,6 +1,9 @@
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 
+import { recordQueueFailure, registerQueueMetrics } from "./metrics.js";
+import { captureException } from "./sentry.js";
+
 import type { Logger } from "pino";
 
 export interface JobQueueOptions<T> {
@@ -61,6 +64,12 @@ export function createJobQueue<T>(options: JobQueueOptions<T>): JobQueue<T> {
       : null;
 
   worker?.on("failed", (job, error) => {
+    recordQueueFailure(options.name);
+    captureException(error, undefined, {
+      queue: options.name,
+      ...(job?.id ? { jobId: job.id } : {}),
+    });
+
     logger?.error(
       {
         event: "job_queue.failed",
@@ -78,6 +87,8 @@ export function createJobQueue<T>(options: JobQueueOptions<T>): JobQueue<T> {
       "Background worker error",
     );
   });
+
+  registerQueueMetrics(options.name, queue);
 
   return {
     async enqueue(data, enqueueOptions = {}) {

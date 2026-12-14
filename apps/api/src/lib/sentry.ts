@@ -8,6 +8,7 @@ export interface SentryOptions {
   dsn?: string | undefined;
   environment: string;
   release?: string | undefined;
+  tracesSampleRate?: number | undefined;
 }
 
 let enabled = false;
@@ -33,7 +34,7 @@ export function initSentry(options: SentryOptions, logger: Logger): boolean {
     beforeSend(event) {
       return scrubSentryEvent(event);
     },
-    tracesSampleRate: 0,
+    tracesSampleRate: options.tracesSampleRate ?? 0,
   });
 
   enabled = true;
@@ -41,12 +42,21 @@ export function initSentry(options: SentryOptions, logger: Logger): boolean {
   return true;
 }
 
-export function captureException(error: unknown, requestId?: string): void {
+export function captureException(
+  error: unknown,
+  requestId?: string,
+  tags?: Record<string, string>,
+): void {
   if (!enabled) {
     return;
   }
 
-  Sentry.captureException(error, requestId ? { tags: { requestId } } : undefined);
+  const context = {
+    ...(requestId ? { tags: { requestId } } : {}),
+    ...(tags ? { tags: { ...(requestId ? { requestId } : {}), ...tags } } : {}),
+  };
+
+  Sentry.captureException(error, Object.keys(context).length > 0 ? context : undefined);
 }
 
 export function resetSentryForTests(): void {
