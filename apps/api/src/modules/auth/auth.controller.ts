@@ -165,7 +165,10 @@ export function createAuthController(
 
     async login(request: Request, response: Response): Promise<void> {
       const input = loginRequestSchema.parse(request.body);
-      const result = await service.login(input);
+      const result = await service.login(input, {
+        ip: request.ip ?? null,
+        userAgent: request.headers["user-agent"] ?? null,
+      });
 
       if ("twoFactorRequired" in result) {
         response.status(202).json(result);

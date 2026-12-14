@@ -191,6 +191,18 @@ import {
   updateSprintRequestSchema,
 } from "../../lib/contracts/sprints.js";
 import {
+  ssoAttributeMappingSchema,
+  ssoConfigResponseSchema,
+  ssoConfigSchema,
+  ssoPublicStatusResponseSchema,
+  ssoPublicStatusSchema,
+  ssoRoleMappingSchema,
+  ssoRoleRuleSchema,
+  ssoTestCheckSchema,
+  ssoTestResponseSchema,
+  updateSsoConfigRequestSchema,
+} from "../../lib/contracts/sso.js";
+import {
   createSubtaskRequestSchema,
   updateSubtaskRequestSchema,
 } from "../../lib/contracts/subtasks.js";
@@ -310,6 +322,22 @@ const acceptInvitationRequest = registry.register(
 const acceptInvitationResponse = registry.register(
   "AcceptInvitationResponse",
   acceptInvitationResponseSchema,
+);
+registry.register("SsoAttributeMapping", ssoAttributeMappingSchema);
+registry.register("SsoRoleRule", ssoRoleRuleSchema);
+registry.register("SsoRoleMapping", ssoRoleMappingSchema);
+registry.register("SsoConfig", ssoConfigSchema);
+const ssoConfigResponse = registry.register("SsoConfigResponse", ssoConfigResponseSchema);
+const updateSsoConfigRequest = registry.register(
+  "UpdateSsoConfigRequest",
+  updateSsoConfigRequestSchema,
+);
+registry.register("SsoTestCheck", ssoTestCheckSchema);
+const ssoTestResponse = registry.register("SsoTestResponse", ssoTestResponseSchema);
+registry.register("SsoPublicStatus", ssoPublicStatusSchema);
+const ssoPublicStatusResponse = registry.register(
+  "SsoPublicStatusResponse",
+  ssoPublicStatusResponseSchema,
 );
 registry.register("Project", projectSchema);
 const projectResponse = registry.register("ProjectResponse", projectResponseSchema);
@@ -5568,6 +5596,188 @@ registry.registerPath({
     400: { description: "The retention values failed validation.", content: problemContent },
     401: { description: "Authentication is required.", content: problemContent },
     403: { description: "Only organization owners can change retention.", content: problemContent },
+  },
+});
+
+const ssoOrgParams = z.object({ orgSlug: z.string().min(1).max(50) });
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/organizations/current/sso",
+  tags: ["Single sign-on"],
+  summary: "Read the organization SSO configuration",
+  description: "Only organization owners can read the SSO configuration. Secrets are redacted.",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "The SSO configuration without the stored client secret.",
+      content: { "application/json": { schema: ssoConfigResponse } },
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: {
+      description: "Only organization owners can read SSO settings.",
+      content: problemContent,
+    },
+    404: { description: "SSO is not configured for the organization.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/v1/organizations/current/sso",
+  tags: ["Single sign-on"],
+  summary: "Create or update the organization SSO configuration",
+  description:
+    "Owners can configure OIDC or SAML. Changing the configuration resets the last connection test; enforcement requires a successful test and explicit confirmation.",
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: { content: { "application/json": { schema: updateSsoConfigRequest } } },
+  },
+  responses: {
+    200: {
+      description: "The SSO configuration was saved.",
+      content: { "application/json": { schema: ssoConfigResponse } },
+    },
+    400: {
+      description: "The configuration is invalid or enforcement is not ready.",
+      content: problemContent,
+    },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: {
+      description: "Only organization owners can change SSO settings.",
+      content: problemContent,
+    },
+    409: {
+      description: "The secret cannot be decrypted or enforcement must be disabled first.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/organizations/current/sso/test",
+  tags: ["Single sign-on"],
+  summary: "Test the SSO connection",
+  description:
+    "Checks the OIDC discovery document and JWKS, or the SAML metadata and signing certificate. The result is stored and gates enforcement.",
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: "The connection test result.",
+      content: { "application/json": { schema: ssoTestResponse } },
+    },
+    400: { description: "The configuration is incomplete.", content: problemContent },
+    401: { description: "Authentication is required.", content: problemContent },
+    403: { description: "Only organization owners can test SSO.", content: problemContent },
+    404: { description: "SSO is not configured for the organization.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/sso/{orgSlug}",
+  tags: ["Single sign-on"],
+  summary: "Read the public SSO status for an organization",
+  request: { params: ssoOrgParams },
+  responses: {
+    200: {
+      description: "The configured provider and enforcement state.",
+      content: { "application/json": { schema: ssoPublicStatusResponse } },
+    },
+    404: { description: "SSO is not enabled for the organization.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/sso/oidc/{orgSlug}/start",
+  tags: ["Single sign-on"],
+  summary: "Start an OIDC login",
+  description:
+    "Sets an HttpOnly flow cookie with state, nonce, and PKCE verifier, then redirects to the identity provider.",
+  request: { params: ssoOrgParams },
+  responses: {
+    302: { description: "Redirect to the identity provider authorization endpoint." },
+    404: { description: "OIDC is not enabled for the organization.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/sso/oidc/{orgSlug}/callback",
+  tags: ["Single sign-on"],
+  summary: "Complete an OIDC login",
+  description:
+    "Validates state and nonce, verifies the identity token signature, issuer, audience, and expiry, then provisions the user and redirects to the web app.",
+  request: { params: ssoOrgParams },
+  responses: {
+    302: { description: "Redirect to the web app with a session cookie." },
+    400: { description: "The state or callback is invalid.", content: problemContent },
+    401: { description: "The identity token or email is invalid.", content: problemContent },
+    403: {
+      description: "The identity is not allowed to join the organization.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/sso/saml/{orgSlug}/start",
+  tags: ["Single sign-on"],
+  summary: "Start a SAML login",
+  description: "Creates a signed-state AuthnRequest and redirects to the IdP SSO endpoint.",
+  request: { params: ssoOrgParams },
+  responses: {
+    302: { description: "Redirect to the identity provider SSO endpoint." },
+    400: { description: "The SAML configuration is incomplete.", content: problemContent },
+    404: { description: "SAML is not enabled for the organization.", content: problemContent },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/sso/saml/{orgSlug}/acs",
+  tags: ["Single sign-on"],
+  summary: "Consume a SAML assertion",
+  description:
+    "Validates the assertion signature, audience, recipient, expiry, and replay cache, then provisions the user and redirects to the web app.",
+  request: {
+    params: ssoOrgParams,
+    body: {
+      content: {
+        "application/x-www-form-urlencoded": {
+          schema: z.object({ SAMLResponse: z.string(), RelayState: z.string().optional() }),
+        },
+      },
+    },
+  },
+  responses: {
+    302: { description: "Redirect to the web app with a session cookie." },
+    400: { description: "The SAML response or login state is invalid.", content: problemContent },
+    401: { description: "The assertion could not be verified.", content: problemContent },
+    403: {
+      description: "The identity is not allowed to join the organization.",
+      content: problemContent,
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/sso/saml/{orgSlug}/metadata",
+  tags: ["Single sign-on"],
+  summary: "Read the service provider metadata",
+  description: "Returns the SAML metadata XML used to register this application with the IdP.",
+  request: { params: ssoOrgParams },
+  responses: {
+    200: {
+      description: "SAML service provider metadata.",
+      content: { "application/samlmetadata+xml": { schema: z.string() } },
+    },
+    400: { description: "The SAML configuration is incomplete.", content: problemContent },
+    404: { description: "SAML is not configured for the organization.", content: problemContent },
   },
 });
 

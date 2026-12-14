@@ -53,6 +53,7 @@ export interface AuthServiceDeps {
   accessTokens: AccessTokenService;
   oauthClients?: OAuthClients;
   twoFactor?: TwoFactorGate;
+  sso?: SsoGate;
   refreshTokenTtlMs?: number;
   now?: () => Date;
   generateToken?: () => string;
@@ -98,6 +99,29 @@ export interface TwoFactorGate {
   createChallenge(userId: string): Promise<{ challengeToken: string; expiresAt: Date }>;
 }
 
+export interface SsoEnforcedMembershipView {
+  organizationId: string;
+  organizationName: string;
+  organizationSlug: string;
+  role: string;
+}
+
+export interface SsoPasswordDecisionView {
+  action: "allow" | "break_glass";
+  membership?: SsoEnforcedMembershipView;
+}
+
+export interface SsoGate {
+  evaluatePasswordLogin(userId: string): Promise<SsoPasswordDecisionView>;
+  assertOAuthAllowed(userId: string): Promise<void>;
+  recordBreakGlass(input: {
+    userId: string;
+    membership: SsoEnforcedMembershipView;
+    ip?: string | null;
+    userAgent?: string | null;
+  }): Promise<void>;
+}
+
 export interface MeUser extends LoginUser {
   emailVerifiedAt: Date | null;
 }
@@ -138,11 +162,17 @@ export interface OAuthCallbackResult {
   linked: boolean;
 }
 
+export interface LoginRequestMeta {
+  ip?: string | null;
+  userAgent?: string | null;
+}
+
 export interface AuthService {
   register(input: RegisterRequest): Promise<RegisterResult>;
   verifyEmail(input: VerifyEmailRequest): Promise<VerifyEmailResult>;
   resendVerification(input: ResendVerificationRequest): Promise<ResendVerificationResult>;
-  login(input: LoginRequest): Promise<LoginResult>;
+  login(input: LoginRequest, meta?: LoginRequestMeta): Promise<LoginResult>;
+  issueSessionForUser(userId: string): Promise<AuthenticatedLoginResult>;
   completeTwoFactorLogin(userId: string): Promise<AuthenticatedLoginResult>;
   me(accessToken: string): Promise<MeResult>;
   refresh(refreshToken: string | undefined): Promise<RefreshResult>;
@@ -209,6 +239,56 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     });
 
     return { accessToken, refreshToken, expiresIn: accessTokens.ttlSeconds };
+  }
+
+  async function issueSessionForVerifiedUser(
+    userId: string,
+    method: "2fa" | "sso",
+  ): Promise<AuthenticatedLoginResult> {
+    const record = await repository.findMe(userId);
+
+    if (!record || record.user.deletedAt !== null || record.user.emailVerifiedAt === null) {
+      throw unauthenticatedError();
+    }
+
+    const session = await issueSession(record.user.id);
+
+    logger.info({ event: "auth.login.succeeded", userId: record.user.id, method }, "Auth event");
+
+    return {
+      ...session,
+      user: {
+        id: record.user.id,
+        email: record.user.email,
+        name: record.user.name,
+        locale: record.user.locale,
+        timezone: record.user.timezone,
+      },
+    };
+  }
+
+  async function recordBreakGlass(
+    userId: string,
+    membership: SsoEnforcedMembershipView,
+    meta?: LoginRequestMeta,
+  ): Promise<void> {
+    try {
+      await deps.sso?.recordBreakGlass({
+        userId,
+        membership,
+        ip: meta?.ip ?? null,
+        userAgent: meta?.userAgent ?? null,
+      });
+    } catch (error) {
+      logger.warn(
+        {
+          event: "auth.sso.break_glass_audit_failed",
+          userId,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        },
+        "Break-glass audit could not be written",
+      );
+    }
   }
 
   async function sendVerificationEmail(input: {
@@ -375,7 +455,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       return { status: "sent" };
     },
 
-    async login(input: LoginRequest): Promise<LoginResult> {
+    async login(input: LoginRequest, meta?: LoginRequestMeta): Promise<LoginResult> {
       const email = normalizeEmail(input.email);
       const user = await repository.findUserCredentialsByEmail(email);
       const passwordHash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
@@ -414,16 +494,38 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         });
       }
 
-      if (deps.twoFactor && (await deps.twoFactor.isEnabled(user.id))) {
+      const ssoDecision = deps.sso
+        ? await deps.sso.evaluatePasswordLogin(user.id)
+        : ({ action: "allow" } as const);
+      const twoFactorEnabled = deps.twoFactor ? await deps.twoFactor.isEnabled(user.id) : false;
+
+      if (ssoDecision.action === "break_glass" && !twoFactorEnabled) {
+        throw new AppError(
+          403,
+          "Forbidden",
+          "Enable two-factor authentication before using break-glass access.",
+          { code: "SSO_BREAK_GLASS_2FA_REQUIRED" },
+        );
+      }
+
+      if (twoFactorEnabled && deps.twoFactor) {
         const challenge = await deps.twoFactor.createChallenge(user.id);
 
         logger.info({ event: "auth.login.two_factor_required", userId: user.id }, "Auth event");
+
+        if (ssoDecision.action === "break_glass" && ssoDecision.membership) {
+          await recordBreakGlass(user.id, ssoDecision.membership, meta);
+        }
 
         return {
           twoFactorRequired: true,
           challengeToken: challenge.challengeToken,
           expiresAt: challenge.expiresAt.toISOString(),
         };
+      }
+
+      if (ssoDecision.action === "break_glass" && ssoDecision.membership) {
+        await recordBreakGlass(user.id, ssoDecision.membership, meta);
       }
 
       const session = await issueSession(user.id);
@@ -442,30 +544,12 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       };
     },
 
+    async issueSessionForUser(userId: string): Promise<AuthenticatedLoginResult> {
+      return issueSessionForVerifiedUser(userId, "sso");
+    },
+
     async completeTwoFactorLogin(userId) {
-      const record = await repository.findMe(userId);
-
-      if (!record || record.user.deletedAt !== null || record.user.emailVerifiedAt === null) {
-        throw unauthenticatedError();
-      }
-
-      const session = await issueSession(record.user.id);
-
-      logger.info(
-        { event: "auth.login.succeeded", userId: record.user.id, method: "2fa" },
-        "Auth event",
-      );
-
-      return {
-        ...session,
-        user: {
-          id: record.user.id,
-          email: record.user.email,
-          name: record.user.name,
-          locale: record.user.locale,
-          timezone: record.user.timezone,
-        },
-      };
+      return issueSessionForVerifiedUser(userId, "2fa");
     },
 
     async me(accessToken: string): Promise<MeResult> {
@@ -730,6 +814,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         }
 
         await ensureAccess(user.id);
+        await deps.sso?.assertOAuthAllowed(user.id);
 
         const session = await issueSession(user.id);
 
@@ -746,6 +831,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         }
 
         await ensureAccess(existing.id);
+        await deps.sso?.assertOAuthAllowed(existing.id);
 
         if (existing.emailVerifiedAt === null) {
           await repository.markUserEmailVerified(existing.id, verifiedAt);
@@ -790,6 +876,8 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
 
         throw error;
       }
+
+      await deps.sso?.assertOAuthAllowed(user.id);
 
       const session = await issueSession(user.id);
 

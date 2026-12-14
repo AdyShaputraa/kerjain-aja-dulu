@@ -35,6 +35,8 @@ export const RBAC_ACTIONS = [
   "custom_field:read",
   "custom_field:write",
   "custom_field:manage",
+  "sso:read",
+  "sso:manage",
 ] as const;
 
 export type RbacAction = (typeof RBAC_ACTIONS)[number];
@@ -68,7 +70,7 @@ const ADMIN_ACTIONS: readonly RbacAction[] = [
   "custom_field:manage",
 ];
 
-const OWNER_ACTIONS: readonly RbacAction[] = ["organization:update"];
+const OWNER_ACTIONS: readonly RbacAction[] = ["organization:update", "sso:read", "sso:manage"];
 
 const PERMISSION_MATRIX: Record<OrganizationRole, ReadonlySet<RbacAction>> = {
   viewer: new Set([...READ_ACTIONS]),

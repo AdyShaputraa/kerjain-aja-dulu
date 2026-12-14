@@ -12,10 +12,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }) {
   const params = await searchParams;
   const nextPath = Array.isArray(params.next) ? params.next[0] : params.next;
+  const errorCode = Array.isArray(params.error) ? params.error[0] : params.error;
 
-  return <LoginForm nextPath={nextPath ?? null} />;
+  return <LoginForm nextPath={nextPath ?? null} errorCode={errorCode ?? null} />;
 }
