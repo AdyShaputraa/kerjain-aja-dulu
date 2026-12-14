@@ -141,7 +141,7 @@ export function createSsoAuthController(
       }
 
       if (code.length === 0) {
-        redirectToLogin(response, "INVALID_SSO_CALLBACK");
+        redirectToLogin(response, "SSO_LOGIN_FAILED");
 
         return;
       }
