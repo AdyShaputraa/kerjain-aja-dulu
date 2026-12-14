@@ -11,6 +11,7 @@ Open-source project and task management for internal teams: Trello-like simplici
 - [Architecture Decision Records](docs/adr/README.md): keputusan monorepo, modular monolith, fractional indexing, auth, realtime, dan database.
 - [Review keamanan ASVS Level 2](docs/security/asvs-level-2-review.md): temuan, perbaikan, dan risiko yang diterima.
 - [Pemulihan 2FA dan lockout](docs/security/two-factor-recovery.md): enrollment, recovery code, dan batas percobaan.
+- [Administrasi SSO](docs/sso-administrator-guide.md): setup OIDC/SAML, pemetaan peran, enforcement, dan break-glass.
 - [Penanganan data pribadi](docs/privacy/data-handling.md): ekspor data, penghapusan akun, dan retensi.
 
 ## Quickstart
@@ -113,6 +114,7 @@ Catatan:
 - Jangan commit file `.env`.
 - API memvalidasi environment saat startup dan gagal cepat dengan daftar variabel yang bermasalah.
 - Ganti nilai placeholder, terutama `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, serta kredensial S3 dan SMTP.
+- `SSO_ENCRYPTION_KEY` opsional untuk mengenkripsi client secret SSO; bila kosong, API memakai `TWO_FACTOR_ENCRYPTION_KEY` atau turunan `JWT_REFRESH_SECRET`.
 - Seed membaca `SEED_*` dari `apps/api/.env`; nilai default hanya untuk lokal.
 
 ## Local Infrastructure
@@ -189,6 +191,15 @@ Endpoint yang tersedia:
 | POST   | `/api/v1/auth/logout`                           | Cabut refresh token family dan bersihkan cookie.       |
 | GET    | `/api/v1/auth/oauth/:provider`                  | Mulai login Google/GitHub dengan state dan PKCE.       |
 | GET    | `/api/v1/auth/oauth/:provider/callback`         | Proses callback, tautkan akun, dan set cookie.         |
+| GET    | `/api/v1/auth/sso/:orgSlug`                     | Status SSO publik untuk halaman login.                 |
+| GET    | `/api/v1/auth/sso/oidc/:orgSlug/start`          | Mulai login OIDC dengan state, nonce, dan PKCE.        |
+| GET    | `/api/v1/auth/sso/oidc/:orgSlug/callback`       | Verifikasi id_token, provisioning JIT, dan set cookie. |
+| GET    | `/api/v1/auth/sso/saml/:orgSlug/start`          | Mulai login SAML dengan AuthnRequest.                  |
+| POST   | `/api/v1/auth/sso/saml/:orgSlug/acs`            | Validasi assertion dan provisioning JIT.               |
+| GET    | `/api/v1/auth/sso/saml/:orgSlug/metadata`       | Metadata service provider untuk IdP.                   |
+| GET    | `/api/v1/organizations/current/sso`             | Baca konfigurasi SSO tanpa secret (owner).             |
+| PUT    | `/api/v1/organizations/current/sso`             | Simpan konfigurasi OIDC/SAML (owner).                  |
+| POST   | `/api/v1/organizations/current/sso/test`        | Uji discovery/JWKS atau metadata/sertifikat (owner).   |
 | GET    | `/api/v1/auth/me`                               | Profil user dan membership aktif dari access token.    |
 | GET    | `/api/v1/organizations/current`                 | Baca settings organisasi aktif.                        |
 | PATCH  | `/api/v1/organizations/current`                 | Ubah nama, slug, domain, dan default role (owner).     |
@@ -409,13 +420,45 @@ Google dan GitHub didukung lewat authorization code flow dengan PKCE (S256) dan 
 - Login sukses menyetel cookie refresh dan mengarahkan ke `${APP_URL}/auth/callback?status=ok`; halaman web memanggil `/api/v1/auth/refresh` untuk mendapatkan access token.
 - Penolakan kebijakan mengarah ke `${APP_URL}/login?error=<code>` dengan kode seperti `domain_not_allowed`, `email_not_verified`, atau `membership_suspended`. State tidak valid mengembalikan 400 tanpa membuat sesi.
 
+### Single Sign-On (OIDC dan SAML)
+
+Setiap organisasi dapat mengonfigurasi satu identity provider aktif (OIDC atau SAML) lewat modul `sso`. Konfigurasi hanya dapat dibaca dan diubah oleh Owner.
+
+**Konfigurasi admin**
+
+- `GET /api/v1/organizations/current/sso` mengembalikan konfigurasi dengan `hasClientSecret`; client secret terenkripsi tidak pernah dikirim ke client.
+- `PUT /api/v1/organizations/current/sso` menyimpan provider, issuer, client ID/secret, metadata URL, SSO URL, sertifikat, attribute mapping, dan role mapping. Setiap perubahan konfigurasi mereset hasil uji koneksi.
+- `POST /api/v1/organizations/current/sso/test` memeriksa discovery dan JWKS OIDC atau metadata dan sertifikat SAML, lalu menyimpan `testStatus`. Enforcement hanya dapat diaktifkan setelah uji berhasil dan `confirmEnforcement` dikirim.
+- Secret dienkripsi AES-256-GCM memakai `SSO_ENCRYPTION_KEY` (fallback ke kunci 2FA atau `JWT_REFRESH_SECRET`). Error, log, dan audit tidak memuat secret atau token.
+
+**Login OIDC**
+
+- `GET /api/v1/auth/sso/oidc/:orgSlug/start` membuat state, nonce, dan PKCE S256, menyimpannya di cookie HttpOnly bertanda HMAC, lalu mengarahkan ke authorization endpoint.
+- Callback memverifikasi signature id_token lewat JWKS, issuer, audience, expiry, dan nonce; email wajib `email_verified`.
+- `GET /api/v1/auth/sso/oidc/:orgSlug/callback` melakukan JIT provisioning: user baru dibuat dengan email terverifikasi, membership dibuat/diaktifkan, dan role dipetakan dari claim grup.
+
+**Login SAML**
+
+- `GET /api/v1/auth/sso/saml/:orgSlug/metadata` menyajikan metadata SP (entity ID dan ACS URL) untuk didaftarkan di IdP.
+- Start membuat AuthnRequest HTTP-Redirect; ACS menerima `SAMLResponse` dan memvalidasi signature assertion, issuer, audience, recipient, expiry, `InResponseTo`, serta replay assertion ID.
+- Sertifikat dapat diisi langsung (mendukung beberapa PEM untuk rotasi) atau diambil dari metadata URL.
+
+**Pemetaan peran dan enforcement**
+
+- `attributeMapping` menentukan claim email/nama; `roleMapping.claim` menentukan claim grup, lalu setiap rule memetakan nilai grup ke `owner`, `admin`, `member`, atau `viewer`.
+- `roleMapping.defaultRole` (admin/member/viewer) dipakai bila tidak ada rule yang cocok; jika kosong, API memakai default role organisasi. Owner hanya dapat diberikan lewat rule eksplisit.
+- Saat enforcement aktif, login password dan OAuth diblokir untuk non-owner. Owner dapat memakai break-glass dengan password + 2FA; setiap pemakaian dicatat sebagai audit `sso.break_glass`.
+- Enforcement tidak dapat diaktifkan sebelum konfigurasi diuji. Perubahan konfigurasi saat enforcement aktif harus didahului dengan menonaktifkan enforcement.
+
+Panduan setup per vendor, troubleshooting, dan batasan ada di [docs/sso-administrator-guide.md](docs/sso-administrator-guide.md).
+
 ### Halaman Auth (Web)
 
 Route auth berada di `apps/web/src/app/[locale]/(auth)` dan tersedia dalam ID/EN:
 
 | Route                                 | Isi                                                             |
 | ------------------------------------- | --------------------------------------------------------------- |
-| `/login`                              | Login email/password, tombol Google/GitHub, link reset.         |
+| `/login`                              | Login email/password, tombol SSO, Google/GitHub, link reset.    |
 | `/register`                           | Registrasi, indikator kekuatan password, notice verifikasi.     |
 | `/forgot-password`                    | Permintaan tautan reset dengan respons generik.                 |
 | `/reset-password?token=...`           | Password baru dan konfirmasi.                                   |
@@ -822,13 +865,14 @@ Sentry aktif bila `SENTRY_DSN` diisi. `SENTRY_RELEASE` opsional untuk metadata r
 
 ## Settings dan Polish
 
-Halaman `/settings` memiliki tab Profil, Preferensi, Notifikasi, dan Organisasi.
+Halaman `/settings` memiliki tab Profil, Preferensi, Notifikasi, Organisasi, Keamanan, Privasi, Audit log, dan Single sign-on (khusus owner).
 
 - `GET /api/v1/users/me` mengembalikan nama, email read-only, locale, timezone, dan preferensi theme/locale. Preferensi default dibuat saat pertama dibaca.
 - `PATCH /api/v1/users/me` menyimpan nama, locale (ID/EN), dan timezone IANA tervalidasi. Perubahan locale ikut menyinkronkan preferensi dan digunakan oleh email notifikasi.
 - `PATCH /api/v1/users/me/preferences` menyimpan theme (`light`/`dark`/`system`) dan locale; web menyinkronkan pilihan ke `next-themes` dan `next-intl`.
 - Tab notifikasi memakai API preferensi notifikasi yang sudah ada sehingga setiap tipe event bisa diatur in-app/email.
 - Tab organisasi memakai `GET/PATCH /api/v1/organizations/current`: nama, domain registrasi yang diizinkan, dan role default. Hanya owner yang dapat menyimpan; admin/member/viewer melihat kebijakan secara read-only. Menghapus domain memberi peringatan bila ada undangan aktif di domain tersebut.
+- Tab Single sign-on menyediakan pilihan provider OIDC/SAML, upload metadata XML yang diproses di browser, tabel role mapping, uji koneksi, serta konfirmasi enforcement. Secret hanya dikirim sekali dan tidak pernah ditampilkan kembali.
 - Profil dan preferensi memakai skeleton loading, empty state, error dengan retry, status `aria-live`, dan fokus yang terlihat.
 
 Polish responsif dan aksesibilitas:

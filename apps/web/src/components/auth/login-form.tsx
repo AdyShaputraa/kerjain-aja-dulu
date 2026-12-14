@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { PasswordField } from "@/components/auth/password-field";
+import { SsoLoginButton } from "@/components/auth/sso-login-button";
 import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
 import { useRedirectIfAuthenticated } from "@/components/auth/use-redirect-if-authenticated";
 import { Button } from "@/components/ui/button";
@@ -14,21 +15,24 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/client";
 import { cancelAccountDeletionWithCredentials } from "@/lib/api/privacy";
 import { isTwoFactorRequired } from "@/lib/api/two-factor";
-import { authErrorMessage } from "@/lib/auth/errors";
+import { authErrorMessage, isKnownAuthErrorCode } from "@/lib/auth/errors";
 import { login } from "@/lib/auth/session";
 import { safeNextPath } from "@/lib/navigation";
 
 interface LoginFormProps {
   nextPath?: string | null;
+  errorCode?: string | null;
 }
 
-function LoginForm({ nextPath }: LoginFormProps = {}) {
+function LoginForm({ nextPath, errorCode }: LoginFormProps = {}) {
   const t = useTranslations("Auth");
   const router = useRouter();
   const redirectTo = safeNextPath(nextPath);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    isKnownAuthErrorCode(errorCode) ? t(`errors.${errorCode}`) : null,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [deletionPending, setDeletionPending] = useState(false);
@@ -175,6 +179,8 @@ function LoginForm({ nextPath }: LoginFormProps = {}) {
         </form>
 
         <OAuthButtons />
+
+        <SsoLoginButton />
 
         <p className="text-center text-sm text-muted-foreground">
           {t("login.noAccount")}{" "}

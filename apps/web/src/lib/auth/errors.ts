@@ -16,7 +16,20 @@ const KNOWN_CODES = new Set([
   "UNAUTHENTICATED",
   "OAUTH_NOT_CONFIGURED",
   "INVALID_OAUTH_STATE",
+  "SSO_NOT_CONFIGURED",
+  "SSO_ENFORCEMENT_ACTIVE",
+  "SSO_BREAK_GLASS_2FA_REQUIRED",
+  "SSO_LOGIN_FAILED",
+  "SSO_STATE_INVALID",
+  "SSO_EMAIL_NOT_VERIFIED",
+  "SSO_DOMAIN_NOT_ALLOWED",
+  "SSO_ACCOUNT_DISABLED",
+  "SSO_MEMBERSHIP_SUSPENDED",
 ]);
+
+export function isKnownAuthErrorCode(code: string | null | undefined): code is string {
+  return typeof code === "string" && KNOWN_CODES.has(code);
+}
 
 export function authErrorMessage(error: unknown, t: (key: string) => string): string {
   if (error instanceof ApiError) {

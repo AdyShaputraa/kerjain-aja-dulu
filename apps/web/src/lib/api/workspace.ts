@@ -477,6 +477,7 @@ export type ArchivedFilter = "false" | "true" | "all";
 export const workspaceKeys = {
   all: ["workspace"] as const,
   session: ["workspace", "session"] as const,
+  sso: ["workspace", "sso"] as const,
   projects: (archived: boolean) => ["workspace", "projects", archived] as const,
   project: (projectId: string) => ["workspace", "project", projectId] as const,
   projectAccess: (projectId: string) => ["workspace", "project-access", projectId] as const,

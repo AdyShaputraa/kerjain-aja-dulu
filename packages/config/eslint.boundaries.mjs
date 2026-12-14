@@ -90,6 +90,14 @@ export const boundariesConfig = {
             },
           },
           {
+            from: {
+              element: { type: "api-module", captured: { module: "sso" } },
+            },
+            allow: {
+              to: { element: { type: "api-module", captured: { module: "auth" } } },
+            },
+          },
+          {
             from: { element: { type: "api-lib" } },
             allow: { to: { element: { type: "api-lib" } } },
           },

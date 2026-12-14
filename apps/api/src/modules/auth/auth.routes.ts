@@ -16,7 +16,7 @@ import type { Mailer } from "../../lib/mailer.js";
 import type { AuthController } from "./auth.controller.js";
 import type { OAuthClients } from "./auth.oauth.js";
 import type { AuthRateLimiters } from "./auth.rate-limits.js";
-import type { AuthService } from "./auth.service.js";
+import type { AuthService, SsoGate } from "./auth.service.js";
 import type { RequestHandler, Router as ExpressRouter } from "express";
 import type { Logger } from "pino";
 
@@ -26,6 +26,7 @@ export interface AuthRouterOptions {
   logger?: Logger;
   oauthClients?: OAuthClients;
   rateLimiters?: AuthRateLimiters | false;
+  sso?: SsoGate;
 }
 
 export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter {
@@ -95,6 +96,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}): ExpressRouter
       accessTokens: createAccessTokenService({ secret: env.JWT_ACCESS_SECRET }),
       oauthClients,
       twoFactor,
+      sso: options.sso,
     });
 
     return createAuthController(service, {

@@ -74,7 +74,9 @@ describe("RBAC policy", () => {
   it("matches the authorization matrix for every action and role", () => {
     const expected: Record<string, string[]> = {
       owner: [...RBAC_ACTIONS],
-      admin: RBAC_ACTIONS.filter((action) => action !== "organization:update"),
+      admin: RBAC_ACTIONS.filter(
+        (action) => action !== "organization:update" && !action.startsWith("sso:"),
+      ),
       member: [
         "organization:read",
         "membership:read",

@@ -33,6 +33,8 @@ import { createRealtimeRouter } from "./modules/realtime/realtime.routes.js";
 import { createReportsRouter } from "./modules/reports/reports.routes.js";
 import { createSearchRouter } from "./modules/search/search.routes.js";
 import { createSprintRouter } from "./modules/sprints/sprint.routes.js";
+import { createDefaultSsoEnforcement } from "./modules/sso/sso.factory.js";
+import { createOrganizationSsoRouter, createSsoAuthRouter } from "./modules/sso/sso.routes.js";
 import { createSubtaskRouter } from "./modules/subtasks/subtask.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 import { createTwoFactorRouter } from "./modules/two-factor/two-factor.routes.js";
@@ -42,6 +44,7 @@ import { createViewRouter } from "./modules/views/view.routes.js";
 import type { Mailer } from "./lib/mailer.js";
 import type { OAuthClients } from "./modules/auth/auth.oauth.js";
 import type { AuthRateLimiters } from "./modules/auth/auth.rate-limits.js";
+import type { SsoGate } from "./modules/auth/auth.service.js";
 import type { ReadinessChecks } from "./modules/health/health.service.js";
 import type { Logger } from "pino";
 
@@ -52,6 +55,7 @@ export interface CreateAppOptions {
   mailer?: Mailer;
   oauthClients?: OAuthClients;
   rateLimiters?: AuthRateLimiters | false;
+  sso?: SsoGate;
   trustProxyHops?: number;
 }
 
@@ -109,10 +113,13 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       logger,
       oauthClients: options.oauthClients,
       rateLimiters: options.rateLimiters,
+      sso: options.sso ?? createDefaultSsoEnforcement(logger),
     }),
   );
   app.use("/api/v1/auth", createTwoFactorRouter());
+  app.use("/api/v1/auth", createSsoAuthRouter());
   app.use("/api/v1/organizations", createOrganizationRouter());
+  app.use("/api/v1/organizations", createOrganizationSsoRouter());
   app.use("/api/v1/organizations", createMembershipRouter());
   app.use("/api/v1", createInvitationRouter({ mailer: options.mailer, logger }));
   app.use("/api/v1", createBoardRouter());

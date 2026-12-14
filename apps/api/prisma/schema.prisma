@@ -85,6 +85,16 @@ enum AccountDeletionStatus {
   cancelled
 }
 
+enum SsoProvider {
+  oidc
+  saml
+}
+
+enum SsoTestStatus {
+  success
+  failed
+}
+
 model Organization {
   id                  String         @id @default(uuid()) @db.Uuid
   name                String
@@ -120,6 +130,7 @@ model Organization {
   dataExports       DataExport[]
   accountDeletions  AccountDeletion[]
   retention         OrganizationRetention?
+  ssoConfig         SsoConfig?
 
   @@map("organizations")
 }
@@ -877,4 +888,28 @@ model OrganizationRetention {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("organization_retention")
+}
+
+model SsoConfig {
+  id                    String         @id @default(uuid()) @db.Uuid
+  organizationId        String         @unique @map("organization_id") @db.Uuid
+  provider              SsoProvider    @default(oidc)
+  enabled               Boolean        @default(false)
+  enforced              Boolean        @default(false)
+  issuer                String?
+  clientId              String?        @map("client_id")
+  clientSecretEncrypted String?        @map("client_secret_encrypted")
+  metadataUrl           String?        @map("metadata_url")
+  ssoUrl                String?        @map("sso_url")
+  certificate           String?
+  attributeMapping      Json           @default("{}") @map("attribute_mapping")
+  roleMapping           Json           @default("{}") @map("role_mapping")
+  testedAt              DateTime?      @map("tested_at")
+  testStatus            SsoTestStatus? @map("test_status")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("sso_configs")
 }
