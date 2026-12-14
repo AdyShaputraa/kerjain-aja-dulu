@@ -84,8 +84,22 @@ if [ "${BACKUP_FILE##*.}" = "enc" ]; then
 fi
 
 echo "restore: restoring into $RESTORE_DATABASE_URL"
-"$PG_RESTORE_BIN" --dbname="$RESTORE_DATABASE_URL" --clean --if-exists --no-owner \
-  --no-acl "$WORK_FILE"
+TOC_FILE="$(mktemp "${TMPDIR:-/tmp}/kad-restore-toc.XXXXXX")"
+CLEANUP="$CLEANUP $TOC_FILE"
+trap 'rm -f $CLEANUP' EXIT INT TERM
+
+if "$PG_RESTORE_BIN" -l "$WORK_FILE" >"$TOC_FILE" 2>/dev/null &&
+  grep -q 'transaction_timeout' "$TOC_FILE"; then
+  # pg_dump 17 emits SET transaction_timeout, which PostgreSQL 16 rejects.
+  grep -v 'transaction_timeout' "$TOC_FILE" >"$TOC_FILE.filtered"
+  CLEANUP="$CLEANUP $TOC_FILE.filtered"
+  echo "restore: filtering newer-client preamble settings"
+  "$PG_RESTORE_BIN" --dbname="$RESTORE_DATABASE_URL" --clean --if-exists --no-owner \
+    --no-acl -L "$TOC_FILE.filtered" "$WORK_FILE"
+else
+  "$PG_RESTORE_BIN" --dbname="$RESTORE_DATABASE_URL" --clean --if-exists --no-owner \
+    --no-acl "$WORK_FILE"
+fi
 
 echo "restore: verifying manifest"
 RESTORE_DATABASE_URL="$RESTORE_DATABASE_URL" PSQL="$PSQL_BIN" \

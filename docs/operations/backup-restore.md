@@ -17,9 +17,9 @@ Script ada di `scripts/backup/`:
 
 ## Prasyarat
 
-- PostgreSQL client `pg_dump`, `pg_restore`, dan `psql` versi **sama** dengan server.
-  Script menolak `pg_dump` dengan major version berbeda (misalnya client 17 ke server 16)
-  karena archive dapat berisi parameter yang tidak dikenal server.
+- PostgreSQL client `pg_dump`, `pg_restore`, dan `psql`. Versi major yang sama dengan
+  server direkomendasikan. Script memberi warning bila `pg_dump` berbeda dan
+  `restore.sh` menyaring preamble `transaction_timeout` dari client yang lebih baru.
 - `openssl` bila backup dienkripsi.
 - Direktori backup dengan permission `0700` dan ruang disk minimal 2x ukuran database.
 - Passphrase enkripsi disimpan di secret manager, bukan di environment shell atau repository.
@@ -107,15 +107,15 @@ memeriksa login, daftar project, dan board 500 card.
 
 ## Failure Mode
 
-| Gejala                                     | Arti / tindakan                                                             |
-| ------------------------------------------ | --------------------------------------------------------------------------- |
-| `pg_dump is required`                      | Install PostgreSQL client yang sesuai di host backup.                       |
-| `pg_dump major ... must match`             | Gunakan client major yang sama dengan server (mis. `postgresql-client-16`). |
-| `openssl is required`                      | Install OpenSSL atau nonaktifkan enkripsi (tidak disarankan).               |
-| `checksum mismatch`                        | File backup rusak; ambil salinan lain dari object storage.                  |
-| `is not empty`                             | Target restore bukan database kosong. Buat database baru.                   |
-| `verify: row counts ... do not match`      | Restore tidak lengkap atau backup dari waktu berbeda. Jangan promote.       |
-| `BACKUP_ENCRYPTION_PASSPHRASE is required` | Secret file tidak terbaca. Periksa permission dan path.                     |
+| Gejala                                     | Arti / tindakan                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `pg_dump is required`                      | Install PostgreSQL client yang sesuai di host backup.                                       |
+| `pg_dump major ... differs`                | Warning; matching majors is recommended. Restore strips newer-client `transaction_timeout`. |
+| `openssl is required`                      | Install OpenSSL atau nonaktifkan enkripsi (tidak disarankan).                               |
+| `checksum mismatch`                        | File backup rusak; ambil salinan lain dari object storage.                                  |
+| `is not empty`                             | Target restore bukan database kosong. Buat database baru.                                   |
+| `verify: row counts ... do not match`      | Restore tidak lengkap atau backup dari waktu berbeda. Jangan promote.                       |
+| `BACKUP_ENCRYPTION_PASSPHRASE is required` | Secret file tidak terbaca. Periksa permission dan path.                                     |
 
 ## Catatan Keamanan
 

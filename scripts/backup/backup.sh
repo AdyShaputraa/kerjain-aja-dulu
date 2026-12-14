@@ -27,9 +27,8 @@ SERVER_MAJOR="$((SERVER_VERSION_NUM / 10000))"
 PG_DUMP_MAJOR="$("$PG_DUMP_BIN" --version | awk '{print $3}' | cut -d. -f1)"
 
 if [ "$PG_DUMP_MAJOR" != "$SERVER_MAJOR" ]; then
-  echo "backup: pg_dump major ($PG_DUMP_MAJOR) must match PostgreSQL server major ($SERVER_MAJOR)" >&2
-  echo "backup: set PG_DUMP and PSQL to the matching PostgreSQL client binaries" >&2
-  exit 1
+  echo "backup: warning: pg_dump major ($PG_DUMP_MAJOR) differs from PostgreSQL server major ($SERVER_MAJOR)" >&2
+  echo "backup: restore.sh will strip newer-client preamble settings; matching majors is recommended" >&2
 fi
 
 mkdir -p "$BACKUP_DIR"
